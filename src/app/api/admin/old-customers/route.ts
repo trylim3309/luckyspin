@@ -71,6 +71,12 @@ export async function GET(req: NextRequest) {
         const yesterday17 = new Date(today17.getTime() - 24 * 60 * 60 * 1000);
         dateFrom = yesterday17;
         dateTo = today17;
+        console.log("[DEBUG] Today filter with result:", {
+          utcDateStr, utcYear, utcMonth, utcDay, utcHour,
+          cambodiaYear, cambodiaMonth, cambodiaDay,
+          dateFrom: dateFrom?.toISOString(),
+          dateTo: dateTo?.toISOString()
+        });
       }
     } else if (dateFilter === "thisWeek") {
       // This week in Cambodia = Monday 17:00 UTC to now
