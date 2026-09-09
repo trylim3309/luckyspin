@@ -260,10 +260,7 @@ export default function OldCustomersPage() {
       } else if (actionFilter && actionFilter !== "all") {
         params.set("action", actionFilter);
       }
-      // For Result filter on Today tab, don't send to API - frontend filters from loaded data
-      if (resultFilter !== "all" && dateFilter !== "today") {
-        params.set("result", resultFilter);
-      }
+      if (resultFilter !== "all") params.set("result", resultFilter);
       if (typeFilter !== "all") params.set("type", typeFilter);
       if (priorityFilter !== "all") params.set("priority", priorityFilter);
       if (remarksFilter !== "all") params.set("remarks", remarksFilter);
@@ -271,7 +268,9 @@ export default function OldCustomersPage() {
       params.set("limit", "10000"); // High limit for accurate stats
 
       // Fetch filtered data for table
+      console.log("[fetchData] Calling API with params:", params.toString());
       const custRes = await fetch(`/api/admin/old-customers?${params}`, { credentials: "include" }).then((r) => r.json());
+      console.log("[fetchData] Got:", custRes.customers?.length, "total:", custRes.total, "loadedAt:", custRes.loadedAt);
 
       // realCustomers = untransformed data from API (used for edits)
       const fetchedCustomers: OldCustomer[] = custRes.customers || [];
@@ -282,11 +281,6 @@ export default function OldCustomersPage() {
             c.accountId && accountIdFilter.includes(c.accountId.toUpperCase())
           )
         : fetchedCustomers;
-
-      // Apply result filter on frontend when on Today tab (don't send to API)
-      if (dateFilter === "today" && resultFilter !== "all") {
-        filteredCustomers = filteredCustomers.filter((c) => c.result === resultFilter);
-      }
 
       // Compute transformed display data from filtered (untransformed) customers
       const isSpecificActionFilter = actionFilter && actionFilter !== "all" && actionFilter !== "__none__";
