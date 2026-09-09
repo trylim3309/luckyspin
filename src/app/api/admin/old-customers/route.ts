@@ -123,6 +123,7 @@ export async function GET(req: NextRequest) {
     // Today filter: no date filter, show all (client transforms action/result for display)
     // But if result filter is applied, also apply date filter for today
     const applyDateFilter = dateFilter !== "today" || (dateFilter === "today" && resultParam && resultParam !== "all");
+    console.log("[DEBUG] applyDateFilter:", applyDateFilter, "dateFrom:", dateFrom, "dateTo:", dateTo);
     if (applyDateFilter && dateFrom && dateTo) {
       where.createdAt = { gte: dateFrom, lte: dateTo };
     }
