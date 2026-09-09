@@ -72,8 +72,8 @@ export async function GET(req: NextRequest) {
         dateFrom = yesterday17;
         dateTo = today17;
         console.log("[DEBUG] Today filter with result:", {
-          utcDateStr, utcYear, utcMonth, utcDay, utcHour,
-          cambodiaYear, cambodiaMonth, cambodiaDay,
+          dateFilter,
+          resultParam,
           dateFrom: dateFrom?.toISOString(),
           dateTo: dateTo?.toISOString()
         });
@@ -184,6 +184,7 @@ export async function GET(req: NextRequest) {
       }
     }
 
+    console.log("[DEBUG] Query where:", JSON.stringify(where, null, 2));
     const [customers, total, telegramContacts] = await Promise.all([
       prisma.oldCustomer.findMany({
         where,
