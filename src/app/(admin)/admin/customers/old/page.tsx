@@ -283,6 +283,11 @@ export default function OldCustomersPage() {
           )
         : fetchedCustomers;
 
+      // Apply result filter on frontend when on Today tab (don't send to API)
+      if (dateFilter === "today" && resultFilter !== "all") {
+        filteredCustomers = filteredCustomers.filter((c) => c.result === resultFilter);
+      }
+
       // Compute transformed display data from filtered (untransformed) customers
       const isSpecificActionFilter = actionFilter && actionFilter !== "all" && actionFilter !== "__none__";
       const isSpecificResultFilter = resultFilter && resultFilter !== "all";
