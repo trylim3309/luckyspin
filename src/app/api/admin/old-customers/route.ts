@@ -168,6 +168,7 @@ export async function GET(req: NextRequest) {
     }
 
     // Apply result filter for all date modes (including "today")
+    console.log("[DEBUG] resultParam:", resultParam, "dateFilter:", dateFilter);
     if (resultParam && resultParam !== "all") {
       where.result = resultParam as any;
     }
@@ -186,7 +187,7 @@ export async function GET(req: NextRequest) {
       }
     }
 
-    console.log("[DEBUG] Query where:", JSON.stringify(where, null, 2));
+    console.log("[DEBUG] Query where:", JSON.stringify(where, (key, val) => key === 'OR' ? '[Array]' : val, 2));
     const [customers, total, telegramContacts] = await Promise.all([
       prisma.oldCustomer.findMany({
         where,

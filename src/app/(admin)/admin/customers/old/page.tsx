@@ -269,6 +269,7 @@ export default function OldCustomersPage() {
 
       // Fetch filtered data for table
       console.log("[fetchData] Calling API with params:", params.toString());
+      console.log("[fetchData] dateFilter:", dateFilter, "resultFilter:", resultFilter);
       const custRes = await fetch(`/api/admin/old-customers?${params}`, { credentials: "include" }).then((r) => r.json());
       console.log("[fetchData] Got:", custRes.customers?.length, "total:", custRes.total, "loadedAt:", custRes.loadedAt);
 
