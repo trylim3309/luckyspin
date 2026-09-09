@@ -43,7 +43,9 @@ export async function GET(req: NextRequest) {
     let cambodiaMonth = utcMonth;
     let cambodiaDay = utcDay;
     const utcHour = parseInt(now.toISOString().slice(11, 13), 10);
-    if (utcHour + 7 >= 24) {
+    // Cambodia is UTC+7. When UTC hour >= 17 (5pm), adding 7 hours = midnight next day in Cambodia
+    // So if utcHour >= 17, Cambodia is already next day
+    if (utcHour >= 17) {
       cambodiaDay++;
       const daysInMonth = new Date(Date.UTC(cambodiaYear, cambodiaMonth, 0)).getDate();
       if (cambodiaDay > daysInMonth) {
