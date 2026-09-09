@@ -73,12 +73,6 @@ export async function GET(req: NextRequest) {
         const yesterday17 = new Date(today17.getTime() - 24 * 60 * 60 * 1000);
         dateFrom = yesterday17;
         dateTo = today17;
-        console.log("[DEBUG] Today filter with result:", {
-          dateFilter,
-          resultParam,
-          dateFrom: dateFrom?.toISOString(),
-          dateTo: dateTo?.toISOString()
-        });
       }
     } else if (dateFilter === "thisWeek") {
       // This week in Cambodia = Monday 17:00 UTC to now
@@ -123,7 +117,6 @@ export async function GET(req: NextRequest) {
     // Today filter: no date filter, show all (client transforms action/result for display)
     // But if result filter is applied, also apply date filter for today
     const applyDateFilter = dateFilter !== "today" || (dateFilter === "today" && resultParam && resultParam !== "all");
-    console.log("[DEBUG] applyDateFilter:", applyDateFilter, "dateFrom:", dateFrom, "dateTo:", dateTo);
     if (applyDateFilter && dateFrom && dateTo) {
       where.createdAt = { gte: dateFrom, lte: dateTo };
     }
@@ -169,7 +162,6 @@ export async function GET(req: NextRequest) {
     }
 
     // Apply result filter for all date modes (including "today")
-    console.log("[DEBUG] resultParam:", resultParam, "dateFilter:", dateFilter);
     if (resultParam && resultParam !== "all") {
       where.result = resultParam as any;
     }
@@ -188,7 +180,6 @@ export async function GET(req: NextRequest) {
       }
     }
 
-    console.log("[DEBUG] Query where:", JSON.stringify(where, (key, val) => key === 'OR' ? '[Array]' : val, 2));
     const [customers, total, telegramContacts] = await Promise.all([
       prisma.oldCustomer.findMany({
         where,

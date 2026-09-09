@@ -268,10 +268,7 @@ export default function OldCustomersPage() {
       params.set("limit", "10000"); // High limit for accurate stats
 
       // Fetch filtered data for table
-      console.log("[fetchData] Calling API with params:", params.toString());
-      console.log("[fetchData] dateFilter:", dateFilter, "resultFilter:", resultFilter);
       const custRes = await fetch(`/api/admin/old-customers?${params}`, { credentials: "include" }).then((r) => r.json());
-      console.log("[fetchData] Got:", custRes.customers?.length, "total:", custRes.total, "loadedAt:", custRes.loadedAt);
 
       // realCustomers = untransformed data from API (used for edits)
       const fetchedCustomers: OldCustomer[] = custRes.customers || [];
