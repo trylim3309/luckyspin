@@ -260,7 +260,10 @@ export default function OldCustomersPage() {
       } else if (actionFilter && actionFilter !== "all") {
         params.set("action", actionFilter);
       }
-      if (resultFilter !== "all") params.set("result", resultFilter);
+      // For Result filter on Today tab, don't send to API - frontend transforms display
+      if (resultFilter !== "all" && dateFilter !== "today") {
+        params.set("result", resultFilter);
+      }
       if (typeFilter !== "all") params.set("type", typeFilter);
       if (priorityFilter !== "all") params.set("priority", priorityFilter);
       if (remarksFilter !== "all") params.set("remarks", remarksFilter);
