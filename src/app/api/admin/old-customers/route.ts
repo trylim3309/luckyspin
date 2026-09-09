@@ -115,7 +115,10 @@ export async function GET(req: NextRequest) {
     }
 
     // Today filter: no date filter, show all (for follow-up display)
-    if (dateFilter !== "today" && dateFrom && dateTo) {
+    // But if result filter is applied on Today, apply date filter
+    const resultParam = searchParams.get("result");
+    const applyTodayDateFilter = dateFilter === "today" && resultParam && resultParam !== "all";
+    if ((dateFilter !== "today" || applyTodayDateFilter) && dateFrom && dateTo) {
       where.createdAt = { gte: dateFrom, lte: dateTo };
     }
     if (searchParams.get("telegramId") && searchParams.get("telegramId") !== "all") {
