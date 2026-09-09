@@ -59,9 +59,19 @@ export async function GET(req: NextRequest) {
     let dateFrom: Date | undefined;
     let dateTo: Date | undefined;
 
+    // Get result filter early to use in date filter logic
+    const resultParam = searchParams.get("result");
+
     if (dateFilter === "today") {
       // Today = show all customers (no date filter - for follow-up)
-      // No date filter
+      // But if result filter is applied, set dateFrom/dateTo for today
+      if (resultParam && resultParam !== "all") {
+        // Apply today date filter when result filter is also selected
+        const today17 = new Date(Date.UTC(cambodiaYear, cambodiaMonth - 1, cambodiaDay, 17, 0, 0));
+        const yesterday17 = new Date(today17.getTime() - 24 * 60 * 60 * 1000);
+        dateFrom = yesterday17;
+        dateTo = today17;
+      }
     } else if (dateFilter === "thisWeek") {
       // This week in Cambodia = Monday 17:00 UTC to now
       const dayOfWeek = new Date(Date.UTC(cambodiaYear, cambodiaMonth - 1, cambodiaDay)).getDay();
@@ -103,7 +113,9 @@ export async function GET(req: NextRequest) {
     }
 
     // Today filter: no date filter, show all (client transforms action/result for display)
-    if (dateFilter !== "today" && dateFrom && dateTo) {
+    // But if result filter is applied, also apply date filter for today
+    const applyDateFilter = dateFilter !== "today" || (dateFilter === "today" && resultParam && resultParam !== "all");
+    if (applyDateFilter && dateFrom && dateTo) {
       where.createdAt = { gte: dateFrom, lte: dateTo };
     }
     if (searchParams.get("telegramId") && searchParams.get("telegramId") !== "all") {
@@ -148,7 +160,6 @@ export async function GET(req: NextRequest) {
     }
 
     // Apply result filter for all date modes (including "today")
-    const resultParam = searchParams.get("result");
     if (resultParam && resultParam !== "all") {
       where.result = resultParam as any;
     }
