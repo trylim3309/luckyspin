@@ -16,7 +16,7 @@ const translations: Record<Locale, Record<string, string>> = {
   en: {
     "common.dashboard": "Dashboard",
     "common.prizes": "Prizes",
-    "common.conditions": "Conditions",
+    "common.conditions": "Spin Rules",
     "common.resultControl": "Result Control",
     "common.settings": "Settings",
     "common.accounts": "Accounts",
@@ -87,7 +87,7 @@ const translations: Record<Locale, Record<string, string>> = {
   kh: {
     "common.dashboard": "ផ្ទាំងគ្រប់គ្រង",
     "common.prizes": "រង្វាន់",
-    "common.conditions": "លក្ខខណ្ឌ",
+    "common.conditions": "ច្បាប់បង្វិល",
     "common.resultControl": "គ្រប់គ្រងលទ្ធផល",
     "common.settings": "ការកំណត់",
     "common.accounts": "គណនី",
