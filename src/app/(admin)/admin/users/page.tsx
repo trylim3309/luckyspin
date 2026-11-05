@@ -268,16 +268,19 @@ export default function UsersPage() {
     { key: "account", label: t("userManagement.account"), minWidth: "120px", nowrap: true, render: (user: User) => (
       <div className="flex flex-col items-start gap-1">
         <Link href={`/admin/users/${user.id}`} className="font-semibold text-[#6535C8] hover:text-[#7C4DF1] hover:underline transition-colors">{user.username}</Link>
-        <span
-          className="text-[9.5px] px-1.5 py-0.5 rounded-md font-bold uppercase tracking-wider"
-          style={{
-            background: user.team === "KING88" ? "#9333EA12" : user.team === "SKY24" ? "#3B82F612" : "#F9731612",
-            border: `1px solid ${user.team === "KING88" ? "#9333EA2E" : user.team === "SKY24" ? "#3B82F62E" : "#F973162E"}`,
-            color: user.team === "KING88" ? "#9333EA" : user.team === "SKY24" ? "#3B82F6" : "#F97316",
-          }}
-        >
-          {user.team}
-        </span>
+        {/* Team badge only for viewers who actually manage several teams */}
+        {(myTeams === "all" || myTeams.length > 1) && (
+          <span
+            className="text-[9.5px] px-1.5 py-0.5 rounded-md font-bold uppercase tracking-wider"
+            style={{
+              background: user.team === "KING88" ? "#9333EA12" : user.team === "SKY24" ? "#3B82F612" : "#F9731612",
+              border: `1px solid ${user.team === "KING88" ? "#9333EA2E" : user.team === "SKY24" ? "#3B82F62E" : "#F973162E"}`,
+              color: user.team === "KING88" ? "#9333EA" : user.team === "SKY24" ? "#3B82F6" : "#F97316",
+            }}
+          >
+            {user.team}
+          </span>
+        )}
       </div>
     ) },
     { key: "name", label: t("userManagement.name"), minWidth: "170px", render: (user: User) => (
