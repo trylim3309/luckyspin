@@ -140,28 +140,28 @@ export async function PUT(req: NextRequest) {
       return NextResponse.json({ error: "Promotion ID required" }, { status: 400 });
     }
 
+    // Partial-friendly update: only provided fields change (the Conditions
+    // page PATCHes just spinConditionId from the game tabs)
+    const updateData: Record<string, unknown> = {};
+    if (body.title !== undefined) updateData.title = body.title;
+    if (body.description !== undefined) updateData.description = body.description;
+    if (body.remarks !== undefined) updateData.remarks = body.remarks;
+    if (body.imageUrl !== undefined) updateData.imageUrl = body.imageUrl;
+    if (body.type !== undefined) updateData.type = body.type;
+    if (body.discount !== undefined) updateData.discount = body.discount;
+    if (body.gameType !== undefined) updateData.gameType = body.gameType || null;
+    if (body.gameType)
+      updateData.slug = body.slug ? body.slug : undefined; // keep existing slug unless provided
+    if (body.spinConditionId !== undefined) updateData.spinConditionId = body.spinConditionId || null;
+    if (body.team !== undefined) updateData.team = body.team;
+    if (body.startDate) updateData.startDate = new Date(body.startDate);
+    if (body.endDate) updateData.endDate = new Date(body.endDate);
+    if (body.isActive !== undefined) updateData.isActive = body.isActive;
+    if (body.isClosed !== undefined) updateData.isClosed = body.isClosed;
+
     const promotion = await prisma.promotion.update({
       where: { id: body.id },
-      data: {
-        title: body.title,
-        description: body.description,
-        remarks: body.remarks,
-        imageUrl: body.imageUrl,
-        type: body.type,
-        discount: body.discount,
-        gameType: body.gameType || null,
-        ...(body.gameType
-          ? body.slug
-            ? { slug: body.slug }
-            : {}
-          : { slug: null }),
-        spinConditionId: body.spinConditionId || null,
-        team: body.team,
-        startDate: new Date(body.startDate),
-        endDate: new Date(body.endDate),
-        isActive: body.isActive,
-        isClosed: body.isClosed,
-      },
+      data: updateData,
     });
 
     return NextResponse.json({ promotion });

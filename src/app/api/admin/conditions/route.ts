@@ -2,7 +2,26 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { broadcast, REALTIME_EVENTS } from "@/lib/realtime";
 
-export async function GET() {
+function getAdminSession(req: NextRequest) {
+  const adminSession = req.cookies.get("admin_session");
+  if (!adminSession) return null;
+  try {
+    return JSON.parse(Buffer.from(adminSession.value, "base64").toString());
+  } catch {
+    return null;
+  }
+}
+
+// Auth is required on all handlers (this route historically had none).
+// GET returns 401 without a session; writers additionally require
+// SUPER_ADMIN/ADMIN/MANAGER roles.
+const WRITE_ROLES = ["SUPER_ADMIN", "ADMIN", "MANAGER"];
+
+export async function GET(req: NextRequest) {
+  const session = getAdminSession(req);
+  if (!session || session.type !== "admin") {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
   try {
     const conditions = await prisma.spinCondition.findMany({
       orderBy: { createdAt: "desc" },
@@ -16,6 +35,13 @@ export async function GET() {
 }
 
 export async function POST(req: NextRequest) {
+  const session = getAdminSession(req);
+  if (!session || session.type !== "admin") {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+  if (!WRITE_ROLES.includes(session.role)) {
+    return NextResponse.json({ error: "Only admins can manage spin conditions" }, { status: 403 });
+  }
   try {
     const body = await req.json();
 
@@ -47,6 +73,13 @@ export async function POST(req: NextRequest) {
 }
 
 export async function PUT(req: NextRequest) {
+  const session = getAdminSession(req);
+  if (!session || session.type !== "admin") {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+  if (!WRITE_ROLES.includes(session.role)) {
+    return NextResponse.json({ error: "Only admins can manage spin conditions" }, { status: 403 });
+  }
   try {
     const body = await req.json();
 
@@ -83,6 +116,13 @@ export async function PUT(req: NextRequest) {
 }
 
 export async function DELETE(req: NextRequest) {
+  const session = getAdminSession(req);
+  if (!session || session.type !== "admin") {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+  if (!WRITE_ROLES.includes(session.role)) {
+    return NextResponse.json({ error: "Only admins can manage spin conditions" }, { status: 403 });
+  }
   try {
     const { searchParams } = new URL(req.url);
     const id = searchParams.get("id");

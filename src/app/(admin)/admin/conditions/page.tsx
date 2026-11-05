@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
@@ -44,7 +44,55 @@ function BooleanChip({ on, label }: { on: boolean; label: string }) {
 
 export default function ConditionsPage() {
   const { data, isLoading, mutate } = useSWR<{ conditions: SpinCondition[] }>("/api/admin/conditions", fetcher);
+  const { data: promotionsData, mutate: mutatePromotions } = useSWR<{ promotions: Array<{ id: string; title: string; gameType: string | null; team: string; spinConditionId: string | null }> }>(
+    "/api/admin/promotions",
+    fetcher
+  );
+  const gamePromotions = (promotionsData?.promotions || []).filter(p => p.gameType);
   const conditions = data?.conditions || [];
+
+  // Per-game spin-rule assignments: tab = game, panel shows/edits its rule
+  const [assignmentTab, setAssignmentTab] = useState<string>("");
+  const [assignmentDraft, setAssignmentDraft] = useState<string>("__global");
+  const [assignmentError, setAssignmentError] = useState<string | null>(null);
+
+  const selectedGame = gamePromotions.find(g => g.id === assignmentTab);
+  const selectGameTab = (gameId: string) => {
+    setAssignmentTab(gameId);
+    setAssignmentError(null);
+    const g = gamePromotions.find(x => x.id === gameId);
+    setAssignmentDraft(g?.spinConditionId || "__global");
+  };
+
+  // Pick the first game tab once games are loaded
+  useEffect(() => {
+    if (!assignmentTab && gamePromotions.length > 0) selectGameTab(gamePromotions[0].id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [gamePromotions.length]);
+
+  const handleAssign = async () => {
+    if (!selectedGame) return;
+    setAssignmentError(null);
+    try {
+      const res = await fetch("/api/admin/promotions", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({
+          id: selectedGame.id,
+          spinConditionId: assignmentDraft === "__global" ? null : assignmentDraft,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok) {
+        mutatePromotions();
+      } else {
+        setAssignmentError(data.error || "Failed to update the game's spin rules");
+      }
+    } catch {
+      setAssignmentError("Network error — please try again");
+    }
+  };
 
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [editingCondition, setEditingCondition] = useState<SpinCondition | null>(null);
@@ -142,6 +190,66 @@ export default function ConditionsPage() {
         </Button>
       </div>
 
+      {/* Per-game spin rules: tab per game, shows/changes its budget rule */}
+      {gamePromotions.length > 0 && (
+        <div className="bg-white rounded-2xl border border-[#EAEBF1] shadow-[0_1px_3px_rgba(15,20,40,0.05)] p-4">
+          <div className="flex items-center bg-[#F4F5F7] rounded-lg p-1 flex-wrap">
+            {gamePromotions.map((g) => (
+              <button
+                key={g.id}
+                onClick={() => selectGameTab(g.id)}
+                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-[12.5px] font-medium transition-all ${
+                  assignmentTab === g.id
+                    ? "bg-white text-[#6D41D7] shadow-sm"
+                    : "text-[#6B7280] hover:text-[#495057]"
+                }`}
+              >
+                {g.title}
+                <span className="text-[9.5px] px-1.5 py-0.5 rounded-md font-bold uppercase tracking-wider bg-[#E9EAF0] text-[#8A8FA3]">
+                  {g.team}
+                </span>
+              </button>
+            ))}
+          </div>
+
+          {selectedGame && (
+            <div className="flex flex-wrap items-end gap-3 mt-4">
+              <div className="min-w-[260px] flex-1">
+                <label className="text-[12px] font-semibold text-[#3D4354]">
+                  Spin rules for “{selectedGame.title}”
+                </label>
+                <Select value={assignmentDraft} onValueChange={(v) => setAssignmentDraft(v || "__global")}>
+                  <SelectTrigger className="h-10 rounded-lg mt-1.5">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="__global">Global spin rules (default)</SelectItem>
+                    {conditions.filter(c => c.isActive).map((c) => (
+                      <SelectItem key={c.id} value={c.id}>
+                        {c.name} ({c.spinType === "FIXED" ? `Fixed ${c.maxSpins || "∞"}` : `Daily ${c.maxSpinsPerDay}/day`})
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <Button
+                onClick={handleAssign}
+                className="h-10 rounded-lg text-white font-medium transition-all hover:opacity-90"
+                style={{ background: "linear-gradient(135deg, #6D41D7 0%, #8B5CF6 100%)" }}
+              >
+                Assign Rules
+              </Button>
+              {assignmentError && (
+                <p className="text-[12.5px] text-[#C43E3E] self-center">{assignmentError}</p>
+              )}
+              <p className="w-full text-[11.5px] text-[#8A8FA3]">
+                The selected budget decides how many spins a player of this game gets (fixed wallet or daily limit).
+              </p>
+            </div>
+          )}
+        </div>
+      )}
+
       {isLoading ? (
         <div className="flex items-center justify-center h-96">
           <div className="animate-spin rounded-full h-11 w-11 border-[3px] border-[#7C4DF1]/25 border-t-[#7C4DF1]" />
@@ -175,6 +283,13 @@ export default function ConditionsPage() {
                       <p className="text-[14px] font-semibold text-[#1A1D27] truncate">{c.name}</p>
                       <p className="text-[11px] text-[#8A8FA3] mt-0.5">
                         {c.spinType === "FIXED" ? "Fixed Spins" : "Daily Spins"}
+                        {" • Used by "}
+                        {(() => {
+                          const usedBy = gamePromotions.filter(g => g.spinConditionId === c.id);
+                          return usedBy.length > 0
+                            ? usedBy.map(g => g.title.split("—").pop()?.trim() || g.title).join(", ")
+                            : "no game";
+                        })()}
                       </p>
                     </div>
                   </div>
