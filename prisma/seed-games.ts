@@ -71,6 +71,24 @@ async function main() {
   const promotion = await prisma.promotion.findUnique({ where: { slug: "free-spins-friday" } });
   if (!promotion) throw new Error("Promotion seed failed");
 
+  // Game-bound demo account: can only log into and play this promotion
+  const boundPassword = await bcrypt.hash("demo123", 12);
+  await prisma.user.upsert({
+    where: { username: "fsf_player" },
+    update: { promotionId: promotion.id, team: promotion.team },
+    create: {
+      username: "fsf_player",
+      passwordHash: boundPassword,
+      firstName: "Game",
+      lastName: "Player",
+      phone: "1110000003",
+      balance: 50,
+      team: promotion.team,
+      promotionId: promotion.id,
+      totalSpins: 5,
+    },
+  });
+
   // Prize pool exclusive to this promotion
   const promoPrizes = [
     { id: "fsf-10", name: "$10 KING Cash", color: "#f43f5e", type: "MONEY" as const, value: 10, stock: 20, probability: 10 },

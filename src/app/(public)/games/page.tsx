@@ -35,6 +35,11 @@ export default function GamesPage() {
           return Promise.reject("unauthenticated");
         }
         setUser(data.user);
+        // Game-bound accounts go straight to their game
+        if (data.user.promotion?.slug) {
+          window.location.replace(`/promo/${data.user.promotion.slug}`);
+          return Promise.reject("redirected");
+        }
       })
       .then(() => fetch("/api/promotions/active", { credentials: "include" }))
       .then((res) => res.json())
@@ -47,7 +52,7 @@ export default function GamesPage() {
         setIsLoading(false);
       })
       .catch((e) => {
-        if (e !== "unauthenticated") setError("Failed to load promotions");
+        if (e !== "unauthenticated" && e !== "redirected") setError("Failed to load promotions");
         setIsLoading(false);
       });
   }, []);

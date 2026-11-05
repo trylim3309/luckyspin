@@ -13,12 +13,36 @@ export async function POST(req: NextRequest) {
     const body = await req.json().catch(() => ({}));
     const promotionSlug: string | undefined = typeof body?.promotionSlug === "string" ? body.promotionSlug : undefined;
 
-    // Resolve the promotion (if playing a lucky-game campaign)
+    const user = await prisma.user.findUnique({
+      where: { id: userId },
+      include: { promotion: { select: { id: true, slug: true, team: true, isActive: true, isClosed: true, startDate: true, endDate: true, gameType: true, spinConditionId: true } } },
+    });
+
+    if (!user) {
+      return NextResponse.json({ error: "User not found" }, { status: 404 });
+    }
+
+    if (user.isBlocked) {
+      return NextResponse.json({ error: "User blocked" }, { status: 403 });
+    }
+
+    // Resolve the promotion being played.
+    // Game-bound accounts can only play their own promotion (auto-attached when
+    // no slug is given, e.g. if they land on the classic /spin page).
     let promotion: {
       id: string; gameType: string | null; team: string; isActive: boolean; isClosed: boolean;
       startDate: Date; endDate: Date; spinConditionId: string | null;
     } | null = null;
-    if (promotionSlug) {
+
+    if (user.promotion) {
+      if (promotionSlug && promotionSlug !== user.promotion.slug) {
+        return NextResponse.json(
+          { error: "This account can only play its assigned game" },
+          { status: 403 }
+        );
+      }
+      promotion = user.promotion;
+    } else if (promotionSlug) {
       promotion = await prisma.promotion.findUnique({
         where: { slug: promotionSlug },
         select: {
@@ -30,6 +54,12 @@ export async function POST(req: NextRequest) {
       if (!promotion || !promotion.gameType) {
         return NextResponse.json({ error: "Promotion not found" }, { status: 404 });
       }
+    }
+
+    if (promotion) {
+      if (!promotion.gameType) {
+        return NextResponse.json({ error: "Promotion not found" }, { status: 404 });
+      }
       if (!promotion.isActive || promotion.isClosed) {
         return NextResponse.json({ error: "This promotion is not active" }, { status: 400 });
       }
@@ -37,29 +67,16 @@ export async function POST(req: NextRequest) {
       if (promotion.startDate > now || (promotion.endDate && promotion.endDate < now)) {
         return NextResponse.json({ error: "This promotion is not running right now" }, { status: 400 });
       }
+      // Lucky-game promotions are per-team: only that team's customers can play
+      if (promotion.team !== user.team) {
+        return NextResponse.json({ error: "This promotion is not available for your team" }, { status: 403 });
+      }
     }
 
-    // Fetch user with condition in parallel
-    const [user, legacyCondition] = await Promise.all([
-      prisma.user.findUnique({ where: { id: userId } }),
-      prisma.spinCondition.findFirst({
-        where: { isActive: true },
-        orderBy: { createdAt: "desc" },
-      }),
-    ]);
-
-    if (!user) {
-      return NextResponse.json({ error: "User not found" }, { status: 404 });
-    }
-
-    if (user.isBlocked) {
-      return NextResponse.json({ error: "User blocked" }, { status: 403 });
-    }
-
-    // Lucky-game promotions are per-team: only that team's customers can play
-    if (promotion && promotion.team !== user.team) {
-      return NextResponse.json({ error: "This promotion is not available for your team" }, { status: 403 });
-    }
+    const legacyCondition = await prisma.spinCondition.findFirst({
+      where: { isActive: true },
+      orderBy: { createdAt: "desc" },
+    });
 
     // Promotion's own budget rules win over the global condition
     let condition = legacyCondition;

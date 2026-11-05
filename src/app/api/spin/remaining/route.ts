@@ -11,7 +11,9 @@ export async function GET(req: NextRequest) {
     const today = new Date();
     today.setHours(0, 0, 0, 0);
 
-    // A promotion's own budget rules override the global condition
+    // Budget source priority: explicit ?promotion= param, else the account's
+    // bound promotion (game-bound accounts always use their own game rules),
+    // else the global active condition.
     const promotionSlug = req.nextUrl.searchParams.get("promotion");
     let promotionConditionId: string | null | undefined;
     if (promotionSlug) {
@@ -20,6 +22,12 @@ export async function GET(req: NextRequest) {
         select: { spinConditionId: true },
       });
       promotionConditionId = promo?.spinConditionId;
+    } else {
+      const bound = await prisma.user.findUnique({
+        where: { id: userId },
+        select: { promotion: { select: { spinConditionId: true } } },
+      });
+      promotionConditionId = bound?.promotion?.spinConditionId;
     }
 
     const [dailySpin, legacyCondition, promoCondition, user, totalSpinCount] = await Promise.all([

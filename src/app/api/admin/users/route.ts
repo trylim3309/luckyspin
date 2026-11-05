@@ -19,7 +19,7 @@ export async function GET(req: NextRequest) {
     if (id) {
       const user = await prisma.user.findUnique({
         where: { id },
-        include: { spinCondition: true },
+        include: { spinCondition: true, promotion: { select: { id: true, title: true, slug: true, gameType: true, spinConditionId: true } } },
       });
       if (!user) {
         return NextResponse.json({ error: "User not found" }, { status: 404 });
@@ -42,6 +42,14 @@ export async function GET(req: NextRequest) {
     // Add team filter
     if (team && ["KING88", "SKY24", "B88"].includes(team)) {
       where.team = team as "KING88" | "SKY24" | "B88";
+    }
+
+    // Game-account filter: "none" = classic accounts, promotion id = bound accounts
+    const promotionFilter = searchParams.get("promotion");
+    if (promotionFilter === "none") {
+      where.promotionId = null;
+    } else if (promotionFilter) {
+      where.promotionId = promotionFilter;
     }
 
     // Add search filter
@@ -73,7 +81,10 @@ export async function GET(req: NextRequest) {
         orderBy: { createdAt: "desc" },
         take: limit,
         skip: offset,
-        include: { spinCondition: true },
+        include: {
+          spinCondition: true,
+          promotion: { select: { id: true, title: true, slug: true, gameType: true } },
+        },
       }),
       prisma.user.count({ where }),
       prisma.dailySpinCount.findMany({
@@ -165,6 +176,21 @@ export async function POST(req: NextRequest) {
     // Hash password
     const passwordHash = await bcrypt.hash(body.password, 10);
 
+    // Game-bound account: promotion determines the team it belongs to
+    let promotionId: string | null = null;
+    let promotionTeam: string | null = null;
+    if (body.promotionId) {
+      const promotion = await prisma.promotion.findUnique({
+        where: { id: body.promotionId },
+        select: { id: true, gameType: true, team: true },
+      });
+      if (!promotion || !promotion.gameType) {
+        return NextResponse.json({ error: "Selected promotion is not a game" }, { status: 400 });
+      }
+      promotionId = promotion.id;
+      promotionTeam = promotion.team;
+    }
+
     const user = await prisma.user.create({
       data: {
         username: body.username,
@@ -174,6 +200,11 @@ export async function POST(req: NextRequest) {
         phone: body.phone || null,
         email: body.email || null,
         balance: body.balance ?? 0,
+        promotionId,
+        // Game-bound accounts inherit the promotion's team; classic accounts take the chosen team
+        ...(promotionTeam
+          ? { team: promotionTeam }
+          : { team: body.team || "KING88" }),
       },
     });
 
@@ -220,6 +251,23 @@ export async function PUT(req: NextRequest) {
     if (typeof body.isBlocked === "boolean") updateData.isBlocked = body.isBlocked;
     if (typeof body.totalSpins === "number") updateData.totalSpins = body.totalSpins;
     if (body.spinConditionId !== undefined) updateData.spinConditionId = body.spinConditionId;
+
+    // Game binding changes: allowed on update (binding/unbinding to a promotion)
+    if (body.promotionId !== undefined) {
+      if (!body.promotionId) {
+        updateData.promotionId = null;
+      } else {
+        const promotion = await prisma.promotion.findUnique({
+          where: { id: body.promotionId },
+          select: { id: true, gameType: true, team: true },
+        });
+        if (!promotion || !promotion.gameType) {
+          return NextResponse.json({ error: "Selected promotion is not a game" }, { status: 400 });
+        }
+        updateData.promotionId = promotion.id;
+        updateData.team = promotion.team;
+      }
+    }
 
     // If password is being updated, hash it
     if (body.password) {

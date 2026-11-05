@@ -11,7 +11,7 @@ export async function GET(req: NextRequest) {
 
     const user = await prisma.user.findUnique({
       where: { id: userId },
-      select: { team: true, isBlocked: true },
+      select: { team: true, isBlocked: true, promotionId: true },
     });
 
     if (!user) {
@@ -23,14 +23,15 @@ export async function GET(req: NextRequest) {
 
     const now = new Date();
 
+    // Game-bound accounts can only ever see their own game
     const promotions = await prisma.promotion.findMany({
       where: {
         gameType: { not: null },
         isActive: true,
         isClosed: false,
-        team: user.team,
-        startDate: { lte: now },
-        endDate: { gte: now },
+        ...(user.promotionId
+          ? { id: user.promotionId }
+          : { team: user.team, startDate: { lte: now }, endDate: { gte: now } }),
       },
       orderBy: { createdAt: "desc" },
       select: {
