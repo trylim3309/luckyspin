@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Atom } from "lucide-react";
-import { Plus, Edit, Trash2, ToggleLeft, ToggleRight, Settings } from "lucide-react";
+import { Edit, Trash2, ToggleLeft, ToggleRight, Settings } from "lucide-react";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import useSWR from "swr";
 
@@ -241,17 +241,11 @@ export default function ConditionsPage() {
             </p>
           </div>
         </div>
-        <Button
-          onClick={() => handleOpenDialog()}
-          className="h-10 rounded-xl text-white font-semibold transition-all shadow-[0_6px_18px_rgba(124,77,241,0.28)] hover:shadow-[0_8px_22px_rgba(124,77,241,0.36)] hover:opacity-95"
-          style={{ background: "linear-gradient(135deg, #7C4DF1 0%, #9B7CF6 100%)" }}
-        >
-          <Plus className="w-4 h-4 mr-2" />
-          Add Condition
-        </Button>
       </div>
 
       {/* Per-game spin rules: tab per game, edits that game's OWN rules */}
+      {/* Standalone conditions for the deposit flow are view/edit only —
+          games create their own rules automatically */}
       {gamePromotions.length > 0 && (
         <div className="bg-white rounded-2xl border border-[#EAEBF1] shadow-[0_1px_3px_rgba(15,20,40,0.05)] p-4">
           <div className="flex items-center bg-[#F4F5F7] rounded-lg p-1 flex-wrap">
