@@ -42,8 +42,6 @@ model User {
   telegramChatId   String?          @unique
   telegramUsername String?
   team             Team             @default(KING88)
-  promotionId      String?
-  promotion        Promotion?       @relation(fields: [promotionId], references: [id]) // set = account bound to this game only
   dailySpins       DailySpinCount[]
   spinResults      SpinResult[]
   transactions     SpinTransaction[]
@@ -217,7 +215,6 @@ model Promotion {
   prizes       Prize[]
   spinResults  SpinResult[]
   resultControls ResultControl[]
-  gameAccounts User[]
 }
 
 model Customer {

@@ -26,7 +26,7 @@ export async function GET(req: NextRequest) {
       const promotion = await prisma.promotion.findUnique({
         where: { id },
         include: {
-          _count: { select: { prizes: true, spinResults: true, gameAccounts: true } },
+          _count: { select: { prizes: true, spinResults: true } },
         },
       });
       return NextResponse.json({ promotions: promotion ? [promotion] : [] });
@@ -55,7 +55,7 @@ export async function GET(req: NextRequest) {
         isClosed: true,
         createdAt: true,
         updatedAt: true,
-        _count: { select: { prizes: true, spinResults: true, gameAccounts: true } },
+        _count: { select: { prizes: true, spinResults: true } },
       },
     });
 

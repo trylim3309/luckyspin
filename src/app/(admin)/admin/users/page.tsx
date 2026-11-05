@@ -29,8 +29,6 @@ interface User {
   lifetimeUsed?: number;
   createdAt: string;
   isOnline?: boolean;
-  promotionId?: string | null;
-  promotion?: { id: string; title: string; slug: string; gameType: string | null } | null;
 }
 
 interface SpinCondition {
@@ -62,15 +60,14 @@ export default function UsersPage() {
   const [formData, setFormData] = useState({
     username: "", password: "", firstName: "", lastName: "", phone: "", email: "", balance: 0,
     team: "KING88" as string,
-    promotionId: "" as string,
   });
 
-  // Filter: all / none (classic) / a promotion id (game-bound accounts).
-  // Initialized from ?promotion= (deep link from the Games admin page).
-  const [gameFilter, setGameFilter] = useState<string>("all");
+  // Team filter: accounts grouped by the team's own player list.
+  // Initialized from ?team= (deep link from the Games admin page).
+  const [teamFilter, setTeamFilter] = useState<string>("all");
   useEffect(() => {
-    const q = new URLSearchParams(window.location.search).get("promotion");
-    if (q) setGameFilter(q);
+    const q = new URLSearchParams(window.location.search).get("team");
+    if (q && ["KING88", "SKY24", "B88"].includes(q)) setTeamFilter(q);
   }, []);
 
   const [conditions, setConditions] = useState<SpinCondition[]>([]);
@@ -84,14 +81,9 @@ export default function UsersPage() {
   const [isWithdrawing, setIsWithdrawing] = useState(false);
 
   const { data: usersData, isLoading, mutate } = useSWR(
-    `/api/admin/users?search=${encodeURIComponent(search)}&page=${page}&limit=${limit}${gameFilter === "none" ? "&promotion=none" : gameFilter && gameFilter !== "all" ? `&promotion=${gameFilter}` : ""}`,
+    `/api/admin/users?search=${encodeURIComponent(search)}&page=${page}&limit=${limit}${teamFilter !== "all" ? `&team=${teamFilter}` : ""}`,
     fetcher
   );
-  const { data: promotionsData } = useSWR<{ promotions: Array<{ id: string; title: string; gameType: string | null; team: string; spinConditionId: string | null }> }>(
-    "/api/admin/promotions",
-    fetcher
-  );
-  const gamePromotions = (promotionsData?.promotions || []).filter(p => p.gameType);
   const users = usersData?.users || [];
   const total = usersData?.total || 0;
 
@@ -106,7 +98,7 @@ export default function UsersPage() {
 
   const handleOpenCreate = () => {
     setEditingUser(null);
-    setFormData({ username: "", password: "", firstName: "", lastName: "", phone: "", email: "", balance: 0, team: "KING88", promotionId: "" });
+    setFormData({ username: "", password: "", firstName: "", lastName: "", phone: "", email: "", balance: 0, team: teamFilter !== "all" ? teamFilter : "KING88" });
     setIsDialogOpen(true);
   };
 
@@ -122,7 +114,6 @@ export default function UsersPage() {
         email: user.email || "",
         balance: user.balance,
         team: user.team,
-        promotionId: user.promotionId || "",
       }
     );
     setIsDialogOpen(true);
@@ -131,9 +122,7 @@ export default function UsersPage() {
   const handleSave = async () => {
     try {
       const method = editingUser ? "PUT" : "POST";
-      const body: Record<string, unknown> = { username: formData.username, firstName: formData.firstName, lastName: formData.lastName || null, phone: formData.phone || null, email: formData.email || null, balance: formData.balance, promotionId: formData.promotionId || null };
-      // Game-bound accounts take the promotion's team server-side; classic accounts use the chosen team
-      if (!formData.promotionId) body.team = formData.team;
+      const body: Record<string, unknown> = { username: formData.username, firstName: formData.firstName, lastName: formData.lastName || null, phone: formData.phone || null, email: formData.email || null, balance: formData.balance, team: formData.team };
       if (editingUser) body.id = editingUser.id;
       if (!editingUser || formData.password) body.password = formData.password;
 
@@ -185,18 +174,9 @@ export default function UsersPage() {
     setAdjustingUser(user);
     setAdjustType("add");
     setIsDepositDialogOpen(true);
+    setSelectedCondition(null);
     setDepositSpins(1);
     setDepositError(null);
-    // Game-bound accounts always deposit against their own promotion's rules
-    if (user.promotionId) {
-      const promo = gamePromotions.find(p => p.id === user.promotionId);
-      const promoCondition = promo?.spinConditionId
-        ? conditions.find(c => c.id === promo.spinConditionId) || null
-        : null;
-      setSelectedCondition(promoCondition);
-    } else {
-      setSelectedCondition(null);
-    }
   };
 
   const handleRemoveSpins = (user: User) => {
@@ -269,11 +249,16 @@ export default function UsersPage() {
     { key: "account", label: t("userManagement.account"), minWidth: "120px", nowrap: true, render: (user: User) => (
       <div className="flex flex-col items-start gap-1">
         <Link href={`/admin/users/${user.id}`} className="font-semibold text-[#6535C8] hover:text-[#7C4DF1] hover:underline transition-colors">{user.username}</Link>
-        {user.promotion && (
-          <span className="text-[9.5px] px-1.5 py-0.5 rounded-md font-bold uppercase tracking-wider bg-[#FEF3C7] text-[#92400E] border border-[#FDE68A]">
-            🎰 {user.promotion.title}
-          </span>
-        )}
+        <span
+          className="text-[9.5px] px-1.5 py-0.5 rounded-md font-bold uppercase tracking-wider"
+          style={{
+            background: user.team === "KING88" ? "#9333EA12" : user.team === "SKY24" ? "#3B82F612" : "#F9731612",
+            border: `1px solid ${user.team === "KING88" ? "#9333EA2E" : user.team === "SKY24" ? "#3B82F62E" : "#F973162E"}`,
+            color: user.team === "KING88" ? "#9333EA" : user.team === "SKY24" ? "#3B82F6" : "#F97316",
+          }}
+        >
+          {user.team}
+        </span>
       </div>
     ) },
     { key: "name", label: t("userManagement.name"), minWidth: "170px", render: (user: User) => (
@@ -376,20 +361,17 @@ export default function UsersPage() {
             className="pl-10 h-9 rounded-lg border-[#E5E7EF] focus:border-[#7C4DF1] focus:ring-2 focus:ring-[#7C4DF1]/15"
           />
         </div>
-        <Select value={gameFilter} onValueChange={(value) => { setGameFilter(value || "all"); setPage(1); }}>
+        <Select value={teamFilter} onValueChange={(value) => { setTeamFilter(value || "all"); setPage(1); }}>
           <SelectTrigger style={{ width: 200 }} className="h-9 rounded-lg">
-            <SelectValue placeholder="Account type">
-              {gameFilter === "all" && "All accounts"}
-              {gameFilter === "none" && "Classic accounts"}
-              {gameFilter && gameFilter !== "all" && gameFilter !== "none" && `Bound: ${gamePromotions.find(p => p.id === gameFilter)?.title || "game"}`}
+            <SelectValue placeholder="Team">
+              {teamFilter === "all" ? "All teams" : `${teamFilter} players`}
             </SelectValue>
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="all">All accounts</SelectItem>
-            <SelectItem value="none">Classic accounts</SelectItem>
-            {gamePromotions.map((p) => (
-              <SelectItem key={p.id} value={p.id}>{p.title}</SelectItem>
-            ))}
+            <SelectItem value="all">All teams</SelectItem>
+            <SelectItem value="KING88">KING88</SelectItem>
+            <SelectItem value="SKY24">SKY24</SelectItem>
+            <SelectItem value="B88">B88</SelectItem>
           </SelectContent>
         </Select>
       </div>
@@ -446,28 +428,19 @@ export default function UsersPage() {
             <div className="space-y-1.5"><label className="text-[12px] font-semibold text-[#3D4354]">Username <span className="text-red-400">*</span></label><Input value={formData.username} onChange={(e) => setFormData({ ...formData, username: e.target.value })} placeholder="Enter username" disabled={!!editingUser} className="h-10 rounded-lg border-[#E5E7EF]" /></div>
             <div className="space-y-1.5"><label className="text-[12px] font-semibold text-[#3D4354]">Password <span className="text-red-400">*</span></label><Input type="password" value={formData.password} onChange={(e) => setFormData({ ...formData, password: e.target.value })} placeholder={editingUser ? "Leave blank to keep current" : "Enter password"} className="h-10 rounded-lg border-[#E5E7EF]" /></div>
             <div className="space-y-1.5">
-              <label className="text-[12px] font-semibold text-[#3D4354]">Game promotion</label>
-              <Select
-                value={formData.promotionId || "__classic"}
-                onValueChange={(value) => {
-                  const promo = value === "__classic" ? null : gamePromotions.find(p => p.id === value);
-                  setFormData({ ...formData, promotionId: promo?.id || "" });
-                }}
-              >
+              <label className="text-[12px] font-semibold text-[#3D4354]">Team *</label>
+              <Select value={formData.team} onValueChange={(value) => setFormData({ ...formData, team: value || "KING88" })}>
                 <SelectTrigger className="h-10 rounded-lg border-[#E5E7EF]">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="__classic">Classic account (all team games + classic spin)</SelectItem>
-                  {gamePromotions.map((p) => (
-                    <SelectItem key={p.id} value={p.id}>🎰 {p.title} — {p.team}</SelectItem>
-                  ))}
+                  <SelectItem value="KING88">KING88</SelectItem>
+                  <SelectItem value="SKY24">SKY24</SelectItem>
+                  <SelectItem value="B88">B88</SelectItem>
                 </SelectContent>
               </Select>
               <p className="text-[11px] text-[#8A8FA3]">
-                {formData.promotionId
-                  ? `Bound account: can only log into and play its game. Team is set automatically (${gamePromotions.find(p => p.id === formData.promotionId)?.team}).`
-                  : "Classic account: belongs to the selected team and can play anything available to that team."}
+                The account belongs to this team and can only play this team's game(s) and prize pools.
               </p>
             </div>
 
@@ -568,14 +541,7 @@ export default function UsersPage() {
             )}
 
             {/* Condition (optional) */}
-            {adjustingUser?.promotionId ? (
-              <div className="p-3 rounded-lg bg-[#FEF3C7]/60 border border-[#FDE68A]">
-                <p className="text-[12.5px] text-[#92400E]">
-                  🎰 Game-bound account — spins are deposited against the promotion's own rules
-                  (<strong>{adjustingUser.promotion?.title}</strong>).
-                </p>
-              </div>
-            ) : conditions.length > 0 && (
+            {conditions.length > 0 && (
               <div className="space-y-1.5">
                 <label className="text-[12px] font-semibold text-[#3D4354]">
                   Condition <span className="font-normal text-[#8A8FA3]">(optional)</span>

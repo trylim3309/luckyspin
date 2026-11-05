@@ -347,7 +347,7 @@ export default function GamesAdminPage() {
                     Prizes
                   </Link>
                   <Link
-                    href={`/admin/users?promotion=${game.id}`}
+                    href={`/admin/users?team=${game.team}`}
                     className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[12px] font-medium text-[#6B7280] hover:bg-[#F4F5F7] hover:text-[#495057] transition-colors"
                   >
                     <Users className="w-3.5 h-3.5" />

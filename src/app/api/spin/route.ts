@@ -13,10 +13,8 @@ export async function POST(req: NextRequest) {
     const body = await req.json().catch(() => ({}));
     const promotionSlug: string | undefined = typeof body?.promotionSlug === "string" ? body.promotionSlug : undefined;
 
-    const user = await prisma.user.findUnique({
-      where: { id: userId },
-      include: { promotion: { select: { id: true, slug: true, team: true, isActive: true, isClosed: true, startDate: true, endDate: true, gameType: true, spinConditionId: true } } },
-    });
+    // Fetch user
+    const user = await prisma.user.findUnique({ where: { id: userId } });
 
     if (!user) {
       return NextResponse.json({ error: "User not found" }, { status: 404 });
@@ -26,23 +24,13 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "User blocked" }, { status: 403 });
     }
 
-    // Resolve the promotion being played.
-    // Game-bound accounts can only play their own promotion (auto-attached when
-    // no slug is given, e.g. if they land on the classic /spin page).
+    // Resolve the promotion being played (team games are per-team)
     let promotion: {
       id: string; gameType: string | null; team: string; isActive: boolean; isClosed: boolean;
       startDate: Date; endDate: Date; spinConditionId: string | null;
     } | null = null;
 
-    if (user.promotion) {
-      if (promotionSlug && promotionSlug !== user.promotion.slug) {
-        return NextResponse.json(
-          { error: "This account can only play its assigned game" },
-          { status: 403 }
-        );
-      }
-      promotion = user.promotion;
-    } else if (promotionSlug) {
+    if (promotionSlug) {
       promotion = await prisma.promotion.findUnique({
         where: { slug: promotionSlug },
         select: {
@@ -54,12 +42,6 @@ export async function POST(req: NextRequest) {
       if (!promotion || !promotion.gameType) {
         return NextResponse.json({ error: "Promotion not found" }, { status: 404 });
       }
-    }
-
-    if (promotion) {
-      if (!promotion.gameType) {
-        return NextResponse.json({ error: "Promotion not found" }, { status: 404 });
-      }
       if (!promotion.isActive || promotion.isClosed) {
         return NextResponse.json({ error: "This promotion is not active" }, { status: 400 });
       }
@@ -67,9 +49,9 @@ export async function POST(req: NextRequest) {
       if (promotion.startDate > now || (promotion.endDate && promotion.endDate < now)) {
         return NextResponse.json({ error: "This promotion is not running right now" }, { status: 400 });
       }
-      // Lucky-game promotions are per-team: only that team's customers can play
+      // Team separation: a team's players can only play their own team's game
       if (promotion.team !== user.team) {
-        return NextResponse.json({ error: "This promotion is not available for your team" }, { status: 403 });
+        return NextResponse.json({ error: "This game belongs to another team" }, { status: 403 });
       }
     }
 

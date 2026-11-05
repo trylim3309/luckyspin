@@ -22,8 +22,6 @@ export async function GET(request: NextRequest) {
         isBlocked: true,
         isOnline: true,
         team: true,
-        promotionId: true,
-        promotion: { select: { id: true, slug: true, title: true, gameType: true } },
       },
     });
 

@@ -15,7 +15,6 @@ export async function POST(request: NextRequest) {
 
     const user = await prisma.user.findUnique({
       where: { username },
-      include: { promotion: { select: { id: true, slug: true, title: true, gameType: true } } },
     });
 
     if (!user) {
@@ -50,12 +49,9 @@ export async function POST(request: NextRequest) {
       data: { updatedAt: new Date(), isOnline: true },
     });
 
-    // Game-bound accounts land directly on their game
-    const redirectTo = user.promotion?.slug ? `/promo/${user.promotion.slug}` : "/games";
-
     const response = NextResponse.json({
       success: true,
-      redirectTo,
+      redirectTo: "/games",
       user: {
         id: user.id,
         username: user.username,
@@ -63,9 +59,6 @@ export async function POST(request: NextRequest) {
         lastName: user.lastName,
         balance: user.balance,
         team: user.team,
-        promotion: user.promotion
-          ? { id: user.promotion.id, slug: user.promotion.slug, title: user.promotion.title }
-          : null,
       },
     });
 
