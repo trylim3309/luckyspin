@@ -459,27 +459,49 @@ export default function UsersPage() {
             <div className="space-y-1.5"><label className="text-[12px] font-semibold text-[#3D4354]">Username <span className="text-red-400">*</span></label><Input value={formData.username} onChange={(e) => setFormData({ ...formData, username: e.target.value })} placeholder="Enter username" disabled={!!editingUser} className="h-10 rounded-lg border-[#E5E7EF]" /></div>
             <div className="space-y-1.5"><label className="text-[12px] font-semibold text-[#3D4354]">Password <span className="text-red-400">*</span></label><Input type="password" value={formData.password} onChange={(e) => setFormData({ ...formData, password: e.target.value })} placeholder={editingUser ? "Leave blank to keep current" : "Enter password"} className="h-10 rounded-lg border-[#E5E7EF]" /></div>
             <div className="space-y-1.5">
-              <label className="text-[12px] font-semibold text-[#3D4354]">Team *</label>
-              <Select value={formData.team} onValueChange={(value) => setFormData({ ...formData, team: value || "KING88" })}>
-                <SelectTrigger className="h-10 rounded-lg border-[#E5E7EF]">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {myTeams === "all" ? (
-                    <>
-                      <SelectItem value="KING88">KING88</SelectItem>
-                      <SelectItem value="SKY24">SKY24</SelectItem>
-                      <SelectItem value="B88">B88</SelectItem>
-                    </>
-                  ) : (
-                    myTeams.map((tm) => (
-                      <SelectItem key={tm} value={tm}>{tm}</SelectItem>
-                    ))
-                  )}
-                </SelectContent>
-              </Select>
+              {/* Team picker only for admins who can have multiple teams; a
+                  single-team owner gets a fixed label instead */}
+              {myTeams !== "all" && myTeams.length === 1 ? (
+                <div className="flex items-center justify-between h-10 px-3 rounded-lg border border-[#E5E7EF] bg-[#F8F9FA]">
+                  <span className="text-[12px] font-semibold text-[#3D4354]">Team</span>
+                  <span
+                    className="text-[11px] px-2 py-0.5 rounded-md font-bold uppercase tracking-wider"
+                    style={{
+                      background: myTeams[0] === "KING88" ? "#9333EA12" : myTeams[0] === "SKY24" ? "#3B82F612" : "#F9731612",
+                      border: `1px solid ${myTeams[0] === "KING88" ? "#9333EA2E" : myTeams[0] === "SKY24" ? "#3B82F62E" : "#F973162E"}`,
+                      color: myTeams[0] === "KING88" ? "#9333EA" : myTeams[0] === "SKY24" ? "#3B82F6" : "#F97316",
+                    }}
+                  >
+                    {myTeams[0]}
+                  </span>
+                </div>
+              ) : (
+                <>
+                  <label className="text-[12px] font-semibold text-[#3D4354]">Team *</label>
+                  <Select value={formData.team} onValueChange={(value) => setFormData({ ...formData, team: value || "KING88" })}>
+                    <SelectTrigger className="h-10 rounded-lg border-[#E5E7EF]">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {myTeams === "all" ? (
+                        <>
+                          <SelectItem value="KING88">KING88</SelectItem>
+                          <SelectItem value="SKY24">SKY24</SelectItem>
+                          <SelectItem value="B88">B88</SelectItem>
+                        </>
+                      ) : (
+                        myTeams.map((tm) => (
+                          <SelectItem key={tm} value={tm}>{tm}</SelectItem>
+                        ))
+                      )}
+                    </SelectContent>
+                  </Select>
+                </>
+              )}
               <p className="text-[11px] text-[#8A8FA3]">
-                The account belongs to this team and can only play this team's game(s) and prize pools.
+                {myTeams !== "all" && myTeams.length === 1
+                  ? `All accounts you create belong to ${myTeams[0]}.`
+                  : "The account belongs to this team and can only play this team's game(s) and prize pools."}
               </p>
             </div>
 
