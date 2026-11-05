@@ -336,6 +336,14 @@ export default function ConditionsPage() {
                     </label>
                     <div className="flex-1" />
                     <Button
+                      variant="outline"
+                      onClick={() => { loadIntoDraft(ownCondition); setRulesError(null); }}
+                      disabled={isSavingRules}
+                      className="h-10 rounded-lg border-[#E5E7EF] hover:bg-[#F3F4F8] disabled:opacity-50"
+                    >
+                      Cancel
+                    </Button>
+                    <Button
                       onClick={handleSaveRules}
                       disabled={isSavingRules}
                       className="h-10 rounded-lg text-white font-medium transition-all hover:opacity-90 disabled:opacity-50"
