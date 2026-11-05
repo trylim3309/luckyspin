@@ -35,7 +35,8 @@ export default function PrizesPage() {
   const setPool = (value: string) => setPoolState(value);
   useEffect(() => {
     const q = new URLSearchParams(window.location.search).get("pool");
-    if (q) setPoolState(q);
+    // "global" is the retired shared-pool bucket — show All instead
+    setPoolState(q && q !== "global" ? q : "__all");
   }, []);
   const { data, isLoading, mutate } = useSWR<{ prizes: Prize[] }>(
     pool === "__all" ? "/api/admin/prizes" : `/api/admin/prizes?promotion=${encodeURIComponent(pool)}`,
@@ -45,13 +46,6 @@ export default function PrizesPage() {
     "/api/admin/promotions",
     fetcher
   );
-  // Tab count badges: per-game from the promotions list, global from the
-  // lightweight stats endpoint (NOT a full prizes fetch — images are MBs)
-  const { data: classicData, mutate: mutateClassicStats } = useSWR<{ classicWheel: { prizes: number; spins: number; players: number } }>(
-    "/api/admin/classic-wheel",
-    fetcher
-  );
-  const globalPrizeCount = classicData?.classicWheel.prizes ?? 0;
   const gamePromotions = (promotionsData?.promotions || []).filter(p => p.gameType);
   const prizes = data?.prizes || [];
 
@@ -95,7 +89,9 @@ export default function PrizesPage() {
         probability: 0,
         isActive: true,
         displayOrder: 0,
-        promotionId: pool !== "__all" && pool !== "global" ? pool : "",
+        promotionId: pool !== "__all" && pool !== "global"
+          ? pool
+          : gamePromotions[0]?.id || "",
       });
     }
     setIsDialogOpen(true);
@@ -162,9 +158,7 @@ export default function PrizesPage() {
             <p className="text-[12.5px] text-[#8A8FA3] mt-0.5">
               {pool === "__all"
                 ? "All prize pools"
-                : pool === "global"
-                  ? "Classic Wheel pool — shared by all teams"
-                  : `Prizes for “${gamePromotions.find(p => p.id === pool)?.title || "game"}”`}
+                : `Prizes for “${gamePromotions.find(p => p.id === pool)?.title || "game"}”`}
             </p>
           </div>
         </div>
@@ -178,21 +172,6 @@ export default function PrizesPage() {
               }`}
             >
               All
-            </button>
-            <button
-              onClick={() => setPool("global")}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-[12.5px] font-medium transition-all ${
-                pool === "global" ? "bg-white text-[#6D41D7] shadow-sm" : "text-[#6B7280] hover:text-[#495057]"
-              }`}
-            >
-              🎰 Classic Wheel (Global)
-              <span
-                className={`text-[10.5px] px-1.5 py-0.5 rounded-full font-semibold ${
-                  pool === "global" ? "bg-[#F0EAFE] text-[#6D41D7]" : "bg-[#E9EAF0] text-[#8A8FA3]"
-                }`}
-              >
-                {globalPrizeCount}
-              </span>
             </button>
             {gamePromotions.map((p) => (
               <button
@@ -273,7 +252,7 @@ export default function PrizesPage() {
                             : "bg-[#F5F6FA] text-[#8A8FA3]"
                         }`}
                       >
-                        {prize.promotion ? prize.promotion.title : "Global"}
+                        {prize.promotion ? prize.promotion.title : "No game"}
                       </span>
                     </div>
                   </div>
@@ -357,7 +336,6 @@ export default function PrizesPage() {
                             if (res.ok) {
                               mutate();
                               mutatePromotions();
-                              mutateClassicStats();
                             }
                           });
                         }
@@ -544,21 +522,21 @@ export default function PrizesPage() {
             <div className="space-y-2">
               <label className="text-sm font-medium">Prize Pool</label>
               <Select
-                value={formData.promotionId || "__global"}
-                onValueChange={(value) => setFormData({ ...formData, promotionId: value === "__global" ? "" : value })}
+                value={formData.promotionId || "__none"}
+                onValueChange={(value) => setFormData({ ...formData, promotionId: value === "__none" ? "" : value })}
               >
                 <SelectTrigger>
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="__global">Global Wheel (default)</SelectItem>
                   {gamePromotions.map((p) => (
                     <SelectItem key={p.id} value={p.id}>{p.title}</SelectItem>
                   ))}
+                  <SelectItem value="__none">No game — not used by any game</SelectItem>
                 </SelectContent>
               </Select>
               <p className="text-[11.5px] text-[#8A8FA3]">
-                Assigned prizes appear only in that promotion's game; unassigned prizes are the classic global wheel.
+                Every prize belongs to a game's pool; only that game's players spin it.
               </p>
             </div>
           </div>
