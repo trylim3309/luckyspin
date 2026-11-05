@@ -22,8 +22,16 @@ export async function GET(req: NextRequest) {
 
     // Prizes carry large base64/TOAST image data — attach an ETag so repeat
     // loads revalidate (304) instead of re-downloading the whole payload.
+    // Pool filter: "global" = unassigned (legacy wheel), else a promotion id.
+    const pool = req.nextUrl.searchParams.get("promotion");
     const prizes = await prisma.prize.findMany({
+      where: pool === "global"
+        ? { promotionId: null }
+        : pool
+          ? { promotionId: pool }
+          : undefined,
       orderBy: { displayOrder: "asc" },
+      include: { promotion: { select: { id: true, title: true, gameType: true } } },
     });
 
     let maxUpdated = 0;
@@ -74,6 +82,7 @@ export async function POST(req: NextRequest) {
         totalWinLimit: body.totalWinLimit ?? 0,
         isActive: body.isActive ?? true,
         displayOrder: body.displayOrder ?? 0,
+        promotionId: body.promotionId || null,
       },
     });
 
@@ -118,6 +127,9 @@ export async function PUT(req: NextRequest) {
         totalWinLimit: body.totalWinLimit,
         isActive: body.isActive,
         displayOrder: body.displayOrder ?? 0,
+        // Only re-assign the pool when explicitly provided (partial PUTs,
+        // e.g. the toggle-active shortcut, must not clear the assignment)
+        ...(body.promotionId !== undefined ? { promotionId: body.promotionId || null } : {}),
       },
     });
 

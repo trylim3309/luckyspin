@@ -11,7 +11,18 @@ export async function GET(req: NextRequest) {
     const today = new Date();
     today.setHours(0, 0, 0, 0);
 
-    const [dailySpin, condition, user, totalSpinCount] = await Promise.all([
+    // A promotion's own budget rules override the global condition
+    const promotionSlug = req.nextUrl.searchParams.get("promotion");
+    let promotionConditionId: string | null | undefined;
+    if (promotionSlug) {
+      const promo = await prisma.promotion.findUnique({
+        where: { slug: promotionSlug },
+        select: { spinConditionId: true },
+      });
+      promotionConditionId = promo?.spinConditionId;
+    }
+
+    const [dailySpin, legacyCondition, promoCondition, user, totalSpinCount] = await Promise.all([
       prisma.dailySpinCount.findUnique({
         where: { userId_date: { userId, date: today } },
         select: { spinCount: true },
@@ -20,12 +31,17 @@ export async function GET(req: NextRequest) {
         where: { isActive: true },
         orderBy: { createdAt: "desc" },
       }),
+      promotionConditionId
+        ? prisma.spinCondition.findFirst({ where: { id: promotionConditionId, isActive: true } })
+        : Promise.resolve(null),
       prisma.user.findUnique({
         where: { id: userId },
         select: { totalSpins: true },
       }),
       prisma.spinResult.count({ where: { userId } }),
     ]);
+
+    const condition = promoCondition || legacyCondition;
 
     const usedToday = dailySpin?.spinCount || 0;
     let remaining: number;

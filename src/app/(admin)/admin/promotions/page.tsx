@@ -20,12 +20,16 @@ interface Promotion {
   hasImage?: boolean;
   type: string;
   discount: number;
+  gameType?: string | null;
+  slug?: string | null;
+  spinConditionId?: string | null;
   team: string;
   startDate: string;
   endDate: string;
   isActive: boolean;
   isClosed: boolean;
   createdAt: string;
+  _count?: { prizes: number; spinResults: number };
 }
 
 const fetcher = (url: string) => fetch(url, { credentials: "include" }).then((res) => res.json());
@@ -33,6 +37,11 @@ const fetcher = (url: string) => fetch(url, { credentials: "include" }).then((re
 export default function PromotionsPage() {
   const router = useRouter();
   const { data, isLoading, mutate } = useSWR<{ promotions: Promotion[] }>("/api/admin/promotions", fetcher);
+  const { data: conditionsData } = useSWR<{ conditions: Array<{ id: string; name: string; spinType: string; maxSpins: number; maxSpinsPerDay: number; isActive: boolean }> }>(
+    "/api/admin/conditions",
+    fetcher
+  );
+  const activeConditions = (conditionsData?.conditions || []).filter(c => c.isActive);
   const promotions = data?.promotions || [];
 
   const [isDialogOpen, setIsDialogOpen] = useState(false);
@@ -50,6 +59,8 @@ export default function PromotionsPage() {
     imageUrl: "",
     type: "DISCOUNT",
     discount: 0,
+    gameType: "" as string,
+    spinConditionId: "" as string,
     team: "KING88",
     startDate: "",
     endDate: "",
@@ -78,6 +89,8 @@ export default function PromotionsPage() {
         imageUrl: full.imageUrl || "",
         type: full.type,
         discount: full.discount,
+        gameType: full.gameType || "",
+        spinConditionId: full.spinConditionId || "",
         team: full.team,
         startDate: full.startDate.split("T")[0],
         endDate: full.endDate.split("T")[0],
@@ -93,6 +106,8 @@ export default function PromotionsPage() {
         imageUrl: "",
         type: "DISCOUNT",
         discount: 0,
+        gameType: "",
+        spinConditionId: "",
         team: "KING88",
         startDate: today,
         endDate: today,
@@ -264,6 +279,11 @@ export default function PromotionsPage() {
                       >
                         {promotion.team}
                       </span>
+                      {promotion.gameType && (
+                        <span className="text-[9.5px] px-1.5 py-0.5 rounded-md font-bold uppercase tracking-wider bg-[#FEF3C7] text-[#92400E] border border-[#FDE68A]">
+                          🎰 Lucky Game
+                        </span>
+                      )}
                       <span
                         className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10.5px] font-semibold"
                         style={{ background: status.bg, border: `1px solid ${status.bd}`, color: status.fg }}
@@ -274,12 +294,23 @@ export default function PromotionsPage() {
                     </div>
                   </div>
                   <div className="text-right flex-shrink-0">
-                    <span className="text-[17px] font-bold tabular-nums text-[#6535C8] leading-none block">
-                      {promotion.type === "DISCOUNT" ? `${promotion.discount}%` : `$${promotion.discount}`}
-                    </span>
-                    <p className="text-[10px] text-[#8A8FA3] mt-0.5">
-                      {promotion.type === "DISCOUNT" ? "discount" : "credit"}
-                    </p>
+                    {promotion.gameType ? (
+                      <>
+                        <span className="text-[17px] font-bold tabular-nums text-[#6535C8] leading-none block">
+                          {promotion._count?.prizes ?? 0}
+                        </span>
+                        <p className="text-[10px] text-[#8A8FA3] mt-0.5">prizes</p>
+                      </>
+                    ) : (
+                      <>
+                        <span className="text-[17px] font-bold tabular-nums text-[#6535C8] leading-none block">
+                          {promotion.type === "DISCOUNT" ? `${promotion.discount}%` : `$${promotion.discount}`}
+                        </span>
+                        <p className="text-[10px] text-[#8A8FA3] mt-0.5">
+                          {promotion.type === "DISCOUNT" ? "discount" : "credit"}
+                        </p>
+                      </>
+                    )}
                   </div>
                 </div>
 
@@ -474,7 +505,9 @@ export default function PromotionsPage() {
               </div>
 
               <div className="space-y-2">
-                <label className="text-sm font-medium">Discount</label>
+                <label className="text-sm font-medium">
+                  {formData.gameType ? "Amount" : "Discount"}
+                </label>
                 <Input
                   type="number"
                   step="0.01"
@@ -482,6 +515,57 @@ export default function PromotionsPage() {
                   onChange={(e) => setFormData({ ...formData, discount: parseFloat(e.target.value) || 0 })}
                 />
               </div>
+            </div>
+
+            {/* Lucky Game configuration */}
+            <div className="rounded-xl border border-[#E8DFFB] bg-[#FAF8FE] p-4 space-y-3">
+              <div className="flex items-center justify-between">
+                <label className="text-sm font-semibold text-[#1A1D27]">Lucky Game</label>
+                <Select
+                  value={formData.gameType || "__none"}
+                  onValueChange={(value) => setFormData({ ...formData, gameType: value && value !== "__none" ? value : "" })}
+                >
+                  <SelectTrigger style={{ width: 200 }}>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="__none">None — regular promotion</SelectItem>
+                    <SelectItem value="WHEEL">Lucky Wheel</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              {formData.gameType ? (
+                <>
+                  <div className="space-y-2">
+                    <label className="text-[12px] font-semibold text-[#3D4354]">Spin rules (budget)</label>
+                    <Select
+                      value={formData.spinConditionId || "__none"}
+                      onValueChange={(value) => setFormData({ ...formData, spinConditionId: value && value !== "__none" ? value : "" })}
+                    >
+                      <SelectTrigger>
+                        <SelectValue placeholder="Use global spin rules" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="__none">Use global spin rules</SelectItem>
+                        {activeConditions.map((c) => (
+                          <SelectItem key={c.id} value={c.id}>
+                            {c.name} ({c.spinType === "FIXED" ? `Fixed ${c.maxSpins || "∞"}` : `Daily ${c.maxSpinsPerDay}/day`})
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <p className="text-[11.5px] text-[#6B7280] leading-relaxed">
+                    Players of <strong>{formData.team}</strong> will see this game after login at
+                    <code className="mx-1 px-1 py-0.5 rounded bg-white border border-[#E8DFFB] text-[#6D41D7]">/games</code>.
+                    Assign its prize pool on the Prizes page.
+                  </p>
+                </>
+              ) : (
+                <p className="text-[11.5px] text-[#8A8FA3]">
+                  Turn this promotion into a playable lucky game for the selected team.
+                </p>
+              )}
             </div>
 
             <div className="grid grid-cols-2 gap-4">

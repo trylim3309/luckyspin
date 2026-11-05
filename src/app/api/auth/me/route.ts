@@ -21,6 +21,7 @@ export async function GET(request: NextRequest) {
         totalWins: true,
         isBlocked: true,
         isOnline: true,
+        team: true,
       },
     });
 

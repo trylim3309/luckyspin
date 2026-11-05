@@ -23,7 +23,12 @@ export async function GET(req: NextRequest) {
     const id = searchParams.get("id");
 
     if (id) {
-      const promotion = await prisma.promotion.findUnique({ where: { id } });
+      const promotion = await prisma.promotion.findUnique({
+        where: { id },
+        include: {
+          _count: { select: { prizes: true, spinResults: true } },
+        },
+      });
       return NextResponse.json({ promotions: promotion ? [promotion] : [] });
     }
 
@@ -40,6 +45,9 @@ export async function GET(req: NextRequest) {
         remarks: true,
         type: true,
         discount: true,
+        gameType: true,
+        slug: true,
+        spinConditionId: true,
         team: true,
         startDate: true,
         endDate: true,
@@ -47,6 +55,7 @@ export async function GET(req: NextRequest) {
         isClosed: true,
         createdAt: true,
         updatedAt: true,
+        _count: { select: { prizes: true, spinResults: true } },
       },
     });
 
@@ -85,6 +94,9 @@ export async function POST(req: NextRequest) {
         imageUrl: body.imageUrl || null,
         type: body.type || "DISCOUNT",
         discount: body.discount ?? 0,
+        gameType: body.gameType || null,
+        slug: body.gameType ? await uniqueSlug(body.slug || body.title) : null,
+        spinConditionId: body.spinConditionId || null,
         team: body.team || "KING88",
         startDate: new Date(body.startDate),
         endDate: new Date(body.endDate),
@@ -101,6 +113,18 @@ export async function POST(req: NextRequest) {
     }
     return NextResponse.json({ error: "Failed to create promotion" }, { status: 500 });
   }
+}
+
+// Player-facing URL identifiers must be unique and URL-safe
+async function uniqueSlug(raw: string): Promise<string> {
+  const base = raw.trim().toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "") || "game";
+  let slug = base;
+  for (let i = 0; i < 10; i++) {
+    const clash = await prisma.promotion.findUnique({ where: { slug }, select: { id: true } });
+    if (!clash) return slug;
+    slug = `${base}-${Math.random().toString(36).slice(2, 6)}`;
+  }
+  return `${base}-${Date.now().toString(36)}`;
 }
 
 export async function PUT(req: NextRequest) {
@@ -125,6 +149,13 @@ export async function PUT(req: NextRequest) {
         imageUrl: body.imageUrl,
         type: body.type,
         discount: body.discount,
+        gameType: body.gameType || null,
+        ...(body.gameType
+          ? body.slug
+            ? { slug: body.slug }
+            : {}
+          : { slug: null }),
+        spinConditionId: body.spinConditionId || null,
         team: body.team,
         startDate: new Date(body.startDate),
         endDate: new Date(body.endDate),
@@ -153,6 +184,17 @@ export async function DELETE(req: NextRequest) {
     if (!id) {
       return NextResponse.json({ error: "Promotion ID required" }, { status: 400 });
     }
+
+    const spinResults = await prisma.spinResult.count({ where: { promotionId: id } });
+    if (spinResults > 0) {
+      return NextResponse.json(
+        { error: `Cannot delete: this promotion already has ${spinResults} spin record(s). Close it instead.` },
+        { status: 400 }
+      );
+    }
+
+    // Detach prizes so they return to the unassigned pool
+    await prisma.prize.updateMany({ where: { promotionId: id }, data: { promotionId: null } });
 
     await prisma.promotion.delete({
       where: { id },

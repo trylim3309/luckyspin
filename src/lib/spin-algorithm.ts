@@ -4,6 +4,8 @@ import { Prize, SpinResult, ResultSource } from "@prisma/client";
 interface SpinContext {
   userId: string;
   userBalance: number;
+  /** When set, spin uses this promotion's prize pool + its result-control rules */
+  promotionId?: string | null;
   condition?: {
     zeroBalanceCanSpin: boolean;
     freeSpinEnabled: boolean;
@@ -40,6 +42,65 @@ interface CachedPrize {
 let prizesCache: { data: CachedPrize[]; timestamp: number } | null = null;
 const PRIZES_CACHE_TTL = 30000; // 30 seconds
 
+const PRIZE_SELECT = {
+  id: true,
+  name: true,
+  color: true,
+  type: true,
+  value: true,
+  stock: true,
+  unlimitedStock: true,
+  probability: true,
+  imageUrl: true,
+} as const;
+
+// Legacy global pool = prizes not attached to any promotion
+async function getCachedPrizes(): Promise<CachedPrize[]> {
+  const now = Date.now();
+  if (prizesCache && (now - prizesCache.timestamp) < PRIZES_CACHE_TTL) {
+    return prizesCache.data;
+  }
+
+  const prizes = await prisma.prize.findMany({
+    where: { isActive: true, promotionId: null },
+    orderBy: { displayOrder: "asc" },
+    select: PRIZE_SELECT,
+  });
+
+  prizesCache = { data: prizes as CachedPrize[], timestamp: now };
+  return prizes;
+}
+
+async function fetchPrizesForPromotion(promotionId: string): Promise<CachedPrize[]> {
+  const prizes = await prisma.prize.findMany({
+    where: { isActive: true, promotionId },
+    orderBy: { displayOrder: "asc" },
+    select: PRIZE_SELECT,
+  });
+  return prizes as CachedPrize[];
+}
+
+// Promotion-scoped rules override the global one for that promotion's spins
+async function getEligibleResultControl(
+  promotionId: string | null
+): Promise<{ forceWin: boolean; forceLose: boolean; forcedPrizeId: string | null; prize: (CachedPrize & { isActive: boolean }) | null } | null> {
+  const baseSelect = { include: { prize: true } } as const;
+  if (promotionId) {
+    const promoRule = await prisma.resultControl.findFirst({
+      where: { isActive: true, promotionId },
+      orderBy: { createdAt: "desc" },
+      ...baseSelect,
+    });
+    if (promoRule) return promoRule as any;
+  }
+  const globalRule = await prisma.resultControl.findFirst({
+    where: { isActive: true, promotionId: null },
+    orderBy: { createdAt: "desc" },
+    ...baseSelect,
+  });
+  return (globalRule as any) ?? null;
+}
+
 export async function calculateSpinResult(ctx: SpinContext): Promise<SpinResultData> {
   // Use cached condition if passed from parent, otherwise fetch once
   const condition = ctx.condition || await prisma.spinCondition.findFirst({
@@ -57,20 +118,22 @@ export async function calculateSpinResult(ctx: SpinContext): Promise<SpinResultD
     };
   }
 
-  // Fetch resultControl and prizes in parallel
+  // Fetch resultControl and prizes in parallel.
+  // Result control scoped to the promotion wins, falling back to the global rule.
+  // Per-promotion prize pools skip caching (small, campaign-scoped sets).
   const [resultControl, prizes] = await Promise.all([
-    prisma.resultControl.findFirst({
-      where: { isActive: true },
-      include: { prize: true },
-      orderBy: { createdAt: "desc" },
-    }),
-    getCachedPrizes(),
+    getEligibleResultControl(ctx.promotionId ?? null),
+    ctx.promotionId
+      ? fetchPrizesForPromotion(ctx.promotionId)
+      : getCachedPrizes(),
   ]);
 
   if (resultControl) {
     if (resultControl.forceWin && resultControl.forcedPrizeId) {
       const prize = resultControl.prize;
-      if (prize && prize.isActive && (prize.stock > 0 || prize.unlimitedStock)) {
+      // A promotion-scoped pool only honors forced prizes that belong to it
+      const inPool = !ctx.promotionId || prizes.some((p: CachedPrize) => p.id === resultControl.forcedPrizeId);
+      if (prize && inPool && prize.isActive && (prize.stock > 0 || prize.unlimitedStock)) {
         return {
           prize,
           isWin: true,
@@ -142,32 +205,6 @@ export async function calculateSpinResult(ctx: SpinContext): Promise<SpinResultD
     segmentIndex: firstIndex >= 0 ? firstIndex : 0,
     message: `អ្នកទទួលបាន ${prizesWithStock[0].name}!`,
   };
-}
-
-async function getCachedPrizes(): Promise<CachedPrize[]> {
-  const now = Date.now();
-  if (prizesCache && (now - prizesCache.timestamp) < PRIZES_CACHE_TTL) {
-    return prizesCache.data;
-  }
-
-  const prizes = await prisma.prize.findMany({
-    where: { isActive: true },
-    orderBy: { displayOrder: "asc" },
-    select: {
-      id: true,
-      name: true,
-      color: true,
-      type: true,
-      value: true,
-      stock: true,
-      unlimitedStock: true,
-      probability: true,
-      imageUrl: true,
-    },
-  });
-
-  prizesCache = { data: prizes as CachedPrize[], timestamp: now };
-  return prizes;
 }
 
 export async function recordSpinResult(

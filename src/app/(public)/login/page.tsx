@@ -40,7 +40,7 @@ export default function LoginPage() {
         return;
       }
 
-      router.push("/spin");
+      router.push("/games");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Login failed");
       setIsLoading(false);

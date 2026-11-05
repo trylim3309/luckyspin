@@ -22,12 +22,24 @@ interface Prize {
   probability: number;
   isActive: boolean;
   displayOrder: number;
+  promotionId?: string | null;
+  promotion?: { id: string; title: string; gameType: string | null } | null;
 }
 
 const fetcher = (url: string) => fetch(url, { credentials: "include" }).then((res) => res.json());
 
 export default function PrizesPage() {
-  const { data, isLoading, mutate } = useSWR<{ prizes: Prize[] }>("/api/admin/prizes", fetcher);
+  // Prize pool picker: global (legacy wheel) or a lucky-game promotion
+  const [pool, setPool] = useState<string>("__all");
+  const { data, isLoading, mutate } = useSWR<{ prizes: Prize[] }>(
+    pool === "__all" ? "/api/admin/prizes" : `/api/admin/prizes?promotion=${encodeURIComponent(pool)}`,
+    fetcher
+  );
+  const { data: promotionsData } = useSWR<{ promotions: Array<{ id: string; title: string; gameType: string | null }> }>(
+    "/api/admin/promotions",
+    fetcher
+  );
+  const gamePromotions = (promotionsData?.promotions || []).filter(p => p.gameType);
   const prizes = data?.prizes || [];
 
   const [isDialogOpen, setIsDialogOpen] = useState(false);
@@ -35,6 +47,7 @@ export default function PrizesPage() {
   const [formData, setFormData] = useState({
     name: "", description: "", imageUrl: "", color: "#ffffff", value: 0, type: "MONEY",
     stock: 0, unlimitedStock: false, probability: 0, isActive: true, displayOrder: 0,
+    promotionId: "" as string | null,
   });
 
   const handleOpenDialog = (prize?: Prize) => {
@@ -52,9 +65,11 @@ export default function PrizesPage() {
         probability: prize.probability,
         isActive: prize.isActive,
         displayOrder: prize.displayOrder,
+        promotionId: prize.promotionId || "",
       });
     } else {
       setEditingPrize(null);
+      // When created from within a pool view, pre-assign that pool
       setFormData({
         name: "",
         description: "",
@@ -67,6 +82,7 @@ export default function PrizesPage() {
         probability: 0,
         isActive: true,
         displayOrder: 0,
+        promotionId: pool !== "__all" && pool !== "global" ? pool : "",
       });
     }
     setIsDialogOpen(true);
@@ -85,7 +101,11 @@ export default function PrizesPage() {
       const response = await fetch(url, {
         method,
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(editingPrize ? { id: editingPrize.id, ...formData } : formData),
+        body: JSON.stringify(
+        editingPrize
+          ? { id: editingPrize.id, ...formData, promotionId: formData.promotionId || null }
+          : { ...formData, promotionId: formData.promotionId || null }
+      ),
         credentials: "include",
       });
 
@@ -126,10 +146,27 @@ export default function PrizesPage() {
           </div>
           <div>
             <h1 className="text-[20px] font-bold text-[#1A1D27] leading-tight">Prize Management</h1>
-            <p className="text-[12.5px] text-[#8A8FA3] mt-0.5">Manage your spin wheel prizes</p>
+            <p className="text-[12.5px] text-[#8A8FA3] mt-0.5">
+              {pool === "__all" ? "All prize pools" : pool === "global" ? "Global wheel pool" : "Promotion prize pool"}
+            </p>
           </div>
         </div>
-        <Button
+        <div className="flex items-center gap-3">
+          <Select value={pool} onValueChange={(value) => setPool(value || "__all")}>
+            <SelectTrigger style={{ width: 220 }} className="rounded-xl">
+              <SelectValue placeholder="Prize pool">
+                {pool === "__all" ? "All pools" : pool === "global" ? "Global Wheel" : gamePromotions.find(p => p.id === pool)?.title || "Pool"}
+              </SelectValue>
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="__all">All pools</SelectItem>
+              <SelectItem value="global">Global Wheel</SelectItem>
+              {gamePromotions.map((p) => (
+                <SelectItem key={p.id} value={p.id}>{p.title}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <Button
           onClick={() => handleOpenDialog()}
           className="h-10 rounded-xl text-white font-semibold transition-all shadow-[0_6px_18px_rgba(124,77,241,0.28)] hover:shadow-[0_8px_22px_rgba(124,77,241,0.36)] hover:opacity-95"
           style={{ background: "linear-gradient(135deg, #7C4DF1 0%, #9B7CF6 100%)" }}
@@ -137,6 +174,7 @@ export default function PrizesPage() {
           <Plus className="w-4 h-4 mr-2" />
           Add Prize
         </Button>
+        </div>
       </div>
 
       {isLoading ? (
@@ -174,12 +212,23 @@ export default function PrizesPage() {
                   </div>
                   <div className="min-w-0">
                     <p className="text-[14px] font-semibold text-[#1A1D27] truncate">{prize.name}</p>
-                    <span
-                      className="mt-1 inline-block text-[9.5px] px-1.5 py-0.5 rounded-md font-bold uppercase tracking-wider"
-                      style={{ background: `${color}12`, border: `1px solid ${color}2E`, color }}
-                    >
-                      {prize.type}
-                    </span>
+                    <div className="flex items-center gap-1 mt-1 flex-wrap">
+                      <span
+                        className="inline-block text-[9.5px] px-1.5 py-0.5 rounded-md font-bold uppercase tracking-wider"
+                        style={{ background: `${color}12`, border: `1px solid ${color}2E`, color }}
+                      >
+                        {prize.type}
+                      </span>
+                      <span
+                        className={`text-[9.5px] px-1.5 py-0.5 rounded-md font-semibold ${
+                          prize.promotionId
+                            ? "bg-[#F0EAFE] text-[#6D41D7]"
+                            : "bg-[#F5F6FA] text-[#8A8FA3]"
+                        }`}
+                      >
+                        {prize.promotion ? prize.promotion.title : "Global"}
+                      </span>
+                    </div>
                   </div>
                 </div>
 
@@ -439,6 +488,27 @@ export default function PrizesPage() {
                 onChange={(e) => setFormData({ ...formData, unlimitedStock: e.target.checked })}
               />
               <label htmlFor="unlimitedStock" className="text-sm font-medium">Unlimited Stock</label>
+            </div>
+
+            <div className="space-y-2">
+              <label className="text-sm font-medium">Prize Pool</label>
+              <Select
+                value={formData.promotionId || "__global"}
+                onValueChange={(value) => setFormData({ ...formData, promotionId: value === "__global" ? "" : value })}
+              >
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="__global">Global Wheel (default)</SelectItem>
+                  {gamePromotions.map((p) => (
+                    <SelectItem key={p.id} value={p.id}>{p.title}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <p className="text-[11.5px] text-[#8A8FA3]">
+                Assigned prizes appear only in that promotion's game; unassigned prizes are the classic global wheel.
+              </p>
             </div>
           </div>
 

@@ -83,8 +83,12 @@ model Prize {
   createdAt           DateTime       @default(now())
   updatedAt           DateTime       @updatedAt
   displayOrder        Int            @default(0)
+  promotionId         String?
+  promotion           Promotion?     @relation(fields: [promotionId], references: [id])
   forcedResultControl ResultControl?
   spinResults         SpinResult[]
+
+  @@index([promotionId])
 }
 
 model SpinCondition {
@@ -105,6 +109,7 @@ model SpinCondition {
   createdAt         DateTime  @default(now())
   updatedAt         DateTime  @updatedAt
   users             User[]
+  promotions        Promotion[]
 }
 
 enum SpinType {
@@ -123,6 +128,8 @@ model ResultControl {
   forceLose            Boolean     @default(false)
   blockBigPrize        Boolean     @default(false)
   isActive             Boolean     @default(true)
+  promotionId          String?
+  promotion            Promotion?  @relation(fields: [promotionId], references: [id])
   createdAt            DateTime    @default(now())
   updatedAt            DateTime    @updatedAt
   prize                Prize?      @relation(fields: [forcedPrizeId], references: [id])
@@ -132,6 +139,8 @@ model SpinResult {
   id           String       @id @default(cuid())
   userId       String
   prizeId      String?
+  promotionId  String?
+  promotion    Promotion?   @relation(fields: [promotionId], references: [id])
   isWin        Boolean      @default(false)
   resultSource ResultSource @default(RANDOM)
   ipAddress    String?
@@ -142,6 +151,11 @@ model SpinResult {
 
   @@index([userId])
   @@index([createdAt])
+  @@index([promotionId])
+}
+
+enum GameType {
+  WHEEL
 }
 
 model CampaignSetting {
@@ -187,6 +201,10 @@ model Promotion {
   imageUrl     String?
   type         PromotionType @default(DISCOUNT)
   discount     Float    @default(0) // percentage or fixed amount
+  gameType     GameType?                          // set = this promotion is a playable lucky game
+  slug         String?  @unique                   // player-facing URL for game promotions: /promo/[slug]
+  spinConditionId String?                         // per-promotion spin budget rules
+  spinCondition   SpinCondition? @relation(fields: [spinConditionId], references: [id])
   team         Team     @default(KING88)
   startDate    DateTime
   endDate      DateTime
@@ -194,6 +212,9 @@ model Promotion {
   isClosed     Boolean  @default(false)
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
+  prizes       Prize[]
+  spinResults  SpinResult[]
+  resultControls ResultControl[]
 }
 
 model Customer {
