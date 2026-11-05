@@ -105,6 +105,32 @@ export async function POST(req: NextRequest) {
       },
     });
 
+    // Auto-create the game's dedicated spin conditions (per-game, not shared)
+    if (promotion.gameType) {
+      const template = await prisma.spinCondition.findFirst({
+        where: { isActive: true, promotionId: null },
+        orderBy: { createdAt: "desc" },
+      });
+      const condition = await prisma.spinCondition.create({
+        data: {
+          name: `${body.title} rules`,
+          spinType: template?.spinType ?? "FIXED",
+          maxSpins: template?.spinType === "FIXED" ? (template?.maxSpins || 10) : 0,
+          maxSpinsPerDay: template?.spinType === "DAILY" ? (template?.maxSpinsPerDay ?? 10) : 0,
+          minBalanceRequired: template?.minBalanceRequired ?? 0,
+          zeroBalanceCanSpin: template?.zeroBalanceCanSpin ?? true,
+          freeSpinEnabled: template?.freeSpinEnabled ?? true,
+          winCooldownMinutes: template?.winCooldownMinutes ?? 0,
+          isActive: true,
+          promotionId: promotion.id,
+        },
+      });
+      await prisma.promotion.update({
+        where: { id: promotion.id },
+        data: { spinConditionId: condition.id },
+      });
+    }
+
     return NextResponse.json({ promotion });
   } catch (error) {
     console.error("Promotions POST error:", error);
@@ -195,6 +221,9 @@ export async function DELETE(req: NextRequest) {
 
     // Detach prizes so they return to the unassigned pool
     await prisma.prize.updateMany({ where: { promotionId: id }, data: { promotionId: null } });
+
+    // Remove the game's owned rules rows (they belong to this game only)
+    await prisma.spinCondition.deleteMany({ where: { promotionId: id } });
 
     await prisma.promotion.delete({
       where: { id },
