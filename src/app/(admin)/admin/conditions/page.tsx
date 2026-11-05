@@ -21,6 +21,8 @@ interface SpinCondition {
   winCooldownMinutes: number;
   isActive: boolean;
   createdAt?: string;
+  promotionId?: string | null;
+  owner?: { id: string; title: string; team: string; gameType: string | null } | null;
 }
 
 const fetcher = (url: string) => fetch(url, { credentials: "include" }).then((res) => res.json());
@@ -51,46 +53,103 @@ export default function ConditionsPage() {
   const gamePromotions = (promotionsData?.promotions || []).filter(p => p.gameType);
   const conditions = data?.conditions || [];
 
-  // Per-game spin-rule assignments: tab = game, panel shows/edits its rule
-  const [assignmentTab, setAssignmentTab] = useState<string>("");
-  const [assignmentDraft, setAssignmentDraft] = useState<string>("__global");
-  const [assignmentError, setAssignmentError] = useState<string | null>(null);
+  // Per-game spin rules: each game owns a dedicated SpinCondition row.
+  // Tab = game, panel edits that game's own rules inline.
+  const [rulesTab, setRulesTab] = useState<string>("");
+  const [rulesDraft, setRulesDraft] = useState({
+    spinType: "FIXED" as "FIXED" | "DAILY",
+    maxSpins: 10,
+    maxSpinsPerDay: 10,
+    minBalanceRequired: 0,
+    zeroBalanceCanSpin: true,
+    freeSpinEnabled: true,
+    winCooldownMinutes: 0,
+  });
+  const [rulesError, setRulesError] = useState<string | null>(null);
+  const [isSavingRules, setIsSavingRules] = useState(false);
+  const [isCreatingRules, setIsCreatingRules] = useState(false);
 
-  const selectedGame = gamePromotions.find(g => g.id === assignmentTab);
-  const selectGameTab = (gameId: string) => {
-    setAssignmentTab(gameId);
-    setAssignmentError(null);
-    const g = gamePromotions.find(x => x.id === gameId);
-    setAssignmentDraft(g?.spinConditionId || "__global");
+  const selectedGame = gamePromotions.find(g => g.id === rulesTab);
+  const ownCondition = selectedGame ? conditions.find(c => c.promotionId === selectedGame.id) : undefined;
+
+  const loadIntoDraft = (c?: SpinCondition) => {
+    setRulesDraft({
+      spinType: (c?.spinType as "FIXED" | "DAILY") || "FIXED",
+      maxSpins: c?.maxSpins ?? 10,
+      maxSpinsPerDay: c?.maxSpinsPerDay ?? 10,
+      minBalanceRequired: c?.minBalanceRequired ?? 0,
+      zeroBalanceCanSpin: c?.zeroBalanceCanSpin ?? true,
+      freeSpinEnabled: c?.freeSpinEnabled ?? true,
+      winCooldownMinutes: c?.winCooldownMinutes ?? 0,
+    });
   };
+
+  const selectRulesTab = (gameId: string) => {
+    setRulesTab(gameId);
+    setRulesError(null);
+    const g = gamePromotions.find(x => x.id === gameId);
+    const c = g ? conditions.find(cc => cc.promotionId === g.id) : undefined;
+    loadIntoDraft(c);
+  };
+
+  // Reload the tab draft whenever rules data lands
+  useEffect(() => {
+    if (selectedGame) loadIntoDraft(ownCondition);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [rulesTab, data?.conditions?.length]);
 
   // Pick the first game tab once games are loaded
   useEffect(() => {
-    if (!assignmentTab && gamePromotions.length > 0) selectGameTab(gamePromotions[0].id);
+    if (!rulesTab && gamePromotions.length > 0) selectRulesTab(gamePromotions[0].id);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [gamePromotions.length]);
 
-  const handleAssign = async () => {
-    if (!selectedGame) return;
-    setAssignmentError(null);
+  const handleSaveRules = async () => {
+    if (!selectedGame || !ownCondition) return;
+    setIsSavingRules(true);
+    setRulesError(null);
     try {
-      const res = await fetch("/api/admin/promotions", {
+      const res = await fetch("/api/admin/conditions", {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         credentials: "include",
-        body: JSON.stringify({
-          id: selectedGame.id,
-          spinConditionId: assignmentDraft === "__global" ? null : assignmentDraft,
-        }),
+        body: JSON.stringify({ id: ownCondition.id, ...rulesDraft, isActive: true }),
       });
       const data = await res.json().catch(() => ({}));
       if (res.ok) {
-        mutatePromotions();
+        mutate();
       } else {
-        setAssignmentError(data.error || "Failed to update the game's spin rules");
+        setRulesError(data.error || "Failed to save rules");
       }
     } catch {
-      setAssignmentError("Network error — please try again");
+      setRulesError("Network error — please try again");
+    } finally {
+      setIsSavingRules(false);
+    }
+  };
+
+  const handleCreateRules = async () => {
+    if (!selectedGame) return;
+    setIsCreatingRules(true);
+    setRulesError(null);
+    try {
+      const res = await fetch("/api/admin/conditions", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ name: `${selectedGame.title} rules`, promotionId: selectedGame.id, ...rulesDraft, isActive: true }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok) {
+        mutate();
+        mutatePromotions();
+      } else {
+        setRulesError(data.error || "Failed to create dedicated rules");
+      }
+    } catch {
+      setRulesError("Network error — please try again");
+    } finally {
+      setIsCreatingRules(false);
     }
   };
 
@@ -190,16 +249,16 @@ export default function ConditionsPage() {
         </Button>
       </div>
 
-      {/* Per-game spin rules: tab per game, shows/changes its budget rule */}
+      {/* Per-game spin rules: tab per game, edits that game's OWN rules */}
       {gamePromotions.length > 0 && (
         <div className="bg-white rounded-2xl border border-[#EAEBF1] shadow-[0_1px_3px_rgba(15,20,40,0.05)] p-4">
           <div className="flex items-center bg-[#F4F5F7] rounded-lg p-1 flex-wrap">
             {gamePromotions.map((g) => (
               <button
                 key={g.id}
-                onClick={() => selectGameTab(g.id)}
+                onClick={() => selectRulesTab(g.id)}
                 className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-[12.5px] font-medium transition-all ${
-                  assignmentTab === g.id
+                  rulesTab === g.id
                     ? "bg-white text-[#6D41D7] shadow-sm"
                     : "text-[#6B7280] hover:text-[#495057]"
                 }`}
@@ -213,38 +272,87 @@ export default function ConditionsPage() {
           </div>
 
           {selectedGame && (
-            <div className="flex flex-wrap items-end gap-3 mt-4">
-              <div className="min-w-[260px] flex-1">
-                <label className="text-[12px] font-semibold text-[#3D4354]">
-                  Spin rules for “{selectedGame.title}”
-                </label>
-                <Select value={assignmentDraft} onValueChange={(v) => setAssignmentDraft(v || "__global")}>
-                  <SelectTrigger className="h-10 rounded-lg mt-1.5">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="__global">Global spin rules (default)</SelectItem>
-                    {conditions.filter(c => c.isActive).map((c) => (
-                      <SelectItem key={c.id} value={c.id}>
-                        {c.name} ({c.spinType === "FIXED" ? `Fixed ${c.maxSpins || "∞"}` : `Daily ${c.maxSpinsPerDay}/day`})
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-              <Button
-                onClick={handleAssign}
-                className="h-10 rounded-lg text-white font-medium transition-all hover:opacity-90"
-                style={{ background: "linear-gradient(135deg, #6D41D7 0%, #8B5CF6 100%)" }}
-              >
-                Assign Rules
-              </Button>
-              {assignmentError && (
-                <p className="text-[12.5px] text-[#C43E3E] self-center">{assignmentError}</p>
+            <div className="mt-4">
+              {rulesError && (
+                <div className="mb-3 p-3 rounded-lg bg-[#FDF0F0] border border-[#F5D5D5] text-[12.5px] text-[#C43E3E]">
+                  {rulesError}
+                </div>
               )}
-              <p className="w-full text-[11.5px] text-[#8A8FA3]">
-                The selected budget decides how many spins a player of this game gets (fixed wallet or daily limit).
-              </p>
+
+              {!ownCondition ? (
+                <div className="flex flex-wrap items-center gap-3">
+                  <p className="text-[12.5px] text-[#6B7280]">
+                    This game has no dedicated rules yet (it was playing the global default).
+                  </p>
+                  <Button
+                    onClick={handleCreateRules}
+                    disabled={isCreatingRules}
+                    className="h-10 rounded-lg text-white font-medium transition-all hover:opacity-90 disabled:opacity-50"
+                    style={{ background: "linear-gradient(135deg, #6D41D7 0%, #8B5CF6 100%)" }}
+                  >
+                    {isCreatingRules ? "Creating..." : "Create dedicated rules"}
+                  </Button>
+                </div>
+              ) : (
+                <>
+                  <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+                    <div className="space-y-1.5">
+                      <label className="text-[11px] font-semibold text-[#3D4354] uppercase tracking-wide">Type</label>
+                      <Select value={rulesDraft.spinType} onValueChange={(v) => setRulesDraft({ ...rulesDraft, spinType: (v || "FIXED") as "FIXED" | "DAILY" })}>
+                        <SelectTrigger className="h-10 rounded-lg">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="FIXED">Fixed (total spins)</SelectItem>
+                          <SelectItem value="DAILY">Daily (per day)</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    {rulesDraft.spinType === "FIXED" ? (
+                      <div className="space-y-1.5">
+                        <label className="text-[11px] font-semibold text-[#3D4354] uppercase tracking-wide">Total spins</label>
+                        <Input type="number" min="0" value={rulesDraft.maxSpins} onChange={(e) => setRulesDraft({ ...rulesDraft, maxSpins: parseInt(e.target.value) || 0 })} className="h-10 rounded-lg" />
+                      </div>
+                    ) : (
+                      <div className="space-y-1.5">
+                        <label className="text-[11px] font-semibold text-[#3D4354] uppercase tracking-wide">Spins per day</label>
+                        <Input type="number" min="0" value={rulesDraft.maxSpinsPerDay} onChange={(e) => setRulesDraft({ ...rulesDraft, maxSpinsPerDay: parseInt(e.target.value) || 0 })} className="h-10 rounded-lg" />
+                      </div>
+                    )}
+                    <div className="space-y-1.5">
+                      <label className="text-[11px] font-semibold text-[#3D4354] uppercase tracking-wide">Min balance</label>
+                      <Input type="number" step="0.01" value={rulesDraft.minBalanceRequired} onChange={(e) => setRulesDraft({ ...rulesDraft, minBalanceRequired: parseFloat(e.target.value) || 0 })} className="h-10 rounded-lg" />
+                    </div>
+                    <div className="space-y-1.5">
+                      <label className="text-[11px] font-semibold text-[#3D4354] uppercase tracking-wide">Win cooldown (min)</label>
+                      <Input type="number" min="0" value={rulesDraft.winCooldownMinutes} onChange={(e) => setRulesDraft({ ...rulesDraft, winCooldownMinutes: parseInt(e.target.value) || 0 })} className="h-10 rounded-lg" />
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-5 mt-4">
+                    <label className="flex items-center gap-2 text-[12.5px] font-medium text-[#495057]">
+                      <input type="checkbox" checked={rulesDraft.zeroBalanceCanSpin} onChange={(e) => setRulesDraft({ ...rulesDraft, zeroBalanceCanSpin: e.target.checked })} />
+                      Zero balance can spin
+                    </label>
+                    <label className="flex items-center gap-2 text-[12.5px] font-medium text-[#495057]">
+                      <input type="checkbox" checked={rulesDraft.freeSpinEnabled} onChange={(e) => setRulesDraft({ ...rulesDraft, freeSpinEnabled: e.target.checked })} />
+                      Free spin enabled
+                    </label>
+                    <div className="flex-1" />
+                    <Button
+                      onClick={handleSaveRules}
+                      disabled={isSavingRules}
+                      className="h-10 rounded-lg text-white font-medium transition-all hover:opacity-90 disabled:opacity-50"
+                      style={{ background: "linear-gradient(135deg, #6D41D7 0%, #8B5CF6 100%)" }}
+                    >
+                      {isSavingRules ? "Saving..." : "Save Rules"}
+                    </Button>
+                  </div>
+                  <p className="mt-3 text-[11.5px] text-[#8A8FA3]">
+                    These rules belong to <strong>“{selectedGame.title}”</strong> only ({selectedGame.team}) — changing them never affects another game.
+                  </p>
+                </>
+              )}
             </div>
           )}
         </div>
@@ -283,13 +391,10 @@ export default function ConditionsPage() {
                       <p className="text-[14px] font-semibold text-[#1A1D27] truncate">{c.name}</p>
                       <p className="text-[11px] text-[#8A8FA3] mt-0.5">
                         {c.spinType === "FIXED" ? "Fixed Spins" : "Daily Spins"}
-                        {" • Used by "}
-                        {(() => {
-                          const usedBy = gamePromotions.filter(g => g.spinConditionId === c.id);
-                          return usedBy.length > 0
-                            ? usedBy.map(g => g.title.split("—").pop()?.trim() || g.title).join(", ")
-                            : "no game";
-                        })()}
+                        {" • "}
+                        {(c as any).owner
+                          ? `Own rules of ${(c as any).owner.title}`
+                          : "Standalone (deposit flow)"}
                       </p>
                     </div>
                   </div>

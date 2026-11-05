@@ -106,10 +106,12 @@ model SpinCondition {
   startDate         DateTime?
   endDate           DateTime?
   isActive          Boolean   @default(true)
+  promotionId       String?    // set = dedicated rules owned by one game
+  owner             Promotion? @relation("OwnedSpinCondition", fields: [promotionId], references: [id])
+  spinConditions    Promotion[] @relation("PromotionSpinCondition")
   createdAt         DateTime  @default(now())
   updatedAt         DateTime  @updatedAt
   users             User[]
-  promotions        Promotion[]
 }
 
 enum SpinType {
@@ -204,7 +206,7 @@ model Promotion {
   gameType     GameType?                          // set = this promotion is a playable lucky game
   slug         String?  @unique                   // player-facing URL for game promotions: /promo/[slug]
   spinConditionId String?                         // per-promotion spin budget rules
-  spinCondition   SpinCondition? @relation(fields: [spinConditionId], references: [id])
+  spinCondition   SpinCondition? @relation("PromotionSpinCondition", fields: [spinConditionId], references: [id])
   team         Team     @default(KING88)
   startDate    DateTime
   endDate      DateTime
@@ -215,6 +217,7 @@ model Promotion {
   prizes       Prize[]
   spinResults  SpinResult[]
   resultControls ResultControl[]
+  conditions    SpinCondition[] @relation("OwnedSpinCondition")
 }
 
 model Customer {

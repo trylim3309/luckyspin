@@ -25,6 +25,7 @@ export async function GET(req: NextRequest) {
   try {
     const conditions = await prisma.spinCondition.findMany({
       orderBy: { createdAt: "desc" },
+      include: { owner: { select: { id: true, title: true, team: true, gameType: true } } },
     });
 
     return NextResponse.json({ conditions });
@@ -60,8 +61,17 @@ export async function POST(req: NextRequest) {
         startDate: body.startDate ? new Date(body.startDate) : null,
         endDate: body.endDate ? new Date(body.endDate) : null,
         isActive: body.isActive ?? true,
+        // Dedicated rules for a game: also point the game at this row
+        promotionId: body.promotionId || null,
       },
     });
+
+    if (body.promotionId) {
+      await prisma.promotion.update({
+        where: { id: body.promotionId },
+        data: { spinConditionId: condition.id },
+      }).catch(() => {});
+    }
 
     broadcast(REALTIME_EVENTS.CONDITION_UPDATED, condition);
 
