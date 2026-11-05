@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
@@ -29,8 +29,14 @@ interface Prize {
 const fetcher = (url: string) => fetch(url, { credentials: "include" }).then((res) => res.json());
 
 export default function PrizesPage() {
-  // Prize pool picker: global (legacy wheel) or a lucky-game promotion
-  const [pool, setPool] = useState<string>("__all");
+  // Prize pool picker: global (legacy wheel) or a lucky-game promotion.
+  // Initialized from ?pool= (deep link from the Games admin page).
+  const [pool, setPoolState] = useState<string>("__all");
+  const setPool = (value: string) => setPoolState(value);
+  useEffect(() => {
+    const q = new URLSearchParams(window.location.search).get("pool");
+    if (q) setPoolState(q);
+  }, []);
   const { data, isLoading, mutate } = useSWR<{ prizes: Prize[] }>(
     pool === "__all" ? "/api/admin/prizes" : `/api/admin/prizes?promotion=${encodeURIComponent(pool)}`,
     fetcher

@@ -65,8 +65,13 @@ export default function UsersPage() {
     promotionId: "" as string,
   });
 
-  // Filter: all / none (classic) / a promotion id (game-bound accounts)
+  // Filter: all / none (classic) / a promotion id (game-bound accounts).
+  // Initialized from ?promotion= (deep link from the Games admin page).
   const [gameFilter, setGameFilter] = useState<string>("all");
+  useEffect(() => {
+    const q = new URLSearchParams(window.location.search).get("promotion");
+    if (q) setGameFilter(q);
+  }, []);
 
   const [conditions, setConditions] = useState<SpinCondition[]>([]);
   const [isDepositDialogOpen, setIsDepositDialogOpen] = useState(false);

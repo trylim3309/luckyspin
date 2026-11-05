@@ -20,6 +20,7 @@ import {
   UserCheck,
   MessageSquare,
   Shield,
+  Dices,
 } from "lucide-react";
 import { useLanguage } from "@/components/LanguageProvider";
 
@@ -52,9 +53,10 @@ const permissionMap: Record<string, string[]> = {
   spin_history: ["/admin/spin-history"],
   promotions: ["/admin/promotions"],
   team: ["/admin/team"],
-  settings: ["/admin/settings", "/admin/admin-users", "/admin/roles", "/admin/telegram", "/admin/telegram/contacts"],
+  settings: ["/admin/settings", "/admin/admin-users", "/admin/roles", "/admin/games", "/admin/telegram", "/admin/telegram/contacts"],
   customers: ["/admin/customers/new", "/admin/customers/old"],
   telegram: ["/admin/telegram", "/admin/telegram/contacts"],
+  games: ["/admin/games"],
 };
 
 export function AdminSidebar({ collapsed, hidden, onCollapsedChange, onHiddenChange, adminLogoUrl, permissions, role }: AdminSidebarProps) {
@@ -82,6 +84,7 @@ export function AdminSidebar({ collapsed, hidden, onCollapsedChange, onHiddenCha
     { href: "/admin/customers/new", label: t("common.newCustomers"), icon: UserPlus },
     { href: "/admin/customers/old", label: t("common.oldCustomers"), icon: UserCheck },
     { href: "/admin/roles", label: t("common.roles"), icon: Shield },
+    { href: "/admin/games", label: t("common.games") || "Games", icon: Dices },
   ];
 
   const spinManagementItems = navItems.filter(item =>
@@ -89,7 +92,7 @@ export function AdminSidebar({ collapsed, hidden, onCollapsedChange, onHiddenCha
   );
 
   const settingItems = navItems.filter(item =>
-    ["/admin/settings", "/admin/admin-users", "/admin/roles", "/admin/team", "/admin/telegram", "/admin/telegram/contacts"].includes(item.href)
+    ["/admin/settings", "/admin/admin-users", "/admin/roles", "/admin/games", "/admin/team", "/admin/telegram", "/admin/telegram/contacts"].includes(item.href)
   );
 
   const marketingItems = navItems.filter(item =>
