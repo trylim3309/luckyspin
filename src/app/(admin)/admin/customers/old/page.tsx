@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Spreadsheet, Column } from "@/components/admin/Spreadsheet";
-import { Plus, Users, TrendingUp, Upload, Calendar, CheckCircle, Download } from "lucide-react";
+import { Plus, Users, TrendingUp, Upload, Calendar, CheckCircle, Download, UserCheck } from "lucide-react";
 import { useLanguage } from "@/components/LanguageProvider";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import {
@@ -241,8 +241,10 @@ export default function OldCustomersPage() {
   }), [currentAgent]);
 
   // Fetch data
-  const fetchData = useCallback(async () => {
-    setIsLoading(true);
+  const fetchData = useCallback(async (opts?: { silent?: boolean }) => {
+    // Silent refresh (e.g. after an inline edit) updates rows + tallies without
+    // flashing the loading state — the table already reflects the change.
+    if (!opts?.silent) setIsLoading(true);
     try {
       // Build params for table data (with filters)
       const params = new URLSearchParams();
@@ -265,7 +267,14 @@ export default function OldCustomersPage() {
       if (priorityFilter !== "all") params.set("priority", priorityFilter);
       if (remarksFilter !== "all") params.set("remarks", remarksFilter);
       if (isAdmin && teamFilter !== "all") params.set("team", teamFilter);
-      params.set("limit", "10000"); // High limit for accurate stats
+      // Server-side pagination + server-side stats: requesting 10k rows to
+      // compute tallies in the browser transferred ~2 MB per load. The API now
+      // returns one page (pageSize) plus the aggregated counts.
+      params.set("limit", String(pageSize));
+      params.set("page", String(currentPageRef.current));
+      if (accountIdFilter.length > 0) {
+        params.set("accountIds", JSON.stringify(accountIdFilter));
+      }
 
       // Fetch filtered data for table
       console.log("[fetchData] Calling API with params:", params.toString());
@@ -275,12 +284,8 @@ export default function OldCustomersPage() {
       // realCustomers = untransformed data from API (used for edits)
       const fetchedCustomers: OldCustomer[] = custRes.customers || [];
 
-      // Apply account ID filter to untransformed data (for display and stats)
-      let filteredCustomers = accountIdFilter.length > 0
-        ? fetchedCustomers.filter((c: OldCustomer) =>
-            c.accountId && accountIdFilter.includes(c.accountId.toUpperCase())
-          )
-        : fetchedCustomers;
+      // Account-ID filtering happens server-side now
+      const filteredCustomers = fetchedCustomers;
 
       // Compute transformed display data from filtered (untransformed) customers
       const isSpecificActionFilter = actionFilter && actionFilter !== "all" && actionFilter !== "__none__";
@@ -289,54 +294,50 @@ export default function OldCustomersPage() {
 
       let displayCustomers = filteredCustomers;
       if (dateFilter === "today" && !isSpecificActionFilter && !isSpecificResultFilter) {
+        // Today-tab display reset: customers NOT scheduled today show an empty
+        // action column. The result column is NOT forced — forcing it to
+        // NOT_PLAYED_YET made every result edit snap back to the old value and
+        // the column could never visibly change. Stored results display and
+        // persist as edited.
         displayCustomers = filteredCustomers.map((c: OldCustomer) => {
           const followUp = c.followUpDate ? new Date(c.followUpDate).toISOString().split("T")[0] : null;
           if (followUp === todayStr) {
-            return { ...c, result: "NOT_PLAYED_YET" as OldResult };
+            return c;
           }
-          return { ...c, action: "" as Action, result: "NOT_PLAYED_YET" as OldResult };
+          return { ...c, action: "" as Action };
         });
       }
 
-      // Show scheduled time for "today" follow-up display
-      const scheduledTime = transformDate || "03:00";
+      // "Today loaded" tells which SCHEDULE the follow-up sheet data belongs
+      // to (the configured time, default 03:00) — not the current clock. The
+      // scheduled silent reload below keeps the sheet fresh at that time.
       if (dateFilter === "today") {
-        setLastRefreshed(scheduledTime);
+        setLastRefreshed(transformDate || "03:00");
       }
 
-      // Calculate stats from display data (matches what user sees in table)
-      const actionStats: Record<string, number> = {};
-      const resultStats: Record<string, number> = {};
-      const typeStats: Record<string, number> = {};
-      displayCustomers.forEach((c: OldCustomer) => {
-        const actionKey = c.action === "" ? "__none__" : c.action;
-        actionStats[actionKey] = (actionStats[actionKey] || 0) + 1;
-        resultStats[c.result] = (resultStats[c.result] || 0) + 1;
-        typeStats[c.type] = (typeStats[c.type] || 0) + 1;
-      });
-      setActionCounts(actionStats as Record<Action, number>);
-      setResultCounts(resultStats as Record<OldResult, number>);
-      setTypeCounts(typeStats as Record<CustomerType, number>);
+      // Stats come from the server (aggregated over the whole filtered set with
+      // the same today-tab display semantics), not from client-side tallying.
+      const stats = custRes.stats || { action: {}, result: {}, type: {} };
+      setActionCounts(stats.action as Record<Action, number>);
+      setResultCounts(stats.result as Record<OldResult, number>);
+      setTypeCounts(stats.type as Record<CustomerType, number>);
 
-      // Store all filtered data for pagination slicing
+      // Server returns exactly the current page
       allFilteredRef.current = filteredCustomers;
 
       // Store untransformed filtered data for edits (paginated, with temp rows)
-      const startIdx = (currentPageRef.current - 1) * pageSize;
-      const endIdx = startIdx + pageSize;
-      const paginatedReal = [...tempRowsRef.current, ...filteredCustomers.slice(startIdx, endIdx)];
+      const paginatedReal = [...tempRowsRef.current, ...filteredCustomers];
       setRealCustomers(paginatedReal);
 
-      // Store display-transformed data for rendering (all data for stats)
+      // Store display-transformed data for rendering (current page)
       setCustomers(displayCustomers);
 
-      // Compute paginated display data for spreadsheet (only current page + temp rows)
-      const paginatedDisplay = [...tempRowsRef.current, ...displayCustomers.slice(startIdx, endIdx)];
+      // Set paginated display data for spreadsheet (temp rows first)
+      const paginatedDisplay = [...tempRowsRef.current, ...displayCustomers];
       setPaginatedDisplayCustomers(paginatedDisplay);
 
-      // Set total from filtered (untransformed) count
-      const displayTotal = accountIdFilter.length > 0 ? filteredCustomers.length : (custRes.total || 0);
-      setTotalCustomers(displayTotal);
+      // Set total from server (account-ID filter included server-side)
+      setTotalCustomers(custRes.total || 0);
     } catch (e) {
       console.error(e);
     } finally {
@@ -348,39 +349,58 @@ export default function OldCustomersPage() {
   const currentPageRef = useRef(currentPage);
   useEffect(() => { currentPageRef.current = currentPage; }, [currentPage]);
 
-  // Update displayed rows when page changes (no API call needed)
+  // Update displayed rows when page changes — server now paginates, so a page
+  // change is one small fetch (previously it sliced the client-held 10k rows).
   useEffect(() => {
     if (isLoading) return;
-    const allFiltered = allFilteredRef.current;
-    if (allFiltered.length === 0) return;
-    const startIdx = (currentPage - 1) * pageSize;
-    const endIdx = startIdx + pageSize;
-    const tempRows = tempRowsRef.current;
-    // Update realCustomers paginated slice
-    setRealCustomers([...tempRows, ...allFiltered.slice(startIdx, endIdx)]);
-    // Update paginatedDisplayCustomers slice with transformation
-    const todayStr = new Date().toISOString().split("T")[0];
-    const isSpecificActionFilter = actionFilter && actionFilter !== "all" && actionFilter !== "__none__";
-    const isSpecificResultFilter = resultFilter && resultFilter !== "all";
-    const displaySlice = allFiltered.slice(startIdx, endIdx).map((c: OldCustomer) => {
-      if (dateFilter === "today" && !isSpecificActionFilter && !isSpecificResultFilter) {
-        const followUp = c.followUpDate ? new Date(c.followUpDate).toISOString().split("T")[0] : null;
-        if (followUp === todayStr) {
-          return { ...c, result: "NOT_PLAYED_YET" as OldResult };
-        }
-        return { ...c, action: "" as Action, result: "NOT_PLAYED_YET" as OldResult };
-      }
-      return c;
-    });
-    setPaginatedDisplayCustomers([...tempRows, ...displaySlice]);
+    fetchData();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [currentPage]);
 
-  // Reset to page 1 and fetch when filters change
+  // Scheduled follow-up reload: at the configured time (default 03:00 Cambodia
+  // time) the today-tab data silently refreshes once per day. Checks once a
+  // minute; no reload happens outside the today tab. fetchDataRef is kept
+  // up-to-date because fetchData is a changing callback (filters in deps).
+  const fetchDataRef = useRef(fetchData);
+  useEffect(() => { fetchDataRef.current = fetchData; }, [fetchData]);
+
+  useEffect(() => {
+    if (dateFilter !== "today") return;
+    const schedule = transformDate || "03:00";
+    const tick = () => {
+      const dayKey = new Date().toLocaleDateString("sv-SE", { timeZone: "Asia/Phnom_Penh" });
+      const nowTime = new Date().toLocaleTimeString("en-GB", { timeZone: "Asia/Phnom_Penh", hour: "2-digit", minute: "2-digit" });
+      if (lastScheduledReloadRef.current !== dayKey && nowTime >= schedule) {
+        lastScheduledReloadRef.current = dayKey;
+        fetchDataRef.current({ silent: true });
+      }
+    };
+    const id = setInterval(tick, 60000);
+    return () => clearInterval(id);
+  }, [dateFilter, transformDate]);
+
+  // Reset to page 1 and fetch when filters change (search handled separately,
+  // debounced + silent, so typing doesn't flash the whole sheet)
   useEffect(() => {
     setCurrentPage(1);
     fetchData();
-  }, [dateFilter, teamFilter, search, callStatusFilter, actionFilter, resultFilter, typeFilter, priorityFilter, remarksFilter, telegramFilter]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [dateFilter, teamFilter, callStatusFilter, actionFilter, resultFilter, typeFilter, priorityFilter, remarksFilter, telegramFilter]);
+
+  // Debounced search: one silent fetch 400ms after typing stops — the
+  // spreadsheet stays mounted, scroll and input focus are preserved. Skips
+  // the mount run and refetches when cleared back to blank.
+  const prevSearchRef = useRef(search);
+  useEffect(() => {
+    if (prevSearchRef.current === search) return;
+    prevSearchRef.current = search;
+    const id = setTimeout(() => {
+      setCurrentPage(1);
+      fetchDataRef.current({ silent: true });
+    }, 400);
+    return () => clearTimeout(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [search]);
 
   // Clear accountId filter when date changes away from today
   useEffect(() => {
@@ -405,6 +425,10 @@ export default function OldCustomersPage() {
 
   // Track temp rows that should survive across fetchData calls
   const tempRowsRef = useRef<OldCustomer[]>([]);
+
+  // Marks the last day the scheduled auto-reload fired (silent refresh of the
+  // today-tab follow-up sheet at the configured "Scheduled time" once per day)
+  const lastScheduledReloadRef = useRef<string>("");
 
   // Update customer
   const handleUpdate = async (rowIndex: number, key: string, value: any) => {
@@ -489,7 +513,9 @@ export default function OldCustomersPage() {
 
       const result = await response.json();
       if (result.customer) {
-        // Update realCustomers (untransformed data for edits)
+        // Update realCustomers (untransformed data for edits).
+        // Stats now live server-side: update the visible row locally, then
+        // refresh (one small page fetch) so tallies stay accurate.
         setRealCustomers((prev) => {
           const newReal = [...prev];
           newReal[rowIndex] = result.customer;
@@ -497,30 +523,14 @@ export default function OldCustomersPage() {
             pendingCreates.current.delete(customer.id);
             tempRowsRef.current = tempRowsRef.current.filter(r => r.id !== customer.id);
           }
-          // Recompute display data and stats from updated realCustomers
           const todayStr = new Date().toISOString().split("T")[0];
           const newDisplay = newReal.map((c: OldCustomer) => {
             const followUp = c.followUpDate ? new Date(c.followUpDate).toISOString().split("T")[0] : null;
-            if (dateFilter === "today" && followUp === todayStr) {
-              return { ...c, result: "NOT_PLAYED_YET" as OldResult };
-            }
-            if (dateFilter === "today") {
-              return { ...c, action: "" as Action, result: "NOT_PLAYED_YET" as OldResult };
+            if (dateFilter === "today" && followUp !== todayStr) {
+              return { ...c, action: "" as Action };
             }
             return c;
           });
-          const actionStats: Record<string, number> = {};
-          const resultStats: Record<string, number> = {};
-          const typeStats: Record<string, number> = {};
-          newDisplay.forEach((c: OldCustomer) => {
-            const actionKey = c.action === "" ? "__none__" : c.action;
-            actionStats[actionKey] = (actionStats[actionKey] || 0) + 1;
-            resultStats[c.result] = (resultStats[c.result] || 0) + 1;
-            typeStats[c.type] = (typeStats[c.type] || 0) + 1;
-          });
-          setActionCounts(actionStats as Record<Action, number>);
-          setResultCounts(resultStats as Record<OldResult, number>);
-          setTypeCounts(typeStats as Record<CustomerType, number>);
           setCustomers(newDisplay);
           // Also update paginatedDisplayCustomers to reflect the change immediately
           setPaginatedDisplayCustomers((prev) => {
@@ -530,6 +540,9 @@ export default function OldCustomersPage() {
           });
           return newReal;
         });
+        if (!isTempRow) {
+          fetchData({ silent: true });
+        }
       }
     } catch (err) {
       console.error(`${method} exception:`, err);
@@ -1167,80 +1180,92 @@ export default function OldCustomersPage() {
     <div className="space-y-4">
       {/* Header */}
       <div className="flex items-center justify-between flex-wrap gap-3">
-        <div>
-          <h1 className="text-2xl font-bold text-[#233446]">Old Customers</h1>
-          <p className="text-[#868D9E] mt-1">Total: {totalCustomers} customers</p>
-          {lastRefreshed && (
-            <p className="text-xs text-gray-400 mt-1">Today loaded: {lastRefreshed}</p>
+        <div className="flex items-center gap-3">
+          <div className="w-11 h-11 rounded-2xl bg-[#F6F3FE] border border-[#E8DFFB] flex items-center justify-center shadow-[0_4px_14px_rgba(124,77,241,0.10)]">
+            <UserCheck style={{ width: 20, height: 20, color: "#7C4DF1" }} />
+          </div>
+          <div>
+            <h1 className="text-[20px] font-bold text-[#1A1D27] leading-tight">Old Customers</h1>
+            <p className="text-[12.5px] text-[#8A8FA3] mt-0.5">Total: {totalCustomers} customers</p>
+          </div>
+        </div>
+        {/* Right column: buttons first, schedule info underneath */}
+        <div className="flex flex-col items-end gap-2">
+          {/* Team Filter & Import */}
+          {isAdmin && (
+            <div className="flex items-center gap-3">
+              <Select value={teamFilter} onValueChange={(v) => setTeamFilter(v || "all")}>
+                <SelectTrigger className="w-32">
+                  <SelectValue placeholder="All Teams">
+                    {teamFilter && teamFilter !== "all" ? teamFilter : "All Teams"}
+                  </SelectValue>
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">All Teams</SelectItem>
+                  {currentAgent?.teams?.map((team) => (
+                    <SelectItem key={team} value={team}>{team}</SelectItem>
+                  )) || (
+                    <>
+                      <SelectItem value="KING88">KING88</SelectItem>
+                      <SelectItem value="SKY24">SKY24</SelectItem>
+                      <SelectItem value="B88">B88</SelectItem>
+                    </>
+                  )}
+                </SelectContent>
+              </Select>
+              <input
+                type="file"
+                ref={fileInputRef}
+                accept=".xlsx,.xls,.csv"
+                onChange={handleExcelUpload}
+                className="hidden"
+              />
+              <Button
+                onClick={() => setShowImportModal(true)}
+                className="rounded-xl text-white font-semibold shadow-[0_6px_18px_rgba(99,77,241,0.25)] hover:shadow-[0_8px_22px_rgba(99,77,241,0.35)] hover:opacity-95 transition-all bg-gradient-to-r from-purple-500 to-indigo-500 hover:from-purple-600 hover:to-indigo-600"
+              >
+                <Upload className="w-4 h-4 mr-2" />
+                Import Old
+              </Button>
+              <Button
+                onClick={handleAutoAdd}
+                disabled={isAutoAdding}
+                className="rounded-xl text-white font-semibold shadow-[0_6px_18px_rgba(16,185,129,0.25)] hover:shadow-[0_8px_22px_rgba(16,185,129,0.35)] hover:opacity-95 transition-all bg-gradient-to-r from-green-500 to-emerald-500 hover:from-green-600 hover:to-emerald-600"
+              >
+                <Plus className="w-4 h-4 mr-2" />
+                {isAutoAdding ? "Adding..." : "Auto Add"}
+              </Button>
+            </div>
           )}
-          <div className="flex items-center gap-2 mt-2">
+
+          {/* Schedule info row — under the buttons */}
+          <div className="flex items-center gap-2">
+            {lastRefreshed && (
+              <span className="text-[11px] font-medium text-[#8A8FA3] bg-[#F5F6FA] border border-[#EAEBF1] rounded-full px-2.5 py-1">
+                Today loaded: {lastRefreshed}
+              </span>
+            )}
             {isAdmin && (["ADMIN", "SUPER_ADMIN"].includes(currentAgent?.role || "")) && (
-              <>
-                <label className="text-xs text-gray-500">Scheduled time:</label>
+              <div className="flex items-center gap-1.5">
+                <label className="text-[11px] font-medium text-[#8A8FA3]">Scheduled time</label>
                 <input
                   type="time"
                   value={transformDate || "03:00"}
                   onChange={(e) => setTransformDate(e.target.value)}
-                  className="border rounded px-2 py-1 text-sm"
+                  className="h-8 border border-[#E5E7EF] rounded-lg px-2 text-[12px] bg-[#FAFBFD]"
                 />
                 {transformDate && (
                   <button
                     onClick={() => setTransformDate("")}
-                    className="text-xs text-purple-600 hover:text-purple-800"
+                    className="text-[11px] font-semibold text-[#7C4DF1] hover:text-[#6535C8]"
                   >
                     Reset to 03:00
                   </button>
                 )}
-              </>
+              </div>
             )}
           </div>
         </div>
-        {/* Team Filter & Import - Admin only, right side */}
-        {isAdmin && (
-          <div className="flex items-center gap-3">
-            <Select value={teamFilter} onValueChange={(v) => setTeamFilter(v || "all")}>
-              <SelectTrigger className="w-32">
-                <SelectValue placeholder="All Teams">
-                  {teamFilter && teamFilter !== "all" ? teamFilter : "All Teams"}
-                </SelectValue>
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">All Teams</SelectItem>
-                {currentAgent?.teams?.map((team) => (
-                  <SelectItem key={team} value={team}>{team}</SelectItem>
-                )) || (
-                  <>
-                    <SelectItem value="KING88">KING88</SelectItem>
-                    <SelectItem value="SKY24">SKY24</SelectItem>
-                    <SelectItem value="B88">B88</SelectItem>
-                  </>
-                )}
-              </SelectContent>
-            </Select>
-            <input
-              type="file"
-              ref={fileInputRef}
-              accept=".xlsx,.xls,.csv"
-              onChange={handleExcelUpload}
-              className="hidden"
-            />
-            <Button
-              onClick={() => setShowImportModal(true)}
-              className="bg-gradient-to-r from-purple-500 to-indigo-500 hover:from-purple-600 hover:to-indigo-600 text-white shadow-md hover:shadow-lg transition-all duration-200"
-            >
-              <Upload className="w-4 h-4 mr-2" />
-              Import Old
-            </Button>
-            <Button
-              onClick={handleAutoAdd}
-              disabled={isAutoAdding}
-              className="bg-gradient-to-r from-green-500 to-emerald-500 hover:from-green-600 hover:to-emerald-600 text-white shadow-md hover:shadow-lg transition-all duration-200"
-            >
-              <Plus className="w-4 h-4 mr-2" />
-              {isAutoAdding ? "Adding..." : "Auto Add"}
-            </Button>
-          </div>
-        )}
       </div>
 
       {/* Import Modal */}
@@ -1420,15 +1445,15 @@ export default function OldCustomersPage() {
       {/* Action, Result & Type Stats Cards */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
         {/* Action Stats */}
-        <div className="bg-white rounded-lg border shadow-sm p-4">
-          <h3 className="text-sm font-semibold text-gray-600 mb-3">Action Summary</h3>
+        <div className="bg-white rounded-2xl border border-[#EAEBF1] shadow-[0_1px_3px_rgba(15,20,40,0.05)] p-4">
+          <h3 className="text-[12px] font-bold uppercase tracking-wide text-[#8A8FA3] mb-3">Action Summary</h3>
           <div className="space-y-2">
             {(Object.keys(ACTION_LABELS) as Action[]).map((key) => (
               <button
                 key={key}
                 onClick={() => setActionFilter(key === actionFilter ? "all" : key)}
                 className={`w-full flex items-center justify-between px-2 py-1 rounded transition-colors ${
-                  actionFilter === key ? "bg-purple-50" : "hover:bg-gray-50"
+                  actionFilter === key ? "bg-[#F6F3FE]" : "hover:bg-[#F5F6FA]"
                 }`}
               >
                 <div className="flex items-center gap-2">
@@ -1444,15 +1469,15 @@ export default function OldCustomersPage() {
         </div>
 
         {/* Result Stats */}
-        <div className="bg-white rounded-lg border shadow-sm p-4">
-          <h3 className="text-sm font-semibold text-gray-600 mb-3">Result Summary</h3>
+        <div className="bg-white rounded-2xl border border-[#EAEBF1] shadow-[0_1px_3px_rgba(15,20,40,0.05)] p-4">
+          <h3 className="text-[12px] font-bold uppercase tracking-wide text-[#8A8FA3] mb-3">Result Summary</h3>
           <div className="space-y-2">
             {(Object.keys(RESULT_LABELS) as OldResult[]).map((key) => (
               <button
                 key={key}
                 onClick={() => setResultFilter(key === resultFilter ? "all" : key)}
                 className={`w-full flex items-center justify-between px-2 py-1 rounded transition-colors ${
-                  resultFilter === key ? "bg-purple-50" : "hover:bg-gray-50"
+                  resultFilter === key ? "bg-[#F6F3FE]" : "hover:bg-[#F5F6FA]"
                 }`}
               >
                 <div className="flex items-center gap-2">
@@ -1468,15 +1493,15 @@ export default function OldCustomersPage() {
         </div>
 
         {/* Type Stats */}
-        <div className="bg-white rounded-lg border shadow-sm p-4">
-          <h3 className="text-sm font-semibold text-gray-600 mb-3">Type Summary</h3>
+        <div className="bg-white rounded-2xl border border-[#EAEBF1] shadow-[0_1px_3px_rgba(15,20,40,0.05)] p-4">
+          <h3 className="text-[12px] font-bold uppercase tracking-wide text-[#8A8FA3] mb-3">Type Summary</h3>
           <div className="space-y-2">
             {(Object.keys(TYPE_LABELS) as CustomerType[]).map((key) => (
               <button
                 key={key}
                 onClick={() => setTypeFilter(key === typeFilter ? "all" : key)}
                 className={`w-full flex items-center justify-between px-2 py-1 rounded transition-colors ${
-                  typeFilter === key ? "bg-purple-50" : "hover:bg-gray-50"
+                  typeFilter === key ? "bg-[#F6F3FE]" : "hover:bg-[#F5F6FA]"
                 }`}
               >
                 <div className="flex items-center gap-2">
@@ -1492,32 +1517,33 @@ export default function OldCustomersPage() {
         </div>
       </div>
 
-      {/* Filters */}
-      <div className="flex items-center gap-4 bg-white rounded-lg p-3 border shadow-sm flex-wrap">
-        {/* Date Tabs */}
-        <div className="flex gap-1">
+      {/* Filters — one row: "Today" chip + all dropdowns */}
+      <div className="flex flex-wrap items-center gap-2 bg-white rounded-2xl p-2.5 border border-[#EAEBF1] shadow-[0_1px_3px_rgba(15,20,40,0.05)]">
+        {/* Fixed "Today" chip (this sheet is a daily view) */}
+        <div className="flex items-center gap-1 bg-[#F5F6FA] p-1 rounded-xl w-fit">
           {DATE_TABS.map((tab) => (
             <button
               key={tab.key}
               onClick={() => setDateFilter(tab.key)}
-              className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-colors flex items-center gap-1 ${
+              className={`px-4 py-1.5 rounded-lg text-[12.5px] font-semibold transition-all flex items-center justify-center gap-1 ${
                 dateFilter === tab.key
-                  ? "bg-purple-500 text-white"
-                  : "text-gray-600 hover:bg-gray-100"
+                  ? "bg-white text-[#6535C8] shadow-[0_1px_3px_rgba(15,20,40,0.12)]"
+                  : "text-[#5A6072] hover:text-[#1A1D27]"
               }`}
             >
               {tab.key === "custom" ? (
-                <Calendar className="w-4 h-4" />
+                <Calendar className="w-3.5 h-3.5" />
               ) : (
                 tab.label
               )}
             </button>
           ))}
         </div>
+        <div className="grid grid-cols-2 sm:grid-cols-4 lg:flex lg:flex-1 lg:flex-wrap gap-2">
 
         {/* Telegram Filter */}
         <Select value={telegramFilter} onValueChange={(v) => setTelegramFilter(v || "all")}>
-          <SelectTrigger className="w-48">
+          <SelectTrigger className="w-full lg:flex-1 lg:min-w-[120px]">
             <SelectValue placeholder="All Telegram">
               {telegramFilter && telegramFilter !== "all"
                 ? telegramFilter === "__blank__"
@@ -1540,7 +1566,7 @@ export default function OldCustomersPage() {
 
         {/* Call/Chat Filter */}
         <Select value={callStatusFilter} onValueChange={(v) => setCallStatusFilter(v || "all")}>
-          <SelectTrigger className="w-36">
+          <SelectTrigger className="w-full lg:flex-1 lg:min-w-[110px]">
             <SelectValue placeholder="Call/Chat">
               {callStatusFilter && callStatusFilter !== "all" ? CALL_LABELS[callStatusFilter as CallStatus] : "Call/Chat"}
             </SelectValue>
@@ -1554,7 +1580,7 @@ export default function OldCustomersPage() {
 
         {/* Action Filter */}
         <Select value={actionFilter} onValueChange={(v) => setActionFilter(v || "all")}>
-          <SelectTrigger className="w-40">
+          <SelectTrigger className="w-full lg:flex-1 lg:min-w-[110px]">
             <SelectValue placeholder="Action">
               {actionFilter && actionFilter !== "all" ? ACTION_LABELS[actionFilter as Action] : "Action"}
             </SelectValue>
@@ -1569,7 +1595,7 @@ export default function OldCustomersPage() {
 
         {/* Result Filter */}
         <Select value={resultFilter} onValueChange={(v) => setResultFilter(v || "all")}>
-          <SelectTrigger className="w-52">
+          <SelectTrigger className="w-full lg:flex-1 lg:min-w-[110px]">
             <SelectValue placeholder="Result">
               {resultFilter && resultFilter !== "all" ? RESULT_LABELS[resultFilter as OldResult] : "Result"}
             </SelectValue>
@@ -1584,7 +1610,7 @@ export default function OldCustomersPage() {
 
         {/* Type Filter */}
         <Select value={typeFilter} onValueChange={(v) => setTypeFilter(v || "all")}>
-          <SelectTrigger className="w-44">
+          <SelectTrigger className="w-full lg:flex-1 lg:min-w-[110px]">
             <SelectValue placeholder="Type">
               {typeFilter && typeFilter !== "all" ? TYPE_LABELS[typeFilter as CustomerType] : "Type"}
             </SelectValue>
@@ -1599,7 +1625,7 @@ export default function OldCustomersPage() {
 
         {/* Priority Filter */}
         <Select value={priorityFilter} onValueChange={(v) => setPriorityFilter(v || "all")}>
-          <SelectTrigger className="w-44">
+          <SelectTrigger className="w-full lg:flex-1 lg:min-w-[110px]">
             <SelectValue placeholder="Priority">
               {priorityFilter && priorityFilter !== "all" ? PRIORITY_LABELS[priorityFilter as Priority] : "Priority"}
             </SelectValue>
@@ -1614,7 +1640,7 @@ export default function OldCustomersPage() {
 
         {/* Remarks Filter */}
         <Select value={remarksFilter} onValueChange={(v) => setRemarksFilter(v || "all")}>
-          <SelectTrigger className="w-36">
+          <SelectTrigger className="w-full lg:flex-1 lg:min-w-[110px]">
             <SelectValue placeholder="Remarks">
               {remarksFilter && remarksFilter !== "all" ? remarksFilter : "Remarks"}
             </SelectValue>
@@ -1628,37 +1654,11 @@ export default function OldCustomersPage() {
           </SelectContent>
         </Select>
 
-        {/* Search */}
-        <Input
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          placeholder="Search..."
-          className="w-48"
-        />
-
-        {/* By AccountID Filter */}
-        <Button
-          variant={accountIdFilter.length > 0 ? "default" : "outline"}
-          size="sm"
-          onClick={() => setShowAccountIdFilterModal(true)}
-          className={accountIdFilter.length > 0 ? "bg-purple-500 hover:bg-purple-600" : ""}
-        >
-          By AccountID {accountIdFilter.length > 0 && `(${accountIdFilter.length})`}
-        </Button>
-        {accountIdFilter.length > 0 && (
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => setAccountIdFilter([])}
-            className="text-red-500 hover:text-red-600"
-          >
-            Clear
-          </Button>
-        )}
+        </div>
       </div>
 
       {/* Spreadsheet */}
-      <div className="bg-white rounded-lg border shadow-sm p-4">
+      <div className="bg-white rounded-2xl border border-[#EAEBF1] shadow-[0_1px_3px_rgba(15,20,40,0.05)] p-4">
         <Spreadsheet
           data={paginatedDisplayCustomers}
           columns={columns}
@@ -1667,6 +1667,31 @@ export default function OldCustomersPage() {
           onAddEmpty={handleAddEmpty}
           onDelete={handleDelete}
           onExport={handleExport}
+          search={search}
+          onSearch={setSearch}
+          searchPlaceholder="Search..."
+          toolbarActions={
+            <span className="flex items-center gap-1.5">
+              <Button
+                variant={accountIdFilter.length > 0 ? "default" : "outline"}
+                size="sm"
+                onClick={() => setShowAccountIdFilterModal(true)}
+                className={accountIdFilter.length > 0 ? "bg-[#7C4DF1] hover:bg-[#6535C8] rounded-lg" : "rounded-lg"}
+              >
+                By AccountID {accountIdFilter.length > 0 && `(${accountIdFilter.length})`}
+              </Button>
+              {accountIdFilter.length > 0 && (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => setAccountIdFilter([])}
+                  className="text-red-500 hover:text-red-600 hover:bg-[#FFF0F0] rounded-lg"
+                >
+                  Clear
+                </Button>
+              )}
+            </span>
+          }
           isLoading={isLoading}
           emptyMessage="No customers found!"
         />
@@ -1674,8 +1699,8 @@ export default function OldCustomersPage() {
 
       {/* Pagination */}
       {totalCustomers > pageSize && (
-        <div className="flex items-center justify-between bg-white rounded-lg border shadow-sm p-3">
-          <div className="text-sm text-gray-600">
+        <div className="flex items-center justify-between bg-white rounded-2xl border border-[#EAEBF1] shadow-[0_1px_3px_rgba(15,20,40,0.05)] p-3">
+          <div className="text-sm text-[#5A6072]">
             Showing {((currentPage - 1) * pageSize) + 1} to {Math.min(currentPage * pageSize, totalCustomers)} of {totalCustomers} customers
           </div>
           <div className="flex items-center gap-2">

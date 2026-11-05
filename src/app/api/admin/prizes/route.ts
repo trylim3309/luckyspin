@@ -20,11 +20,23 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
+    // Prizes carry large base64/TOAST image data — attach an ETag so repeat
+    // loads revalidate (304) instead of re-downloading the whole payload.
     const prizes = await prisma.prize.findMany({
       orderBy: { displayOrder: "asc" },
     });
 
-    return NextResponse.json({ prizes });
+    let maxUpdated = 0;
+    for (const p of prizes) {
+      const t = p.updatedAt ? new Date(p.updatedAt).getTime() : 0;
+      if (t > maxUpdated) maxUpdated = t;
+    }
+    const etag = `W/"prz-${prizes.length}-${maxUpdated}"`;
+    const inm = req.headers.get("if-none-match");
+    if (inm && inm.includes(etag)) {
+      return new NextResponse(null, { status: 304, headers: { etag, "Cache-Control": "no-cache" } });
+    }
+    return NextResponse.json({ prizes }, { headers: { etag, "Cache-Control": "no-cache" } });
   } catch (error) {
     console.error("Prizes GET error:", error);
     return NextResponse.json({ error: "Failed to fetch prizes" }, { status: 500 });

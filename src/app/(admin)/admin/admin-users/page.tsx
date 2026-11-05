@@ -6,7 +6,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { DataTable } from "@/components/admin/DataTable";
-import { Trash2, Plus, Edit } from "lucide-react";
+import { Users, Trash2, Plus, Edit } from "lucide-react";
 
 type Role = "SUPER_ADMIN" | "ADMIN" | "AGENT" | "TEAM_LEADER" | "MANAGER" | "VIEWER";
 
@@ -241,81 +241,85 @@ export default function AdminUsersPage() {
       key: "no",
       label: "No",
       width: "40",
+      nowrap: true,
       render: (user: AdminUser, index: number) => (
-        <span className="text-sm text-gray-500">{index + 1}</span>
+        <span className="font-bold text-[#8A8FA3] tabular-nums">{index + 1}</span>
       ),
     },
     {
       key: "name",
       label: "Username",
-      render: (user: AdminUser) => <span className="font-medium">{user.name}</span>,
+      nowrap: true,
+      render: (user: AdminUser) => <span className="text-[13.5px] font-semibold text-[#1A1D27]">{user.name}</span>,
     },
     {
       key: "fullName",
       label: "Full Name",
-      render: (user: AdminUser) => <span>{user.fullName || "-"}</span>,
+      render: (user: AdminUser) => <span className="text-[13.5px] text-[#3D4354]">{user.fullName || "-"}</span>,
     },
     {
       key: "role",
       label: "Role",
-      render: (user: AdminUser) => (
-        <span style={{
-          padding: "2px 8px",
-          borderRadius: "10px",
-          fontSize: "11px",
-          fontWeight: 600,
-          background: ROLE_COLORS[user.role] + "20",
-          color: ROLE_COLORS[user.role],
-        }}>
-          {ROLE_LABELS[user.role]}
-        </span>
-      ),
+      nowrap: true,
+      render: (user: AdminUser) => {
+        const color = ROLE_COLORS[user.role] || "#6B7280";
+        return (
+          <span
+            className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10.5px] font-semibold"
+            style={{ background: `${color}12`, border: `1px solid ${color}2E`, color }}
+          >
+            <span className="w-1.5 h-1.5 rounded-full" style={{ background: color }} />
+            {ROLE_LABELS[user.role]}
+          </span>
+        );
+      },
     },
     {
       key: "teams",
       label: "Teams",
-      render: (user: AdminUser) => (
-        <div className="flex flex-wrap gap-1">
-          {(!user.teams || user.teams.length === 0) ? (
-            <span style={{
-              padding: "2px 8px",
-              borderRadius: "10px",
-              fontSize: "11px",
-              fontWeight: 700,
-              background: "#9333EA",
-              color: "#fff",
-            }}>KING88</span>
-          ) : (
-            user.teams.map((t) => (
-              <span key={t} style={{
-                padding: "2px 8px",
-                borderRadius: "10px",
-                fontSize: "11px",
-                fontWeight: 700,
-                background: t === "KING88" ? "#9333EA" : t === "SKY24" ? "#3B82F6" : "#F97316",
-                color: "#fff",
-              }}>
-                {t}
-              </span>
-            ))
-          )}
-        </div>
-      ),
+      nowrap: true,
+      render: (user: AdminUser) => {
+        const teams = user.teams && user.teams.length > 0 ? user.teams : ["KING88"];
+        return (
+          <div className="flex flex-wrap gap-1">
+            {teams.map((t) => {
+              const color = t === "KING88" ? "#9333EA" : t === "SKY24" ? "#3B82F6" : "#F97316";
+              return (
+                <span
+                  key={t}
+                  className="text-[9.5px] px-1.5 py-0.5 rounded-md font-bold uppercase tracking-wider"
+                  style={{ background: `${color}12`, border: `1px solid ${color}2E`, color }}
+                >
+                  {t}
+                </span>
+              );
+            })}
+          </div>
+        );
+      },
     },
     {
       key: "permissions",
       label: "Permissions",
+      nowrap: true,
       render: (user: AdminUser) => (
         <div className="flex flex-wrap gap-1">
           {!user.permissions || user.permissions.length === 0 ? (
-            <span className="text-[#868D9E] text-sm">All</span>
+            <span className="text-[12.5px] text-[#A0A4B6]">All</span>
           ) : (
             <>
               {user.permissions.slice(0, 3).map((p) => (
-                <Badge key={p} variant="outline" className="text-xs">{p}</Badge>
+                <span
+                  key={p}
+                  className="text-[9.5px] px-1.5 py-0.5 rounded-md font-medium border border-[#E5E7EF] bg-[#FAFBFD] text-[#5A6072]"
+                >
+                  {p}
+                </span>
               ))}
               {user.permissions.length > 3 && (
-                <Badge variant="outline" className="text-xs">+{user.permissions.length - 3}</Badge>
+                <span className="text-[9.5px] px-1.5 py-0.5 rounded-md font-semibold border border-[#E8DFFB] bg-[#F6F3FE] text-[#6535C8]">
+                  +{user.permissions.length - 3}
+                </span>
               )}
             </>
           )}
@@ -325,19 +329,25 @@ export default function AdminUsersPage() {
     {
       key: "createdAt",
       label: "Created",
-      render: (user: AdminUser) => new Date(user.createdAt).toLocaleDateString(),
+      nowrap: true,
+      render: (user: AdminUser) => (
+        <span className="text-[12.5px] text-[#8A8FA3]">{new Date(user.createdAt).toLocaleDateString()}</span>
+      ),
     },
     {
       key: "isActive",
       label: "Status",
+      nowrap: true,
       render: (user: AdminUser) => (
         <span
-          className={`px-2 py-1 rounded-full text-xs font-medium ${
-            user.isActive
-              ? "bg-green-100 text-green-700"
-              : "bg-red-100 text-red-700"
-          }`}
+          className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10.5px] font-semibold"
+          style={{
+            background: user.isActive ? "#EAF7EF" : "#FDF0F0",
+            border: `1px solid ${user.isActive ? "#C9EDD5" : "#F5D5D5"}`,
+            color: user.isActive ? "#15803D" : "#C43E3E",
+          }}
         >
+          <span className="w-1.5 h-1.5 rounded-full" style={{ background: user.isActive ? "#22C55E" : "#EF4444" }} />
           {user.isActive ? "Active" : "Inactive"}
         </span>
       ),
@@ -345,12 +355,13 @@ export default function AdminUsersPage() {
     {
       key: "actions",
       label: "Actions",
+      nowrap: true,
       render: (user: AdminUser) => (
-        <div className="flex items-center gap-2">
-          <Button variant="outline" size="sm" onClick={() => handleOpenEdit(user)}>
+        <div className="flex items-center gap-0.5">
+          <Button variant="outline" size="sm" onClick={() => handleOpenEdit(user)} title="Edit" className="rounded-lg">
             <Edit className="w-4 h-4" />
           </Button>
-          <Button variant="destructive" size="sm" onClick={() => handleOpenDelete(user)}>
+          <Button variant="destructive" size="sm" onClick={() => handleOpenDelete(user)} title="Delete" className="rounded-lg">
             <Trash2 className="w-4 h-4" />
           </Button>
         </div>
@@ -359,46 +370,51 @@ export default function AdminUsersPage() {
   ];
 
   return (
-    <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-2xl font-bold text-[#233446]">Admin Users</h1>
-          <p className="text-[#868D9E] mt-1">Manage admin accounts</p>
+    <div className="space-y-4">
+      <div className="flex items-center justify-between flex-wrap gap-3">
+        <div className="flex items-center gap-3">
+          <div className="w-11 h-11 rounded-2xl bg-[#F6F3FE] border border-[#E8DFFB] flex items-center justify-center shadow-[0_4px_14px_rgba(124,77,241,0.10)]">
+            <Users style={{ width: 20, height: 20, color: "#7C4DF1" }} />
+          </div>
+          <div>
+            <h1 className="text-[20px] font-bold text-[#1A1D27] leading-tight">Admin Users</h1>
+            <p className="text-[12.5px] text-[#8A8FA3] mt-0.5">Manage admin accounts</p>
+          </div>
         </div>
         <Button
           onClick={handleOpenCreate}
-          className="h-10 rounded-lg text-white font-medium transition-all hover:opacity-90"
-          style={{ background: "linear-gradient(135deg, #6D41D7 0%, #8B5CF6 100%)" }}
+          className="h-10 rounded-xl text-white font-semibold transition-all shadow-[0_6px_18px_rgba(124,77,241,0.28)] hover:shadow-[0_8px_22px_rgba(124,77,241,0.36)] hover:opacity-95"
+          style={{ background: "linear-gradient(135deg, #7C4DF1 0%, #9B7CF6 100%)" }}
         >
           <Plus className="w-4 h-4 mr-2" />
           Add Admin User
         </Button>
       </div>
 
-      <div className="flex items-center gap-4">
-        <div className="relative flex-1 max-w-md">
-          <svg className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[#868D9E]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+      <div className="flex flex-wrap items-center gap-3 bg-white rounded-2xl p-2.5 border border-[#EAEBF1] shadow-[0_1px_3px_rgba(15,20,40,0.05)]">
+        <div className="relative flex-1 min-w-[220px] max-w-md">
+          <svg className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[#9BA0B2]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
           </svg>
           <Input
             placeholder="Search by name..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            className="pl-10 h-10 rounded-lg border-[#E2E8F0] focus:border-[#6D41D7] focus:ring-1 focus:ring-[#6D41D7]"
+            className="pl-10 h-9 rounded-lg border-[#E5E7EF] focus:border-[#7C4DF1] focus:ring-2 focus:ring-[#7C4DF1]/15"
           />
         </div>
       </div>
 
       {isLoading ? (
         <div className="flex items-center justify-center h-96">
-          <div className="animate-spin rounded-full h-12 w-12 border-4 border-[#6D41D7] border-t-transparent" />
+          <div className="animate-spin rounded-full h-11 w-11 border-[3px] border-[#7C4DF1]/25 border-t-[#7C4DF1]" />
         </div>
       ) : (
         <>
           <div style={{ display: "flex", flexDirection: "column", height: "calc(100vh - 280px)", minHeight: "500px" }}>
             <DataTable data={users} columns={columns} searchPlaceholder="Search users..." />
           </div>
-          <p className="text-sm text-[#868D9E]">Total: {total} users</p>
+          <p className="text-[12.5px] text-[#8A8FA3]">Total: {total} users</p>
         </>
       )}
 

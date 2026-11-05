@@ -21,9 +21,9 @@
     "telegramContacts": "ទំនាក់ទំនង Telegram"
   },
   "userManagement": {
-    "title": "គ្រប់គ្រងអ្នកប្រើ",
+    "title": "គណនី",
     "description": "គ្រប់គ្រងគណនីហ្គេមបង្វិក",
-    "addUser": "បន្ថែមអ្នកប្រើ",
+    "addUser": "បន្ថែមគណនី",
     "searchPlaceholder": "ស្វែងរកតាមឈ្មោះ ឈ្មោះគណនី ឬលេខទូរស័ព្ទ...",
     "total": "សរុប",
     "actions": "សកម្មភាព",
@@ -42,7 +42,7 @@
   },
   "dialogs": {
     "editUser": "កែប្រែអ្នកប្រើ",
-    "createUser": "បង្កើតអ្នកប្រើថ្មី",
+    "createUser": "បង្កើតគណនីថ្មី",
     "deleteUser": "លុបអ្នកប្រើ",
     "depositSpins": "ដាក់បង្វិក",
     "withdrawSpins": "ដ withdrawalsបង្វិក",

@@ -113,6 +113,19 @@ export function AdminSidebar({ collapsed, hidden, onCollapsedChange, onHiddenCha
     });
   };
 
+  // Active when exact match, or nested under href — but a more specific
+  // menu item that also matches wins (e.g. /admin/telegram vs /admin/telegram/contacts)
+  const isActive = (href: string): boolean => {
+    if (pathname === href) return true;
+    if (!pathname.startsWith(href + "/")) return false;
+    return !navItems.some(
+      (other) =>
+        other.href !== href &&
+        pathname.startsWith(other.href) &&
+        other.href.length > href.length
+    );
+  };
+
   const filteredNavItems = navItems.filter(item => canAccess(item.href));
   const filteredSpinManagementItems = spinManagementItems.filter(item => canAccess(item.href));
   const filteredSettingItems = settingItems.filter(item => canAccess(item.href));
@@ -144,6 +157,11 @@ export function AdminSidebar({ collapsed, hidden, onCollapsedChange, onHiddenCha
 
   if (hidden) return null;
 
+  const sectionHeaderStyle = {
+    padding: "11px 13px 3px",
+    marginTop: "10px",
+  } as const;
+
   return (
     <>
       {/* Overlay - only on small screens */}
@@ -153,20 +171,21 @@ export function AdminSidebar({ collapsed, hidden, onCollapsedChange, onHiddenCha
           style={{
             position: "fixed",
             inset: 0,
-            background: "rgba(0,0,0,0.5)",
+            background: "rgba(6,6,14,0.6)",
+            backdropFilter: "blur(2px)",
             zIndex: 99,
           }}
         />
       )}
       <aside
         id="admin-sidebar"
+        className="sb-shell"
         style={{
           position: "fixed",
           left: 0,
           top: 0,
           height: "100vh",
           width: collapsed ? "76px" : "260px",
-          background: "#1E1E2D",
           display: "flex",
           flexDirection: "column",
           zIndex: 100,
@@ -180,27 +199,30 @@ export function AdminSidebar({ collapsed, hidden, onCollapsedChange, onHiddenCha
           height: "60px",
           display: "flex",
           alignItems: "center",
-          padding: collapsed ? "0 16px" : "0 20px",
-          borderBottom: "1px solid #333344",
+          padding: collapsed ? "0 12px" : "0 14px 0 16px",
           justifyContent: collapsed ? "center" : "space-between",
+          flexShrink: 0,
+          borderBottom: "1px solid rgba(20, 24, 40, 0.055)",
+          margin: "0 0 2px",
         }}
       >
         <a
           href="/admin/dashboard"
-          style={{ display: "flex", alignItems: "center", gap: "12px", textDecoration: "none" }}
+          style={{ display: "flex", alignItems: "center", gap: "11px", textDecoration: "none", minWidth: 0 }}
         >
           <div
             style={{
-              width: "40px",
-              height: "40px",
-              borderRadius: "8px",
-              background: "linear-gradient(135deg, #6D41D7 0%, #9B7CF4 100%)",
+              width: "38px",
+              height: "38px",
+              borderRadius: "11px",
+              background: "linear-gradient(135deg, #7C4DF1 0%, #A78BF4 100%)",
               display: "flex",
               alignItems: "center",
               justifyContent: "center",
-              fontSize: "18px",
+              fontSize: "17px",
               flexShrink: 0,
               overflow: "hidden",
+              boxShadow: "0 4px 14px rgba(124, 77, 241, 0.35)",
             }}
           >
             {adminLogoUrl ? (
@@ -215,40 +237,72 @@ export function AdminSidebar({ collapsed, hidden, onCollapsedChange, onHiddenCha
             )}
           </div>
           {!collapsed && (
-            <span style={{ fontSize: "18px", fontWeight: 700, color: "#FFB90F", whiteSpace: "nowrap" }}>
-              CUS System
+            <span
+              style={{
+                fontSize: "16px",
+                fontWeight: 700,
+                letterSpacing: "0.05em",
+                whiteSpace: "nowrap",
+                lineHeight: 1,
+                fontFamily: "inherit",
+                display: "inline-flex",
+                alignItems: "baseline",
+                gap: "3px",
+              }}
+            >
+              <span style={{ color: "#1A1D27" }}>CUS</span>
+              <span style={{ color: "#7C4DF1", fontWeight: 650 }}>SYSTEM</span>
             </span>
           )}
         </a>
-        {collapsed && (
+        {/* Close button: mobile only, matching the original collapsed-state close */}
+        {collapsed && isSmallScreen && (
           <button
+            className="sb-close"
             onClick={() => onHiddenChange(true)}
             style={{
               background: "transparent",
               border: "none",
               cursor: "pointer",
-              padding: "8px",
+              padding: "7px",
+              borderRadius: "50%",
               display: "flex",
               alignItems: "center",
               justifyContent: "center",
             }}
           >
-            <X style={{ width: "20px", height: "20px", color: "#B4B7C5" }} />
+            <X style={{ width: "17px", height: "17px", color: "#8B90A7" }} />
           </button>
         )}
       </div>
 
       {/* Menu Label */}
       {!collapsed && (
-        <div style={{ padding: "20px 20px 8px" }}>
-          <span style={{ fontSize: "11px", fontWeight: 600, color: "#6B7280", textTransform: "uppercase", letterSpacing: "0.5px" }}>
+        <div style={{ padding: "16px 16px 4px" }}>
+          <span
+            style={{
+              fontSize: "10px",
+              fontWeight: 650,
+              color: "#B0B4C4",
+              textTransform: "uppercase",
+              letterSpacing: "0.1em",
+            }}
+          >
             {t("common.menu") || "Menu"}
           </span>
         </div>
       )}
 
       {/* Navigation */}
-      <nav style={{ flex: 1, overflowY: "auto", padding: collapsed ? "8px" : "0 12px" }}>
+      <nav
+        className="sb-nav"
+        style={{
+          flex: 1,
+          overflowY: "auto",
+          overflowX: "hidden",
+          padding: "4px 10px 10px",
+        }}
+      >
         {/* Dashboard always visible */}
         {navItems.filter(item => item.href === "/admin/dashboard").map((item) => {
           const isActive = pathname === item.href;
@@ -256,278 +310,144 @@ export function AdminSidebar({ collapsed, hidden, onCollapsedChange, onHiddenCha
             <a
               key={item.href}
               href={item.href}
-              className={`nav-item ${isActive ? "active" : ""}`}
-              style={{
-                display: "flex",
-                alignItems: "center",
-                gap: "12px",
-                padding: collapsed ? "12px" : "10px 12px",
-                marginBottom: "4px",
-                borderRadius: "8px",
-                textDecoration: "none",
-                justifyContent: collapsed ? "center" : "flex-start",
-                background: isActive ? "linear-gradient(135deg, #6D41D7 0%, #8B5CF4 100%)" : "transparent",
-                color: isActive ? "#FFFFFF" : "#B4B7C5",
-                fontSize: "14px",
-                fontWeight: 500,
-              }}
+              className={`sb-item ${isActive ? "sb-active" : ""}`}
+              style={{ justifyContent: collapsed ? "center" : "flex-start" }}
             >
-              <item.icon style={{ width: "20px", height: "20px", flexShrink: 0, pointerEvents: "none" }} />
-              {!collapsed && <span>{item.label}</span>}
+              <item.icon style={{ width: "19px", height: "19px", flexShrink: 0, pointerEvents: "none" }} />
+              {!collapsed && <span className="sb-item-label">{item.label}</span>}
             </a>
           );
         })}
 
         {/* Spin Management Section */}
         {!collapsed && filteredSpinManagementItems.length > 0 && (
-          <div style={{ padding: "8px 12px 4px", marginTop: "8px" }}>
+          <div style={sectionHeaderStyle}>
             <button
               onClick={() => setSpinMgmtOpen(!spinMgmtOpen)}
-              style={{
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "space-between",
-                width: "100%",
-                padding: "8px 0",
-                background: "transparent",
-                border: "none",
-                cursor: "pointer",
-                color: "#6B7280",
-                fontSize: "11px",
-                fontWeight: 600,
-                textTransform: "uppercase",
-                letterSpacing: "0.5px",
-              }}
+              className="sb-section-toggle"
             >
               <span>{t("common.spinManagement")}</span>
-              <ChevronRight style={{ width: "14px", height: "14px", transform: spinMgmtOpen ? "rotate(90deg)" : "rotate(0deg)", transition: "transform 0.2s" }} />
+              <ChevronRight style={{ width: "13px", height: "13px", transform: spinMgmtOpen ? "rotate(90deg)" : "rotate(0deg)", transition: "transform 0.2s" }} />
             </button>
           </div>
         )}
 
         {/* Spin Management Items */}
         {(collapsed || spinMgmtOpen) && filteredSpinManagementItems.map((item) => {
-          const isActive = pathname === item.href || pathname.startsWith(item.href + "/");
+          const active = isActive(item.href);
           return (
             <a
               key={item.href}
               href={item.href}
-              className={`nav-item ${isActive ? "active" : ""}`}
-              style={{
-                display: "flex",
-                alignItems: "center",
-                gap: "12px",
-                padding: collapsed ? "12px" : "10px 12px",
-                marginBottom: "4px",
-                borderRadius: "8px",
-                textDecoration: "none",
-                justifyContent: collapsed ? "center" : "flex-start",
-                background: isActive ? "linear-gradient(135deg, #6D41D7 0%, #8B5CF4 100%)" : "transparent",
-                color: isActive ? "#FFFFFF" : "#B4B7C5",
-                fontSize: "14px",
-                fontWeight: 500,
-              }}
+              className={`sb-item ${active ? "sb-active" : ""}`}
+              style={{ justifyContent: collapsed ? "center" : "flex-start" }}
             >
-              <item.icon style={{ width: "20px", height: "20px", flexShrink: 0, pointerEvents: "none" }} />
-              {!collapsed && <span>{item.label}</span>}
+              <item.icon style={{ width: "19px", height: "19px", flexShrink: 0, pointerEvents: "none" }} />
+              {!collapsed && <span className="sb-item-label">{item.label}</span>}
             </a>
           );
         })}
 
         {/* Marketing Management Section */}
         {!collapsed && filteredMarketingItems.length > 0 && (
-          <div style={{ padding: "8px 12px 4px", marginTop: "8px" }}>
+          <div style={sectionHeaderStyle}>
             <button
               onClick={() => setMarketingOpen(!marketingOpen)}
-              style={{
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "space-between",
-                width: "100%",
-                padding: "8px 0",
-                background: "transparent",
-                border: "none",
-                cursor: "pointer",
-                color: "#6B7280",
-                fontSize: "11px",
-                fontWeight: 600,
-                textTransform: "uppercase",
-                letterSpacing: "0.5px",
-              }}
+              className="sb-section-toggle"
             >
               <span>{t("common.marketingManagement")}</span>
-              <ChevronRight style={{ width: "14px", height: "14px", transform: marketingOpen ? "rotate(90deg)" : "rotate(0deg)", transition: "transform 0.2s" }} />
+              <ChevronRight style={{ width: "13px", height: "13px", transform: marketingOpen ? "rotate(90deg)" : "rotate(0deg)", transition: "transform 0.2s" }} />
             </button>
           </div>
         )}
 
         {/* Marketing Items */}
         {(collapsed || marketingOpen) && filteredMarketingItems.map((item) => {
-          const isActive = pathname === item.href || pathname.startsWith(item.href + "/");
+          const active = isActive(item.href);
           return (
             <a
               key={item.href}
               href={item.href}
-              className={`nav-item ${isActive ? "active" : ""}`}
-              style={{
-                display: "flex",
-                alignItems: "center",
-                gap: "12px",
-                padding: collapsed ? "12px" : "10px 12px",
-                marginBottom: "4px",
-                borderRadius: "8px",
-                textDecoration: "none",
-                justifyContent: collapsed ? "center" : "flex-start",
-                background: isActive ? "linear-gradient(135deg, #6D41D7 0%, #8B5CF4 100%)" : "transparent",
-                color: isActive ? "#FFFFFF" : "#B4B7C5",
-                fontSize: "14px",
-                fontWeight: 500,
-              }}
+              className={`sb-item ${active ? "sb-active" : ""}`}
+              style={{ justifyContent: collapsed ? "center" : "flex-start" }}
             >
-              <item.icon style={{ width: "20px", height: "20px", flexShrink: 0, pointerEvents: "none" }} />
-              {!collapsed && <span>{item.label}</span>}
+              <item.icon style={{ width: "19px", height: "19px", flexShrink: 0, pointerEvents: "none" }} />
+              {!collapsed && <span className="sb-item-label">{item.label}</span>}
             </a>
           );
         })}
 
         {/* Customers Management Section */}
         {!collapsed && filteredCustomerItems.length > 0 && (
-          <div style={{ padding: "8px 12px 4px", marginTop: "8px" }}>
+          <div style={sectionHeaderStyle}>
             <button
               onClick={() => setCustomersOpen(!customersOpen)}
-              style={{
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "space-between",
-                width: "100%",
-                padding: "8px 0",
-                background: "transparent",
-                border: "none",
-                cursor: "pointer",
-                color: "#6B7280",
-                fontSize: "11px",
-                fontWeight: 600,
-                textTransform: "uppercase",
-                letterSpacing: "0.5px",
-              }}
+              className="sb-section-toggle"
             >
               <span>{t("common.customersManagement")}</span>
-              <ChevronRight style={{ width: "14px", height: "14px", transform: customersOpen ? "rotate(90deg)" : "rotate(0deg)", transition: "transform 0.2s" }} />
+              <ChevronRight style={{ width: "13px", height: "13px", transform: customersOpen ? "rotate(90deg)" : "rotate(0deg)", transition: "transform 0.2s" }} />
             </button>
           </div>
         )}
 
         {/* Customer Items */}
         {(collapsed || customersOpen) && filteredCustomerItems.map((item) => {
-          const isActive = pathname === item.href || pathname.startsWith(item.href + "/");
+          const active = isActive(item.href);
           return (
             <a
               key={item.href}
               href={item.href}
-              className={`nav-item ${isActive ? "active" : ""}`}
-              style={{
-                display: "flex",
-                alignItems: "center",
-                gap: "12px",
-                padding: collapsed ? "12px" : "10px 12px",
-                marginBottom: "4px",
-                borderRadius: "8px",
-                textDecoration: "none",
-                justifyContent: collapsed ? "center" : "flex-start",
-                background: isActive ? "linear-gradient(135deg, #6D41D7 0%, #8B5CF4 100%)" : "transparent",
-                color: isActive ? "#FFFFFF" : "#B4B7C5",
-                fontSize: "14px",
-                fontWeight: 500,
-              }}
+              className={`sb-item ${active ? "sb-active" : ""}`}
+              style={{ justifyContent: collapsed ? "center" : "flex-start" }}
             >
-              <item.icon style={{ width: "20px", height: "20px", flexShrink: 0, pointerEvents: "none" }} />
-              {!collapsed && <span>{item.label}</span>}
+              <item.icon style={{ width: "19px", height: "19px", flexShrink: 0, pointerEvents: "none" }} />
+              {!collapsed && <span className="sb-item-label">{item.label}</span>}
             </a>
           );
         })}
 
         {/* Setting Section */}
         {!collapsed && filteredSettingItems.length > 0 && (
-          <div style={{ padding: "8px 12px 4px", marginTop: "8px" }}>
+          <div style={sectionHeaderStyle}>
             <button
               onClick={() => setSettingOpen(!settingOpen)}
-              style={{
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "space-between",
-                width: "100%",
-                padding: "8px 0",
-                background: "transparent",
-                border: "none",
-                cursor: "pointer",
-                color: "#6B7280",
-                fontSize: "11px",
-                fontWeight: 600,
-                textTransform: "uppercase",
-                letterSpacing: "0.5px",
-              }}
+              className="sb-section-toggle"
             >
               <span>{t("common.setting")}</span>
-              <ChevronRight style={{ width: "14px", height: "14px", transform: settingOpen ? "rotate(90deg)" : "rotate(0deg)", transition: "transform 0.2s" }} />
+              <ChevronRight style={{ width: "13px", height: "13px", transform: settingOpen ? "rotate(90deg)" : "rotate(0deg)", transition: "transform 0.2s" }} />
             </button>
           </div>
         )}
 
         {/* Setting Items */}
         {(collapsed || settingOpen) && filteredSettingItems.map((item) => {
-          const isActive = pathname === item.href || pathname.startsWith(item.href + "/");
+          const active = isActive(item.href);
           return (
             <a
               key={item.href}
               href={item.href}
-              className={`nav-item ${isActive ? "active" : ""}`}
-              style={{
-                display: "flex",
-                alignItems: "center",
-                gap: "12px",
-                padding: collapsed ? "12px" : "10px 12px",
-                marginBottom: "4px",
-                borderRadius: "8px",
-                textDecoration: "none",
-                justifyContent: collapsed ? "center" : "flex-start",
-                background: isActive ? "linear-gradient(135deg, #6D41D7 0%, #8B5CF4 100%)" : "transparent",
-                color: isActive ? "#FFFFFF" : "#B4B7C5",
-                fontSize: "14px",
-                fontWeight: 500,
-              }}
+              className={`sb-item ${active ? "sb-active" : ""}`}
+              style={{ justifyContent: collapsed ? "center" : "flex-start" }}
             >
-              <item.icon style={{ width: "20px", height: "20px", flexShrink: 0, pointerEvents: "none" }} />
-              {!collapsed && <span>{item.label}</span>}
+              <item.icon style={{ width: "19px", height: "19px", flexShrink: 0, pointerEvents: "none" }} />
+              {!collapsed && <span className="sb-item-label">{item.label}</span>}
             </a>
           );
         })}
       </nav>
 
       {/* Bottom */}
-      <div style={{ borderTop: "1px solid #333344" }}>
+      <div className="sb-footer">
         <button
+          className="sb-collapse"
           onClick={() => onCollapsedChange(!collapsed)}
-          style={{
-            width: "100%",
-            display: "flex",
-            alignItems: "center",
-            gap: "12px",
-            padding: "14px 20px",
-            border: "none",
-            background: "transparent",
-            color: "#B4B7C5",
-            fontSize: "14px",
-            fontWeight: 500,
-            cursor: "pointer",
-            justifyContent: collapsed ? "center" : "flex-start",
-            transition: "all 0.2s ease",
-          }}
+          style={{ justifyContent: "center" }}
         >
           {collapsed ? (
-            <ChevronRight style={{ width: "20px", height: "20px" }} />
+            <ChevronRight style={{ width: "18px", height: "18px" }} />
           ) : (
             <>
-              <ChevronLeft style={{ width: "20px", height: "20px" }} />
+              <ChevronLeft style={{ width: "18px", height: "18px" }} />
               <span>{t("common.collapse") || "Collapse"}</span>
             </>
           )}
@@ -535,15 +455,98 @@ export function AdminSidebar({ collapsed, hidden, onCollapsedChange, onHiddenCha
       </div>
 
       <style>{`
-        #admin-sidebar .nav-item {
-          transition: background 0.2s ease, color 0.2s ease;
+        #admin-sidebar.sb-shell {
+          background: #FFFFFF;
+          border-right: 1px solid #EAEBF1;
+          box-shadow: 6px 0 24px rgba(15, 20, 40, 0.07);
         }
-        #admin-sidebar .nav-item:hover {
-          background: #2D2D3F !important;
-          color: #FFFFFF !important;
+        #admin-sidebar .sb-nav::-webkit-scrollbar { width: 4px; }
+        #admin-sidebar .sb-nav::-webkit-scrollbar-track { background: transparent; }
+        #admin-sidebar .sb-nav::-webkit-scrollbar-thumb {
+          background: rgba(20,24,40,0.14);
+          border-radius: 4px;
         }
-        #admin-sidebar .nav-item.active {
-          box-shadow: 0 4px 12px rgba(109, 65, 215, 0.35);
+        #admin-sidebar .sb-item {
+          font-family: var(--font-geist-sans), "Khmer Battambang", system-ui, sans-serif;
+          display: flex;
+          align-items: center;
+          gap: 11px;
+          line-height: 1.45;
+          padding: 9px 12px;
+          margin-bottom: 2px;
+          border-radius: 10px;
+          text-decoration: none;
+          color: #5A6072;
+          font-size: 13.5px;
+          font-weight: 500;
+          transition: background 0.18s ease, color 0.18s ease, box-shadow 0.18s ease;
+          position: relative;
+        }
+        #admin-sidebar .sb-item:hover {
+          background: #F3F4F8;
+          color: #1A1D27;
+        }
+        #admin-sidebar .sb-item.sb-active {
+          background: linear-gradient(135deg, #7C4DF1 0%, #9B7CF4 100%);
+          color: #FFFFFF;
+          font-weight: 600;
+          border-radius: 12px;
+          box-shadow: 0 6px 18px rgba(124, 77, 241, 0.32);
+        }
+        #admin-sidebar .sb-item.sb-active::before {
+          content: "";
+          position: absolute;
+          left: -10px;
+          top: 22%;
+          height: 56%;
+          width: 3px;
+          border-radius: 3px;
+          background: #7C4DF1;
+          box-shadow: 0 0 8px rgba(124,77,241,0.55);
+        }
+        #admin-sidebar .sb-section-toggle {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          width: 100%;
+          padding: 7px 0;
+          background: transparent;
+          border: none;
+          cursor: pointer;
+          color: #9BA0B2;
+          font-family: var(--font-geist-sans), "Khmer Battambang", system-ui, sans-serif;
+          font-size: 10px;
+          font-weight: 650;
+          letter-spacing: 0.08em;
+          text-transform: uppercase;
+          transition: color 0.18s ease;
+        }
+        #admin-sidebar .sb-section-toggle:hover { color: #4A5060; }
+        #admin-sidebar .sb-close:hover { background: rgba(15,20,40,0.06); }
+        #admin-sidebar .sb-footer {
+          border-top: 1px solid #EAEBF1;
+          padding: 6px;
+          flexShrink: 0;
+        }
+        #admin-sidebar .sb-collapse {
+          font-family: var(--font-geist-sans), "Khmer Battambang", system-ui, sans-serif;
+          width: 100%;
+          display: flex;
+          align-items: center;
+          gap: 10px;
+          padding: 10px 12px;
+          border: none;
+          border-radius: 10px;
+          background: #F5F6FA;
+          color: #5A6072;
+          font-size: 13px;
+          font-weight: 500;
+          cursor: pointer;
+          transition: background 0.18s ease, color 0.18s ease;
+        }
+        #admin-sidebar .sb-collapse:hover {
+          background: #ECEEF4;
+          color: #1A1D27;
         }
       `}</style>
       </aside>

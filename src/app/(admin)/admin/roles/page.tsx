@@ -2,9 +2,22 @@
 
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Badge } from "@/components/ui/badge";
+import {
+  Shield,
+  ShieldCheck,
+  Gift,
+  Settings,
+  Volume2,
+  FileText,
+  History,
+  Tag,
+  Handshake,
+  Users,
+  Atom,
+  Check,
+  Info,
+} from "lucide-react";
 
 type Role = "SUPER_ADMIN" | "ADMIN" | "AGENT" | "TEAM_LEADER" | "MANAGER" | "VIEWER";
 
@@ -17,13 +30,34 @@ const ROLE_LABELS: Record<Role, string> = {
   VIEWER: "Viewer",
 };
 
-const ROLE_COLORS: Record<Role, string> = {
-  SUPER_ADMIN: "#9333EA",
-  ADMIN: "#6D41D7",
-  AGENT: "#3B82F6",
-  TEAM_LEADER: "#10B981",
-  MANAGER: "#F59E0B",
-  VIEWER: "#6B7280",
+const ROLE_SHORT: Record<Role, string> = {
+  SUPER_ADMIN: "SA",
+  ADMIN: "AD",
+  AGENT: "AG",
+  TEAM_LEADER: "TL",
+  MANAGER: "MG",
+  VIEWER: "VW",
+};
+
+const ROLE_COLORS: Record<Role, { base: string; gradient: string }> = {
+  SUPER_ADMIN: { base: "#9333EA", gradient: "linear-gradient(135deg, #9333EA, #C084FC)" },
+  ADMIN: { base: "#6D41D7", gradient: "linear-gradient(135deg, #6D41D7, #8B5CF6)" },
+  AGENT: { base: "#3B82F6", gradient: "linear-gradient(135deg, #3B82F6, #60A5FA)" },
+  TEAM_LEADER: { base: "#10B981", gradient: "linear-gradient(135deg, #10B981, #6EE7B7)" },
+  MANAGER: { base: "#F59E0B", gradient: "linear-gradient(135deg, #F59E0B, #FBBF24)" },
+  VIEWER: { base: "#6B7280", gradient: "linear-gradient(135deg, #6B7280, #9CA3AF)" },
+};
+
+const PERMISSION_ICONS: Record<string, React.ComponentType<{ className?: string }>> = {
+  prizes: Gift,
+  conditions: Settings,
+  result_control: Volume2,
+  users: FileText,
+  spin_history: History,
+  promotions: Tag,
+  team: Handshake,
+  settings: Atom,
+  customers: Users,
 };
 
 const PERMISSIONS = [
@@ -43,15 +77,23 @@ export default function RolesPage() {
   const [selectedRole, setSelectedRole] = useState<Role | null>(null);
   const [isSaving, setIsSaving] = useState(false);
   const [saved, setSaved] = useState(false);
+  const [isDirty, setIsDirty] = useState(false);
+  const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
     fetchPermissions();
   }, []);
 
   const fetchPermissions = async () => {
-    const res = await fetch("/api/admin/roles");
-    const data = await res.json();
-    setRolePermissions(data.roles);
+    setIsLoading(true);
+    try {
+      const res = await fetch("/api/admin/roles");
+      const data = await res.json();
+      setRolePermissions(data.roles);
+      setIsDirty(false);
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   const handleTogglePermission = (permissionKey: string) => {
@@ -66,6 +108,27 @@ export default function RolesPage() {
       ...rolePermissions,
       [selectedRole]: updated,
     });
+    setIsDirty(true);
+    setSaved(false);
+  };
+
+  const handleSelectAll = () => {
+    if (!selectedRole) return;
+    setRolePermissions({
+      ...rolePermissions,
+      [selectedRole]: PERMISSIONS.map(p => p.key),
+    });
+    setIsDirty(true);
+    setSaved(false);
+  };
+
+  const handleClearAll = () => {
+    if (!selectedRole) return;
+    setRolePermissions({
+      ...rolePermissions,
+      [selectedRole]: [],
+    });
+    setIsDirty(true);
     setSaved(false);
   };
 
@@ -82,6 +145,7 @@ export default function RolesPage() {
           permissions: rolePermissions[selectedRole] || [],
         }),
       });
+      setIsDirty(false);
       setSaved(true);
       setTimeout(() => setSaved(false), 2000);
     } finally {
@@ -92,100 +156,208 @@ export default function RolesPage() {
   const selectedPermissions = selectedRole ? (rolePermissions[selectedRole] || []) : [];
 
   return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold text-[#233446]">Role Permissions</h1>
-        <p className="text-[#868D9E] mt-1">Configure default permissions for each role</p>
+    <div className="space-y-5">
+      {/* Page Header */}
+      <div className="flex items-center gap-3">
+        <div className="w-11 h-11 rounded-xl bg-gradient-to-br from-[#6D41D7] to-[#8B5CF6] flex items-center justify-center shadow-[0_6px_16px_rgba(109,65,215,0.28)]">
+          <ShieldCheck className="w-5 h-5 text-white" />
+        </div>
+        <div>
+          <h1 className="text-[22px] font-bold text-[#212529]">Role Permissions</h1>
+          <p className="text-[14px] text-[#6B7280] mt-0.5">
+            Configure default permissions for each role
+          </p>
+        </div>
       </div>
 
-      <div className="flex gap-6">
+      <div className="flex flex-col lg:flex-row gap-5 items-start">
         {/* Role List */}
-        <Card className="w-64 flex-shrink-0">
-          <CardHeader className="pb-3">
-            <CardTitle className="text-sm font-medium text-[#868D9E]">Select Role</CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-1">
-            {(Object.keys(ROLE_LABELS) as Role[]).map((role) => (
-              <button
-                key={role}
-                onClick={() => setSelectedRole(role)}
-                className={`w-full text-left px-3 py-2 rounded-lg transition-colors ${
-                  selectedRole === role
-                    ? "bg-[#6D41D7] text-white"
-                    : "hover:bg-slate-100"
-                }`}
-              >
-                <div className="font-medium text-sm">{ROLE_LABELS[role]}</div>
-                <div className={`text-xs ${
-                  selectedRole === role ? "text-white/70" : "text-[#868D9E]"
-                }`}>
-                  {rolePermissions[role]?.length || 0} permissions
-                </div>
-              </button>
-            ))}
-          </CardContent>
-        </Card>
+        <div className="w-full lg:w-72 flex-shrink-0 bg-white rounded-xl border border-[#E2E8F0] overflow-hidden shadow-sm">
+          <div className="px-5 py-4 border-b border-[#E2E8F0]">
+            <h2 className="text-[14px] font-semibold text-[#495057]">Roles</h2>
+            <p className="text-[12px] text-[#6B7280]">Select a role to configure</p>
+          </div>
+          <div className="p-2 space-y-0.5">
+            {(Object.keys(ROLE_LABELS) as Role[]).map((role) => {
+              const active = selectedRole === role;
+              const meta = ROLE_COLORS[role];
+              const count = rolePermissions[role]?.length || 0;
+              return (
+                <button
+                  key={role}
+                  onClick={() => setSelectedRole(role)}
+                  className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-lg transition-all text-left ${
+                    active ? "bg-[#6D41D7]/[0.07]" : "hover:bg-[#F4F5F7]"
+                  }`}
+                >
+                  <div
+                    className="w-9 h-9 rounded-lg flex items-center justify-center text-white text-[12px] font-bold flex-shrink-0"
+                    style={{ background: meta.gradient }}
+                  >
+                    {ROLE_SHORT[role]}
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <div className={`text-[13.5px] font-semibold truncate ${active ? "text-[#6D41D7]" : "text-[#212529]"}`}>
+                      {ROLE_LABELS[role]}
+                    </div>
+                    <div className="text-[11.5px] text-[#6B7280]">
+                      {count} permission{count !== 1 ? "s" : ""}
+                    </div>
+                  </div>
+                  {active && <Check className="w-4 h-4 text-[#6D41D7] flex-shrink-0" />}
+                </button>
+              );
+            })}
+          </div>
+        </div>
 
         {/* Permissions Panel */}
-        <Card className="flex-1">
-          <CardHeader className="flex flex-row items-center justify-between pb-4">
-            <div>
-              <CardTitle className="text-lg">
-                {selectedRole ? ROLE_LABELS[selectedRole] : "Select a role"}
-              </CardTitle>
-              {selectedRole && (
-                <Badge
-                  className="mt-1"
-                  style={{
-                    backgroundColor: ROLE_COLORS[selectedRole] + "20",
-                    color: ROLE_COLORS[selectedRole],
-                  }}
-                >
-                  {selectedPermissions.length} permissions assigned
-                </Badge>
-              )}
-            </div>
-            {selectedRole && (
-              <Button
-                onClick={handleSave}
-                disabled={isSaving}
-                className="bg-gradient-to-r from-[#6D41D7] to-[#8B5CF6] text-white hover:opacity-90"
-              >
-                {isSaving ? "Saving..." : saved ? "✓ Saved" : "Save Changes"}
-              </Button>
-            )}
-          </CardHeader>
-          <CardContent>
+        <div className="flex-1 min-w-0 bg-white rounded-xl border border-[#E2E8F0] overflow-hidden shadow-sm w-full">
+          <div className="px-5 py-4 border-b border-[#E2E8F0] flex flex-wrap items-center justify-between gap-3">
             {selectedRole ? (
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                {PERMISSIONS.map((perm) => (
-                  <label
-                    key={perm.key}
-                    className={`flex items-start gap-3 p-4 rounded-lg border cursor-pointer transition-colors ${
-                      selectedPermissions.includes(perm.key)
-                        ? "border-[#6D41D7] bg-[#6D41D7]/5"
-                        : "border-slate-200 hover:border-slate-300"
-                    }`}
+              <>
+                <div className="flex items-center gap-3">
+                  <div
+                    className="w-10 h-10 rounded-lg flex items-center justify-center flex-shrink-0"
+                    style={{ background: ROLE_COLORS[selectedRole].gradient }}
                   >
-                    <Checkbox
-                      checked={selectedPermissions.includes(perm.key)}
-                      onCheckedChange={() => handleTogglePermission(perm.key)}
-                      className="mt-0.5"
-                    />
-                    <div>
-                      <div className="font-medium text-sm">{perm.label}</div>
-                      <div className="text-xs text-[#868D9E]">{perm.description}</div>
+                    <Shield className="w-5 h-5 text-white" />
+                  </div>
+                  <div>
+                    <h2 className="text-[15px] font-semibold text-[#212529]">
+                      {ROLE_LABELS[selectedRole]}
+                    </h2>
+                    <div className="flex items-center gap-2 mt-0.5">
+                      <span
+                        className="text-[11px] px-2 py-0.5 rounded-full font-semibold"
+                        style={{
+                          background: ROLE_COLORS[selectedRole].base + "14",
+                          color: ROLE_COLORS[selectedRole].base,
+                        }}
+                      >
+                        {selectedRole}
+                      </span>
+                      <span className="text-[12px] text-[#6B7280]">
+                        {selectedPermissions.length} of {PERMISSIONS.length} permissions
+                      </span>
                     </div>
-                  </label>
-                ))}
-              </div>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-2 flex-wrap">
+                  {isDirty && (
+                    <span className="flex items-center gap-1.5 text-[12px] text-[#92400E] bg-[#FEF3C7] px-2.5 py-1 rounded-full">
+                      <span className="w-1.5 h-1.5 rounded-full bg-[#F59E0B]" />
+                      Unsaved changes
+                    </span>
+                  )}
+                  <div className="flex items-center rounded-lg border border-[#E2E8F0] overflow-hidden">
+                    <button
+                      onClick={handleSelectAll}
+                      className="px-3 py-1.5 text-[12px] font-medium text-[#6B7280] hover:bg-[#F4F5F7] transition-colors"
+                    >
+                      Select all
+                    </button>
+                    <div className="w-px self-stretch bg-[#E2E8F0]" />
+                    <button
+                      onClick={handleClearAll}
+                      className="px-3 py-1.5 text-[12px] font-medium text-[#6B7280] hover:bg-[#F4F5F7] transition-colors"
+                    >
+                      Clear
+                    </button>
+                  </div>
+                  <Button
+                    onClick={handleSave}
+                    disabled={isSaving || !isDirty}
+                    className="bg-gradient-to-r from-[#6D41D7] to-[#8B5CF6] text-white hover:opacity-90 disabled:opacity-40"
+                  >
+                    {isSaving ? "Saving..." : saved ? "✓ Saved" : "Save Changes"}
+                  </Button>
+                </div>
+              </>
             ) : (
-              <div className="text-center py-12 text-[#868D9E]">
-                Select a role from the left to edit its permissions
+              <div>
+                <h2 className="text-[15px] font-semibold text-[#212529]">Permissions</h2>
+                <p className="text-[12px] text-[#6B7280]">Select a role to view and edit its permissions</p>
               </div>
             )}
-          </CardContent>
-        </Card>
+          </div>
+
+          {/* Panel body */}
+          {selectedRole ? (
+            <div className="p-5">
+              {selectedRole === "SUPER_ADMIN" && (
+                <div className="mb-4 flex items-start gap-2.5 p-3.5 rounded-lg bg-[#F0EAFE] border border-[#DDD0FA]">
+                  <Info className="w-4 h-4 text-[#6D41D7] flex-shrink-0 mt-0.5" />
+                  <p className="text-[12.5px] text-[#55318F] leading-relaxed">
+                    Super Admin has full access to all admin pages by default — individual permission
+                    settings are informational only.
+                  </p>
+                </div>
+              )}
+
+              {/* Progress bar */}
+              <div className="mb-5">
+                <div className="h-1.5 bg-[#F4F5F7] rounded-full overflow-hidden">
+                  <div
+                    className="h-full bg-gradient-to-r from-[#6D41D7] to-[#8B5CF6] rounded-full transition-all duration-300"
+                    style={{ width: `${(selectedPermissions.length / PERMISSIONS.length) * 100}%` }}
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
+                {PERMISSIONS.map((perm) => {
+                  const checked = selectedPermissions.includes(perm.key);
+                  const Icon = PERMISSION_ICONS[perm.key] || Shield;
+                  return (
+                    <label
+                      key={perm.key}
+                      className={`group flex items-start gap-3 p-4 rounded-xl border cursor-pointer transition-all ${
+                        checked
+                          ? "border-[#6D41D7] bg-[#6D41D7]/[0.04] shadow-[0_2px_10px_rgba(109,65,215,0.1)]"
+                          : "border-[#E2E8F0] hover:border-[#C4B5FD] hover:bg-[#FAFAFE]"
+                      }`}
+                    >
+                      <div
+                        className={`w-9 h-9 rounded-lg flex items-center justify-center flex-shrink-0 transition-colors ${
+                          checked
+                            ? "bg-[#6D41D7]/10 text-[#6D41D7]"
+                            : "bg-[#F4F5F7] text-[#A0A0B2] group-hover:text-[#6B7280]"
+                        }`}
+                      >
+                        <Icon className="w-4 h-4" />
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <div className={`text-[13.5px] font-semibold ${checked ? "text-[#495057]" : "text-[#212529]"}`}>
+                          {perm.label}
+                        </div>
+                        <div className="text-[12px] text-[#6B7280] mt-0.5 leading-snug">
+                          {perm.description}
+                        </div>
+                      </div>
+                      <Checkbox
+                        checked={checked}
+                        onCheckedChange={() => handleTogglePermission(perm.key)}
+                        className="mt-0.5 data-[state=checked]:bg-[#6D41D7] data-[state=checked]:border-[#6D41D7]"
+                      />
+                    </label>
+                  );
+                })}
+              </div>
+            </div>
+          ) : (
+            <div className="flex flex-col items-center justify-center py-16 text-center">
+              <div className="w-16 h-16 rounded-full bg-[#F4F5F7] flex items-center justify-center mb-4">
+                <Shield className="w-8 h-8 text-[#E2E8F0]" />
+              </div>
+              <p className="text-[14px] text-[#6B7280]">No role selected</p>
+              <p className="text-[12px] text-[#A0A0B2] mt-1">
+                Select a role from the list to edit its permissions
+              </p>
+            </div>
+          )}
+        </div>
       </div>
     </div>
   );

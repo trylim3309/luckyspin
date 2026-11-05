@@ -31,7 +31,7 @@ export default function AdminLoginPage() {
         throw new Error(data.error || "Login failed");
       }
 
-      const verifyResponse = await fetch("/api/admin/dashboard", {
+      const verifyResponse = await fetch("/api/admin/me", {
         credentials: "include",
       });
 

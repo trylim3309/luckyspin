@@ -4,10 +4,25 @@ import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
-import { Badge } from "@/components/ui/badge";
-import { DataTable } from "@/components/admin/DataTable";
-import { Plus, Edit, ToggleLeft, ToggleRight, Trash2 } from "lucide-react";
+import { Plus, Edit, ToggleLeft, ToggleRight, Trash2, Volume2, Users } from "lucide-react";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+
+// Compact Yes/No-style chip reused in the control cards
+function BooleanChip({ on, label }: { on: boolean; label: string }) {
+  return (
+    <span
+      className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10.5px] font-semibold"
+      style={{
+        background: on ? "#EAF7EF" : "#F5F6FA",
+        border: `1px solid ${on ? "#C9EDD5" : "#EAEBF1"}`,
+        color: on ? "#15803D" : "#C43E3E",
+      }}
+    >
+      <span className="w-1.5 h-1.5 rounded-full" style={{ background: on ? "#22C55E" : "#EF4444" }} />
+      {label}
+    </span>
+  );
+}
 
 interface ResultControl {
   id: string;
@@ -172,84 +187,23 @@ export default function ResultControlPage() {
     }
   };
 
-  const columns = [
-    {
-      key: "mode",
-      label: "Mode",
-      render: (c: ResultControl) => (
-        <Badge variant="outline" className="font-mono">
-          {c.mode}
-        </Badge>
-      ),
-    },
-    {
-      key: "globalWinPercentage",
-      label: "Win %",
-      render: (c: ResultControl) => `${c.globalWinPercentage}%`,
-    },
-    {
-      key: "targetTelegramId",
-      label: "Target User",
-      render: (c: ResultControl) => c.targetTelegramId || "All users",
-    },
-    {
-      key: "forcedPrize",
-      label: "Forced Prize",
-      render: (c: ResultControl) => c.prize?.name || "None",
-    },
-    {
-      key: "forceWin",
-      label: "Force Win",
-      render: (c: ResultControl) => (c.forceWin ? "✅" : "❌"),
-    },
-    {
-      key: "forceLose",
-      label: "Force Lose",
-      render: (c: ResultControl) => (c.forceLose ? "✅" : "❌"),
-    },
-    {
-      key: "isActive",
-      label: "Status",
-      render: (c: ResultControl) => (
-        <Badge variant={c.isActive ? "default" : "secondary"}>
-          {c.isActive ? "Active" : "Inactive"}
-        </Badge>
-      ),
-    },
-    {
-      key: "actions",
-      label: "Actions",
-      render: (c: ResultControl) => (
-        <div className="flex items-center gap-2">
-          <Button variant="outline" size="sm" onClick={() => handleOpenDialog(c)}>
-            <Edit className="w-4 h-4" />
-          </Button>
-          <Button
-            variant={c.isActive ? "destructive" : "default"}
-            size="sm"
-            onClick={() => handleToggleActive(c)}
-          >
-            {c.isActive ? <ToggleLeft className="w-4 h-4" /> : <ToggleRight className="w-4 h-4" />}
-          </Button>
-          <Button variant="destructive" size="sm" onClick={() => handleOpenDelete(c)}>
-            <Trash2 className="w-4 h-4" />
-          </Button>
-        </div>
-      ),
-    },
-  ];
 
   return (
-    <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-2xl font-bold text-[#233446]">Result Control</h1>
-          <p className="text-[#868D9E] mt-1">Control spin outcomes and prize distribution</p>
+    <div className="space-y-4">
+      <div className="flex items-center justify-between flex-wrap gap-3">
+        <div className="flex items-center gap-3">
+          <div className="w-11 h-11 rounded-2xl bg-[#F6F3FE] border border-[#E8DFFB] flex items-center justify-center shadow-[0_4px_14px_rgba(124,77,241,0.10)]">
+            <Volume2 style={{ width: 20, height: 20, color: "#7C4DF1" }} />
+          </div>
+          <div>
+            <h1 className="text-[20px] font-bold text-[#1A1D27] leading-tight">Result Control</h1>
+            <p className="text-[12.5px] text-[#8A8FA3] mt-0.5">Control spin outcomes and prize distribution</p>
+          </div>
         </div>
         <Button
           onClick={() => handleOpenDialog()}
-          className="h-10 rounded-lg text-white font-medium transition-all hover:opacity-90"
-          style={{ background: "linear-gradient(135deg, #6D41D7 0%, #8B5CF6 100%)" }}
+          className="h-10 rounded-xl text-white font-semibold transition-all shadow-[0_6px_18px_rgba(124,77,241,0.28)] hover:shadow-[0_8px_22px_rgba(124,77,241,0.36)] hover:opacity-95"
+          style={{ background: "linear-gradient(135deg, #7C4DF1 0%, #9B7CF6 100%)" }}
         >
           <Plus className="w-4 h-4 mr-2" />
           Add Control Rule
@@ -258,10 +212,94 @@ export default function ResultControlPage() {
 
       {isLoading ? (
         <div className="flex items-center justify-center h-96">
-          <div className="animate-spin rounded-full h-12 w-12 border-4 border-[#6D41D7] border-t-transparent" />
+          <div className="animate-spin rounded-full h-11 w-11 border-[3px] border-[#7C4DF1]/25 border-t-[#7C4DF1]" />
+        </div>
+      ) : controls.length === 0 ? (
+        <div className="bg-white rounded-2xl border border-[#EAEBF1] flex flex-col items-center justify-center py-16 text-center">
+          <div className="w-14 h-14 rounded-2xl bg-[#F6F3FE] border border-[#E8DFFB] flex items-center justify-center mb-4">
+            <Volume2 style={{ width: 24, height: 24, color: "#B9A6F3" }} />
+          </div>
+          <p className="text-[13.5px] font-medium text-[#5A6072]">No control rules yet</p>
+          <p className="text-[12px] text-[#A0A4B6] mt-1">Add a rule to override the random spin algorithm (use with care)</p>
         </div>
       ) : (
-        <DataTable data={controls} columns={columns} />
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          {controls.map((c) => {
+            const color = "#7C4DF1";
+            return (
+              <div
+                key={c.id}
+                className="group bg-white rounded-2xl border border-[#EAEBF1] p-5 shadow-[0_1px_3px_rgba(15,20,40,0.05)] hover:border-[#E0D5FB] hover:shadow-[0_10px_28px_-12px_rgba(124,77,241,0.20)] transition-all"
+              >
+                <div className="flex items-start justify-between gap-3">
+                  <div className="flex items-center gap-3 min-w-0">
+                    <div
+                      className="w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0 transition-transform group-hover:scale-105"
+                      style={{ background: `${color}0F`, border: `1px solid ${color}26` }}
+                    >
+                      <Volume2 style={{ width: 18, height: 18, color }} />
+                    </div>
+                    <div className="min-w-0">
+                      <p className="text-[13.5px] font-bold font-mono tracking-wide text-[#1A1D27]">{c.mode}</p>
+                      <p className="text-[11px] text-[#8A8FA3] mt-0.5">
+                        {c.prize?.name ? `Forces: ${c.prize.name}` : "No forced prize"}
+                      </p>
+                    </div>
+                  </div>
+                  <span
+                    className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10.5px] font-semibold flex-shrink-0"
+                    style={{
+                      background: c.isActive ? "#EAF7EF" : "#F3F4F8",
+                      border: `1px solid ${c.isActive ? "#C9EDD5" : "#EAEBF1"}`,
+                      color: c.isActive ? "#15803D" : "#5A6072",
+                    }}
+                  >
+                    <span className="w-1.5 h-1.5 rounded-full" style={{ background: c.isActive ? "#22C55E" : "#9AA0B2" }} />
+                    {c.isActive ? "Active" : "Inactive"}
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-2 gap-2 mt-4">
+                  <div className="rounded-xl bg-[#FAFBFD] border border-[#F1F2F6] px-3 py-2">
+                    <p className="text-[10px] font-semibold uppercase tracking-wide text-[#8A8FA3]">Global Win</p>
+                    <p className="text-[16px] font-bold text-[#10B981] tabular-nums leading-tight mt-0.5">{c.globalWinPercentage}%</p>
+                  </div>
+                  <div className="rounded-xl bg-[#FAFBFD] border border-[#F1F2F6] px-3 py-2">
+                    <p className="text-[10px] font-semibold uppercase tracking-wide text-[#8A8FA3]">Force flags</p>
+                    <div className="flex gap-1 mt-1">
+                      {c.forceWin && <BooleanChip on label="Win" />}
+                      {c.forceLose && <BooleanChip on={false} label="Lose" />}
+                      {!c.forceWin && !c.forceLose && <span className="text-[10.5px] text-[#A0A4B6]">None</span>}
+                    </div>
+                  </div>
+                </div>
+
+                <div className="mt-3 text-[11px] text-[#8A8FA3] flex items-center gap-1.5">
+                  <Users style={{ width: 13, height: 13, color: "#9BA0B2" }} />
+                  {c.targetTelegramId ? `Target: ${c.targetTelegramId}` : "All users"}
+                </div>
+
+                <div className="flex items-center justify-end gap-0.5 mt-3 pt-3 border-t border-[#F1F2F6]">
+                  <Button variant="outline" size="sm" onClick={() => handleOpenDialog(c)} title="Edit" className="rounded-lg">
+                    <Edit className="w-4 h-4" />
+                  </Button>
+                  <Button
+                    variant={c.isActive ? "destructive" : "default"}
+                    size="sm"
+                    onClick={() => handleToggleActive(c)}
+                    title={c.isActive ? "Deactivate" : "Activate"}
+                    className="rounded-lg"
+                  >
+                    {c.isActive ? <ToggleLeft className="w-4 h-4" /> : <ToggleRight className="w-4 h-4" />}
+                  </Button>
+                  <Button variant="destructive" size="sm" onClick={() => handleOpenDelete(c)} title="Delete" className="rounded-lg">
+                    <Trash2 className="w-4 h-4" />
+                  </Button>
+                </div>
+              </div>
+            );
+          })}
+        </div>
       )}
 
       {/* Add/Edit Dialog */}
@@ -272,7 +310,7 @@ export default function ResultControlPage() {
           </DialogHeader>
 
           <div className="space-y-4">
-            <div className="space-y-2">
+            <div className="space-y-1.5">
               <label className="text-sm font-medium">Control Mode</label>
               <Select value={formData.mode} onValueChange={(val) => setFormData({ ...formData, mode: val || "RANDOM" })}>
                 <SelectTrigger>

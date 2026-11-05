@@ -4,8 +4,7 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
-import { Badge } from "@/components/ui/badge";
-import { DataTable } from "@/components/admin/DataTable";
+import { Gift } from "lucide-react";
 import { Plus, Edit, Trash2, ToggleLeft, ToggleRight } from "lucide-react";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import useSWR from "swr";
@@ -117,101 +116,23 @@ export default function PrizesPage() {
     }
   };
 
-  const columns = [
-    {
-      key: "image",
-      label: "Image",
-      render: (prize: Prize) => (
-        prize.imageUrl ? (
-          <img
-            src={prize.imageUrl}
-            alt={prize.name}
-            className="w-10 h-10 rounded-full object-cover"
-          />
-        ) : (
-          <div className="w-10 h-10 rounded-full" style={{ backgroundColor: prize.color }} />
-        )
-      ),
-    },
-    {
-      key: "name",
-      label: "Name",
-      render: (prize: Prize) => (
-        <div className="flex items-center gap-2">
-          <div className="w-3 h-3 rounded-full" style={{ backgroundColor: prize.color }} />
-          <span className="font-medium">{prize.name}</span>
-        </div>
-      ),
-    },
-    { key: "type", label: "Type" },
-    { key: "value", label: "Value", render: (prize: Prize) => `$${prize.value}` },
-    { key: "stock", label: "Stock" },
-    { key: "probability", label: "Prob%", render: (prize: Prize) => `${prize.probability}%` },
-    { key: "displayOrder", label: "Order", render: (prize: Prize) => prize.displayOrder },
-    {
-      key: "isActive",
-      label: "Status",
-      render: (prize: Prize) => (
-        <Badge variant={prize.isActive ? "default" : "secondary"}>
-          {prize.isActive ? "Active" : "Inactive"}
-        </Badge>
-      ),
-    },
-    {
-      key: "actions",
-      label: "Actions",
-      render: (prize: Prize) => (
-        <div className="flex items-center gap-2">
-          <button
-            onClick={() => handleToggleActive(prize)}
-            className="p-1 hover:bg-slate-100 rounded"
-            title={prize.isActive ? "Deactivate" : "Activate"}
-          >
-            {prize.isActive ? (
-              <ToggleRight className="w-5 h-5 text-green-600" />
-            ) : (
-              <ToggleLeft className="w-5 h-5 text-slate-400" />
-            )}
-          </button>
-          <button
-            onClick={() => {
-              if (confirm(`Delete prize "${prize.name}"?`)) {
-                fetch(`/api/admin/prizes?id=${prize.id}`, {
-                  method: "DELETE",
-                  credentials: "include",
-                }).then((res) => {
-                  if (res.ok) mutate();
-                });
-              }
-            }}
-            className="p-1 hover:bg-slate-100 rounded"
-            title="Delete"
-          >
-            <Trash2 className="w-4 h-4 text-red-500" />
-          </button>
-          <button
-            onClick={() => handleOpenDialog(prize)}
-            className="p-1 hover:bg-slate-100 rounded"
-            title="Edit"
-          >
-            <Edit className="w-4 h-4" />
-          </button>
-        </div>
-      ),
-    },
-  ];
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-2xl font-bold text-[#233446]">Prize Management</h1>
-          <p className="text-[#868D9E] mt-1">Manage your spin wheel prizes</p>
+      <div className="flex items-center justify-between flex-wrap gap-3">
+        <div className="flex items-center gap-3">
+          <div className="w-11 h-11 rounded-2xl bg-[#F6F3FE] border border-[#E8DFFB] flex items-center justify-center shadow-[0_4px_14px_rgba(124,77,241,0.10)]">
+            <Gift style={{ width: 20, height: 20, color: "#7C4DF1" }} />
+          </div>
+          <div>
+            <h1 className="text-[20px] font-bold text-[#1A1D27] leading-tight">Prize Management</h1>
+            <p className="text-[12.5px] text-[#8A8FA3] mt-0.5">Manage your spin wheel prizes</p>
+          </div>
         </div>
         <Button
           onClick={() => handleOpenDialog()}
-          className="h-10 rounded-lg text-white font-medium transition-all hover:opacity-90"
-          style={{ background: "linear-gradient(135deg, #6D41D7 0%, #8B5CF6 100%)" }}
+          className="h-10 rounded-xl text-white font-semibold transition-all shadow-[0_6px_18px_rgba(124,77,241,0.28)] hover:shadow-[0_8px_22px_rgba(124,77,241,0.36)] hover:opacity-95"
+          style={{ background: "linear-gradient(135deg, #7C4DF1 0%, #9B7CF6 100%)" }}
         >
           <Plus className="w-4 h-4 mr-2" />
           Add Prize
@@ -220,33 +141,138 @@ export default function PrizesPage() {
 
       {isLoading ? (
         <div className="flex items-center justify-center h-96">
-          <div className="animate-spin rounded-full h-12 w-12 border-4 border-[#6D41D7] border-t-transparent" />
+          <div className="animate-spin rounded-full h-11 w-11 border-[3px] border-[#7C4DF1]/25 border-t-[#7C4DF1]" />
+        </div>
+      ) : prizes.length === 0 ? (
+        <div className="bg-white rounded-2xl border border-[#EAEBF1] flex flex-col items-center justify-center py-16 text-center">
+          <div className="w-14 h-14 rounded-2xl bg-[#F6F3FE] border border-[#E8DFFB] flex items-center justify-center mb-4">
+            <Gift style={{ width: 24, height: 24, color: "#B9A6F3" }} />
+          </div>
+          <p className="text-[13.5px] font-medium text-[#5A6072]">No prizes yet</p>
+          <p className="text-[12px] text-[#A0A4B6] mt-1">Add prizes to fill the spin wheel</p>
         </div>
       ) : (
-        <DataTable
-          data={prizes}
-          columns={columns}
-          onEdit={handleOpenDialog}
-          onDelete={async (prize) => {
-            if (confirm(`Delete prize "${prize.name}"?`)) {
-              try {
-                const res = await fetch(`/api/admin/prizes?id=${prize.id}`, {
-                  method: "DELETE",
-                  credentials: "include",
-                });
-                if (res.ok) {
-                  mutate();
-                } else {
-                  const data = await res.json();
-                  alert(data.error || "Failed to delete prize");
-                }
-              } catch (error) {
-                console.error("Delete error:", error);
-                alert("Failed to delete prize");
-              }
-            }
-          }}
-        />
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+          {prizes.map((prize) => {
+            const color = prize.color || "#7C4DF1";
+            return (
+              <div
+                key={prize.id}
+                className="group bg-white rounded-2xl border border-[#EAEBF1] p-4 shadow-[0_1px_3px_rgba(15,20,40,0.05)] hover:border-[#E0D5FB] hover:shadow-[0_10px_28px_-12px_rgba(124,77,241,0.20)] transition-all"
+              >
+                {/* Image + identity */}
+                <div className="flex items-center gap-3">
+                  <div
+                    className="w-14 h-14 rounded-xl flex items-center justify-center overflow-hidden flex-shrink-0 transition-transform group-hover:scale-105"
+                    style={{ background: `${color}14`, border: `1px solid ${color}2E` }}
+                  >
+                    {prize.imageUrl ? (
+                      <img src={prize.imageUrl} alt={prize.name} className="w-full h-full object-contain" />
+                    ) : (
+                      <Gift style={{ width: 22, height: 22, color }} />
+                    )}
+                  </div>
+                  <div className="min-w-0">
+                    <p className="text-[14px] font-semibold text-[#1A1D27] truncate">{prize.name}</p>
+                    <span
+                      className="mt-1 inline-block text-[9.5px] px-1.5 py-0.5 rounded-md font-bold uppercase tracking-wider"
+                      style={{ background: `${color}12`, border: `1px solid ${color}2E`, color }}
+                    >
+                      {prize.type}
+                    </span>
+                  </div>
+                </div>
+
+                {/* Stats: value + stock */}
+                <div className="grid grid-cols-2 gap-2 mt-3.5">
+                  <div className="rounded-xl bg-[#FAFBFD] border border-[#F1F2F6] px-3 py-2">
+                    <p className="text-[10px] font-semibold uppercase tracking-wide text-[#8A8FA3]">Value</p>
+                    <p className="text-[15px] font-bold text-[#1A1D27] tabular-nums leading-tight mt-0.5">${prize.value}</p>
+                  </div>
+                  <div className="rounded-xl bg-[#FAFBFD] border border-[#F1F2F6] px-3 py-2">
+                    <p className="text-[10px] font-semibold uppercase tracking-wide text-[#8A8FA3]">Stock</p>
+                    <p className="text-[15px] font-bold text-[#1A1D27] tabular-nums leading-tight mt-0.5">
+                      {prize.unlimitedStock ? "∞" : prize.stock}
+                    </p>
+                  </div>
+                </div>
+
+                {/* Probability bar */}
+                <div className="mt-3">
+                  <div className="flex items-center justify-between text-[10.5px] text-[#8A8FA3] mb-1">
+                    <span className="font-semibold uppercase tracking-wide">Win chance</span>
+                    <span className="font-bold text-[#1A1D27] tabular-nums">{prize.probability}%</span>
+                  </div>
+                  <div className="h-1.5 rounded-full bg-[#F3F4F8] overflow-hidden">
+                    <div
+                      className="h-full rounded-full transition-all"
+                      style={{
+                        width: `${Math.min(Math.max(prize.probability, 1), 100)}%`,
+                        background: `linear-gradient(90deg, ${color}66, ${color})`,
+                      }}
+                    />
+                  </div>
+                </div>
+
+                {/* Footer: order, status, actions */}
+                <div className="flex items-center justify-between mt-3.5 pt-3 border-t border-[#F1F2F6]">
+                  <div className="flex items-center gap-2">
+                    <span className="text-[10px] w-5 h-5 rounded-md bg-[#F3F4F8] border border-[#EAEBF1] flex items-center justify-center font-bold text-[#5A6072]">
+                      {prize.displayOrder}
+                    </span>
+                    <span
+                      className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10.5px] font-semibold"
+                      style={{
+                        background: prize.isActive ? "#EAF7EF" : "#F3F4F8",
+                        border: `1px solid ${prize.isActive ? "#C9EDD5" : "#EAEBF1"}`,
+                        color: prize.isActive ? "#15803D" : "#5A6072",
+                      }}
+                    >
+                      <span className="w-1.5 h-1.5 rounded-full" style={{ background: prize.isActive ? "#22C55E" : "#9AA0B2" }} />
+                      {prize.isActive ? "Active" : "Inactive"}
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-0.5">
+                    <button
+                      onClick={() => handleToggleActive(prize)}
+                      className="p-1.5 hover:bg-[#F3F4F8] rounded-lg transition-colors"
+                      title={prize.isActive ? "Deactivate" : "Activate"}
+                    >
+                      {prize.isActive ? (
+                        <ToggleRight className="w-5 h-5 text-green-600" />
+                      ) : (
+                        <ToggleLeft className="w-5 h-5 text-slate-400" />
+                      )}
+                    </button>
+                    <button
+                      onClick={() => handleOpenDialog(prize)}
+                      className="p-1.5 hover:bg-[#F6F3FE] rounded-lg transition-colors"
+                      title="Edit"
+                    >
+                      <Edit className="w-4 h-4 text-[#5A6072]" />
+                    </button>
+                    <button
+                      onClick={() => {
+                        if (confirm(`Delete prize "${prize.name}"?`)) {
+                          fetch(`/api/admin/prizes?id=${prize.id}`, {
+                            method: "DELETE",
+                            credentials: "include",
+                          }).then((res) => {
+                            if (res.ok) mutate();
+                          });
+                        }
+                      }}
+                      className="p-1.5 hover:bg-[#FFF0F0] rounded-lg transition-colors"
+                      title="Delete"
+                    >
+                      <Trash2 className="w-4 h-4 text-red-500" />
+                    </button>
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+        </div>
       )}
 
       {/* Add/Edit Prize Dialog */}

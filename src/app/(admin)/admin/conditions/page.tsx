@@ -4,10 +4,9 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
-import { Badge } from "@/components/ui/badge";
-import { DataTable } from "@/components/admin/DataTable";
+import { Atom } from "lucide-react";
+import { Plus, Edit, Trash2, ToggleLeft, ToggleRight, Settings } from "lucide-react";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Plus, Edit, Trash2, ToggleLeft, ToggleRight } from "lucide-react";
 import useSWR from "swr";
 
 interface SpinCondition {
@@ -21,9 +20,27 @@ interface SpinCondition {
   freeSpinEnabled: boolean;
   winCooldownMinutes: number;
   isActive: boolean;
+  createdAt?: string;
 }
 
 const fetcher = (url: string) => fetch(url, { credentials: "include" }).then((res) => res.json());
+
+// Compact Yes/No status chip (replaces raw ✅/❌ emojis in the table)
+function BooleanChip({ on, label }: { on: boolean; label: string }) {
+  return (
+    <span
+      className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-semibold"
+      style={{
+        background: on ? "#EAF7EF" : "#F3F4F8",
+        border: `1px solid ${on ? "#C9EDD5" : "#EAEBF1"}`,
+        color: on ? "#15803D" : "#5A6072",
+      }}
+    >
+      <span className="w-1.5 h-1.5 rounded-full" style={{ background: on ? "#22C55E" : "#9AA0B2" }} />
+      {label}
+    </span>
+  );
+}
 
 export default function ConditionsPage() {
   const { data, isLoading, mutate } = useSWR<{ conditions: SpinCondition[] }>("/api/admin/conditions", fetcher);
@@ -102,102 +119,23 @@ export default function ConditionsPage() {
     }
   };
 
-  const columns = [
-    { key: "name", label: "Name" },
-    {
-      key: "spinType",
-      label: "Spin Type",
-      render: (c: SpinCondition) => c.spinType === "FIXED" ? "Fixed Spins" : "Daily Spins",
-    },
-    {
-      key: "maxSpins",
-      label: "Spins",
-      render: (c: SpinCondition) => c.spinType === "FIXED" ? (c.maxSpins || 0) : c.maxSpinsPerDay,
-    },
-    {
-      key: "minBalanceRequired",
-      label: "Min Balance",
-      render: (c: SpinCondition) => `$${c.minBalanceRequired}`,
-    },
-    {
-      key: "zeroBalanceCanSpin",
-      label: "Zero Balance",
-      render: (c: SpinCondition) => (c.zeroBalanceCanSpin ? "✅" : "❌"),
-    },
-    {
-      key: "freeSpinEnabled",
-      label: "Free Spin",
-      render: (c: SpinCondition) => (c.freeSpinEnabled ? "✅" : "❌"),
-    },
-    {
-      key: "winCooldownMinutes",
-      label: "Cooldown",
-      render: (c: SpinCondition) => (c.winCooldownMinutes ? `${c.winCooldownMinutes}m` : "None"),
-    },
-    {
-      key: "isActive",
-      label: "Status",
-      render: (c: SpinCondition) => (
-        <Badge variant={c.isActive ? "default" : "secondary"}>
-          {c.isActive ? "Active" : "Inactive"}
-        </Badge>
-      ),
-    },
-    {
-      key: "actions",
-      label: "Actions",
-      render: (c: SpinCondition) => (
-        <div className="flex items-center gap-2">
-          <button
-            onClick={() => handleToggleActive(c)}
-            className="p-1 hover:bg-slate-100 rounded"
-            title={c.isActive ? "Deactivate" : "Activate"}
-          >
-            {c.isActive ? (
-              <ToggleRight className="w-5 h-5 text-green-600" />
-            ) : (
-              <ToggleLeft className="w-5 h-5 text-slate-400" />
-            )}
-          </button>
-          <button
-            onClick={() => {
-              if (confirm(`Delete condition "${c.name}"?`)) {
-                fetch(`/api/admin/conditions?id=${c.id}`, {
-                  method: "DELETE",
-                  credentials: "include",
-                }).then((res) => {
-                  if (res.ok) mutate();
-                });
-              }
-            }}
-            className="p-1 hover:bg-slate-100 rounded"
-            title="Delete"
-          >
-            <Trash2 className="w-4 h-4 text-red-500" />
-          </button>
-          <button
-            onClick={() => handleOpenDialog(c)}
-            className="p-1 hover:bg-slate-100 rounded"
-            title="Edit"
-          >
-            <Edit className="w-4 h-4" />
-          </button>
-        </div>
-      ),
-    },
-  ];
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-2xl font-bold text-[#233446]">Spin Conditions</h1>
-          <p className="text-[#868D9E] mt-1">Control when and how users can spin</p>
+      <div className="flex items-center justify-between flex-wrap gap-3">
+        <div className="flex items-center gap-3">
+          <div className="w-11 h-11 rounded-2xl bg-[#F6F3FE] border border-[#E8DFFB] flex items-center justify-center shadow-[0_4px_14px_rgba(124,77,241,0.10)]">
+            <Settings style={{ width: 20, height: 20, color: "#7C4DF1" }} />
+          </div>
+          <div>
+            <h1 className="text-[20px] font-bold text-[#1A1D27] leading-tight">Spin Conditions</h1>
+            <p className="text-[12.5px] text-[#8A8FA3] mt-0.5">Control when and how users can spin</p>
+          </div>
         </div>
         <Button
           onClick={() => handleOpenDialog()}
-          className="h-10 rounded-lg text-white font-medium transition-all hover:opacity-90"
-          style={{ background: "linear-gradient(135deg, #6D41D7 0%, #8B5CF6 100%)" }}
+          className="h-10 rounded-xl text-white font-semibold transition-all shadow-[0_6px_18px_rgba(124,77,241,0.28)] hover:shadow-[0_8px_22px_rgba(124,77,241,0.36)] hover:opacity-95"
+          style={{ background: "linear-gradient(135deg, #7C4DF1 0%, #9B7CF6 100%)" }}
         >
           <Plus className="w-4 h-4 mr-2" />
           Add Condition
@@ -206,14 +144,125 @@ export default function ConditionsPage() {
 
       {isLoading ? (
         <div className="flex items-center justify-center h-96">
-          <div className="animate-spin rounded-full h-12 w-12 border-4 border-[#6D41D7] border-t-transparent" />
+          <div className="animate-spin rounded-full h-11 w-11 border-[3px] border-[#7C4DF1]/25 border-t-[#7C4DF1]" />
+        </div>
+      ) : conditions.length === 0 ? (
+        <div className="bg-white rounded-2xl border border-[#EAEBF1] flex flex-col items-center justify-center py-16 text-center">
+          <div className="w-14 h-14 rounded-2xl bg-[#F6F3FE] border border-[#E8DFFB] flex items-center justify-center mb-4">
+            <Settings style={{ width: 24, height: 24, color: "#B9A6F3" }} />
+          </div>
+          <p className="text-[13.5px] font-medium text-[#5A6072]">No conditions yet</p>
+          <p className="text-[12px] text-[#A0A4B6] mt-1">Add a condition to control spin behavior</p>
         </div>
       ) : (
-        <DataTable
-          data={conditions}
-          columns={columns}
-          onEdit={handleOpenDialog}
-        />
+        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+          {conditions.map((c) => {
+            const color = "#7C4DF1";
+            return (
+              <div
+                key={c.id}
+                className="group bg-white rounded-2xl border border-[#EAEBF1] p-5 shadow-[0_1px_3px_rgba(15,20,40,0.05)] hover:border-[#E0D5FB] hover:shadow-[0_10px_28px_-12px_rgba(124,77,241,0.22)] transition-all"
+              >
+                <div className="flex items-start justify-between gap-3">
+                  <div className="flex items-center gap-3 min-w-0">
+                    <div
+                      className="w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0 transition-transform group-hover:scale-105"
+                      style={{ background: `${color}0F`, border: `1px solid ${color}26` }}
+                    >
+                      <Atom style={{ width: 18, height: 18, color }} />
+                    </div>
+                    <div className="min-w-0">
+                      <p className="text-[14px] font-semibold text-[#1A1D27] truncate">{c.name}</p>
+                      <p className="text-[11px] text-[#8A8FA3] mt-0.5">
+                        {c.spinType === "FIXED" ? "Fixed Spins" : "Daily Spins"}
+                      </p>
+                    </div>
+                  </div>
+                  <span
+                    className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10.5px] font-semibold flex-shrink-0"
+                    style={{
+                      background: c.isActive ? "#EAF7EF" : "#F3F4F8",
+                      border: `1px solid ${c.isActive ? "#C9EDD5" : "#EAEBF1"}`,
+                      color: c.isActive ? "#15803D" : "#5A6072",
+                    }}
+                  >
+                    <span className="w-1.5 h-1.5 rounded-full" style={{ background: c.isActive ? "#22C55E" : "#9AA0B2" }} />
+                    {c.isActive ? "Active" : "Inactive"}
+                  </span>
+                </div>
+
+                {/* Key facts */}
+                <div className="grid grid-cols-2 gap-2 mt-4">
+                  <div className="rounded-xl bg-[#FAFBFD] border border-[#F1F2F6] px-3 py-2">
+                    <p className="text-[10px] font-semibold uppercase tracking-wide text-[#8A8FA3]">
+                      {c.spinType === "FIXED" ? "Total Spins" : "Per Day"}
+                    </p>
+                    <p className="text-[15px] font-bold text-[#1A1D27] tabular-nums leading-tight mt-0.5">
+                      {c.spinType === "FIXED" ? (c.maxSpins || 0) : c.maxSpinsPerDay}
+                    </p>
+                  </div>
+                  <div className="rounded-xl bg-[#FAFBFD] border border-[#F1F2F6] px-3 py-2">
+                    <p className="text-[10px] font-semibold uppercase tracking-wide text-[#8A8FA3]">Min Balance</p>
+                    <p className="text-[15px] font-bold text-[#1A1D27] tabular-nums leading-tight mt-0.5">
+                      ${c.minBalanceRequired}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex items-center flex-wrap gap-1.5 mt-3">
+                  <BooleanChip on={c.freeSpinEnabled} label="Free Spot" />
+                  <BooleanChip on={c.zeroBalanceCanSpin} label="Zero Balance" />
+                  <span className="text-[10.5px] text-[#8A8FA3]">
+                    {c.winCooldownMinutes ? `Cooldown ${c.winCooldownMinutes}m` : "No cooldown"}
+                  </span>
+                </div>
+
+                {/* Footer actions */}
+                <div className="flex items-center justify-between mt-4 pt-3 border-t border-[#F1F2F6]">
+                  <span className="text-[10.5px] text-[#A0A4B6]">
+                    Created {c.createdAt ? new Date(c.createdAt).toLocaleDateString() : "—"}
+                  </span>
+                  <div className="flex items-center gap-1">
+                    <button
+                      onClick={() => handleToggleActive(c)}
+                      className="p-1.5 hover:bg-[#F3F4F8] rounded-lg transition-colors"
+                      title={c.isActive ? "Deactivate" : "Activate"}
+                    >
+                      {c.isActive ? (
+                        <ToggleRight className="w-5 h-5 text-green-600" />
+                      ) : (
+                        <ToggleLeft className="w-5 h-5 text-slate-400" />
+                      )}
+                    </button>
+                    <button
+                      onClick={() => handleOpenDialog(c)}
+                      className="p-1.5 hover:bg-[#F6F3FE] rounded-lg transition-colors"
+                      title="Edit"
+                    >
+                      <Edit className="w-4 h-4 text-[#5A6072]" />
+                    </button>
+                    <button
+                      onClick={() => {
+                        if (confirm(`Delete condition "${c.name}"?`)) {
+                          fetch(`/api/admin/conditions?id=${c.id}`, {
+                            method: "DELETE",
+                            credentials: "include",
+                          }).then((res) => {
+                            if (res.ok) mutate();
+                          });
+                        }
+                      }}
+                      className="p-1.5 hover:bg-[#FFF0F0] rounded-lg transition-colors"
+                      title="Delete"
+                    >
+                      <Trash2 className="w-4 h-4 text-red-500" />
+                    </button>
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+        </div>
       )}
 
       <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>

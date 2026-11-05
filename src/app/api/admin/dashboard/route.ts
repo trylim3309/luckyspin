@@ -101,12 +101,31 @@ export async function GET(req: NextRequest) {
     // Base condition: filter by team agents and deposit (same as New Customers)
     const baseCondition = { agentId: { in: teamAgentIds }, ...depositCondition, createdAt: { gte: monthStart } };
 
-    // Get customer counts by agent (with deposit condition - this month)
-    const customerStats = await prisma.customer.groupBy({
-      by: ["agentId"],
-      where: baseCondition,
-      _count: true,
-    });
+    // All downstream aggregates depend only on teamAgentIds — run them in
+    // parallel so total latency is 2 DB round-trips instead of 6 sequential
+    // ones (each round-trip costs the full network latency to the DB host).
+    const [customerStats, teamTotals, monthCustomers, todayCustomers, weekCustomers, lastMonthCustomers] = await Promise.all([
+      prisma.customer.groupBy({
+        by: ["agentId"],
+        where: baseCondition,
+        _count: true,
+      }),
+      prisma.customer.groupBy({
+        by: ["team"],
+        where: baseCondition,
+        _count: true,
+      }),
+      prisma.customer.count({ where: baseCondition }),
+      prisma.customer.count({
+        where: { agentId: { in: teamAgentIds }, ...depositCondition, createdAt: { gte: today } },
+      }),
+      prisma.customer.count({
+        where: { agentId: { in: teamAgentIds }, ...depositCondition, createdAt: { gte: weekStart } },
+      }),
+      prisma.customer.count({
+        where: { agentId: { in: teamAgentIds }, ...depositCondition, createdAt: { gte: lastMonthStart, lte: lastMonthEnd } },
+      }),
+    ]);
 
     // Build agent customer list with counts
     const agentCustomerStats = customerStats.map(stat => {
@@ -123,40 +142,10 @@ export async function GET(req: NextRequest) {
     // Sort by total customers descending
     agentCustomerStats.sort((a, b) => b.totalCustomers - a.totalCustomers);
 
-    // Team totals (with deposit condition - this month)
-    const teamTotals = await prisma.customer.groupBy({
-      by: ["team"],
-      where: baseCondition,
-      _count: true,
-    });
-
     const teamStatsMap: Record<string, number> = { KING88: 0, SKY24: 0, B88: 0 };
     for (const t of teamTotals) {
       teamStatsMap[t.team] = t._count;
     }
-
-    // Grand total (with deposit condition - this month)
-    const totalCustomers = await prisma.customer.count({ where: baseCondition });
-
-    // Today's new customers (with deposit condition)
-    const todayCustomers = await prisma.customer.count({
-      where: { agentId: { in: teamAgentIds }, ...depositCondition, createdAt: { gte: today } },
-    });
-
-    // This week's new customers (with deposit condition)
-    const weekCustomers = await prisma.customer.count({
-      where: { agentId: { in: teamAgentIds }, ...depositCondition, createdAt: { gte: weekStart } },
-    });
-
-    // This month's new customers (with deposit condition)
-    const monthCustomers = await prisma.customer.count({
-      where: baseCondition,
-    });
-
-    // Last month's new customers (with deposit condition)
-    const lastMonthCustomers = await prisma.customer.count({
-      where: { agentId: { in: teamAgentIds }, ...depositCondition, createdAt: { gte: lastMonthStart, lte: lastMonthEnd } },
-    });
 
     return NextResponse.json({
       todayCustomers,

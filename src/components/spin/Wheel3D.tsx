@@ -42,6 +42,7 @@ export function Wheel3D({ prizes, onSpinStart, onSpinEnd, isSpinning = false, on
   const targetSegmentRef = useRef<number | undefined>(targetSegment);
   const targetPrizeIdRef = useRef<string | undefined>(targetPrizeId);
   const animRef = useRef<{ startTime: number; duration: number; totalRotation: number; startRotation: number; targetIdx: number } | null>(null);
+  const rafRef = useRef<number | null>(null);
   const containerRef = useRef<HTMLDivElement>(null);
 
   // Responsive sizing
@@ -260,7 +261,7 @@ export function Wheel3D({ prizes, onSpinStart, onSpinEnd, isSpinning = false, on
         currentRotationRef.current = newRotation;
 
         if (progress < 1) {
-          requestAnimationFrame(animate);
+          rafRef.current = requestAnimationFrame(animate);
         } else {
           setIsAnimating(false);
           currentRotationRef.current = anim.startRotation + anim.totalRotation;
@@ -269,9 +270,15 @@ export function Wheel3D({ prizes, onSpinStart, onSpinEnd, isSpinning = false, on
         }
       };
 
-      requestAnimationFrame(animate);
+      rafRef.current = requestAnimationFrame(animate);
     }
   }, [isSpinning, isAnimating, displayPrizes, segmentAngle, onSpinEnd, onSpinStart]);
+
+  // Cancel any in-flight spin animation on unmount to avoid setState on an
+  // unmounted component and a runaway rAF loop.
+  useEffect(() => () => {
+    if (rafRef.current !== null) cancelAnimationFrame(rafRef.current);
+  }, []);
 
   const BULB_COUNT = 28;
   const BULB_RADIUS = OUTER_RADIUS + 24;

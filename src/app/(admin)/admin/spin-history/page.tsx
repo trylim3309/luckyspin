@@ -2,11 +2,11 @@
 
 import { Suspense, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
+import { History as HistoryIcon } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { DataTable } from "@/components/admin/DataTable";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import Link from "next/link";
 
 interface SpinHistoryItem {
   id: string;
@@ -72,14 +72,29 @@ function SpinHistoryContent() {
     }
   };
 
+  const SOURCE_COLORS: Record<string, string> = {
+    RANDOM: "#64748B",
+    ADMIN_CONTROL: "#F59E0B",
+    FORCE_WIN: "#7C4DF1",
+    FORCE_LOSE: "#C43E3E",
+    USER_CONTROLLED: "#3B82F6",
+  };
+
   const columns = [
     {
       key: "user",
       label: "User",
       render: (item: SpinHistoryItem) => (
-        <div>
-          <p className="font-medium">{item.user.firstName}</p>
-          <p className="text-sm text-slate-500">@{item.user.username || item.user.telegramId}</p>
+        <div className="flex items-center gap-2.5">
+          <div className="w-8 h-8 rounded-full bg-[#F6F3FE] border border-[#E8DFFB] flex items-center justify-center flex-shrink-0">
+            <span className="text-[12.5px] font-bold text-[#6535C8]">
+              {(item.user.firstName || "?").charAt(0).toUpperCase()}
+            </span>
+          </div>
+          <div>
+            <p className="text-[13.5px] font-semibold text-[#1A1D27]">{item.user.firstName}</p>
+            <p className="text-[10.5px] text-[#8A8FA3]">@{item.user.username || item.user.telegramId}</p>
+          </div>
         </div>
       ),
     },
@@ -87,54 +102,76 @@ function SpinHistoryContent() {
       key: "prize",
       label: "Prize",
       render: (item: SpinHistoryItem) => (
-        <span className={item.isWin ? "text-green-600 font-medium" : ""}>
+        <span className={item.isWin ? "text-[13.5px] font-semibold text-[#10B981]" : "text-[13.5px] text-[#5A6072]"}>
           {item.prize?.name || "No prize"}
         </span>
       ),
     },
-    { key: "value", label: "Value", render: (item: SpinHistoryItem) => `$${item.prize?.value || 0}` },
+    { key: "value", label: "Value", nowrap: true, render: (item: SpinHistoryItem) => (
+      <span className="text-[13.5px] font-bold tabular-nums text-[#6535C8]">${item.prize?.value || 0}</span>
+    )},
     {
       key: "isWin",
       label: "Result",
+      nowrap: true,
       render: (item: SpinHistoryItem) => (
-        <Badge variant={item.isWin ? "default" : "secondary"}>
-          {item.isWin ? "WIN" : "LOSE"}
-        </Badge>
+        <span
+          className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10.5px] font-bold uppercase tracking-wide"
+          style={{
+            background: item.isWin ? "#EAF7EF" : "#F5F6FA",
+            border: `1px solid ${item.isWin ? "#C9EDD5" : "#EAEBF1"}`,
+            color: item.isWin ? "#15803D" : "#5A6072",
+          }}
+        >
+          <span className="w-1.5 h-1.5 rounded-full" style={{ background: item.isWin ? "#22C55E" : "#9AA0B2" }} />
+          {item.isWin ? "Win" : "Lose"}
+        </span>
       ),
     },
     {
       key: "resultSource",
       label: "Source",
-      render: (item: SpinHistoryItem) => (
-        <Badge variant="outline" className="font-mono text-xs">
-          {item.resultSource}
-        </Badge>
-      ),
+      nowrap: true,
+      render: (item: SpinHistoryItem) => {
+        const color = SOURCE_COLORS[item.resultSource] || "#64748B";
+        return (
+          <span
+            className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold font-mono tracking-wide"
+            style={{ background: `${color}0F`, border: `1px solid ${color}2E`, color }}
+          >
+            {item.resultSource}
+          </span>
+        );
+      },
     },
     {
       key: "createdAt",
       label: "Date",
-      render: (item: SpinHistoryItem) => new Date(item.createdAt).toLocaleString(),
+      nowrap: true,
+      render: (item: SpinHistoryItem) => (
+        <span className="text-[12.5px] text-[#5A6072]">{new Date(item.createdAt).toLocaleString()}</span>
+      ),
     },
     {
       key: "ipAddress",
       label: "IP",
+      nowrap: true,
       render: (item: SpinHistoryItem) => (
-        <span className="text-sm text-slate-500 font-mono">{item.ipAddress || "N/A"}</span>
+        <span className="text-[12px] text-[#8A8FA3] font-mono">{item.ipAddress || "N/A"}</span>
       ),
     },
   ];
 
-  return (
-    <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-4">
-          <Link href="/admin/users" className="text-[#868D9E] hover:text-[#233446]">
-            ← Back to Users
-          </Link>
+    return (
+    <div className="space-y-4">
+      <div className="flex items-center justify-between flex-wrap gap-3">
+        <div className="flex items-center gap-3">
+          <div className="w-11 h-11 rounded-2xl bg-[#F6F3FE] border border-[#E8DFFB] flex items-center justify-center shadow-[0_4px_14px_rgba(124,77,241,0.10)]">
+            <HistoryIcon style={{ width: 20, height: 20, color: "#7C4DF1" }} />
+          </div>
           <div>
-            <h1 className="text-2xl font-bold text-[#233446]">Spin History</h1>
-            <p className="text-[#868D9E] mt-1">
+            <h1 className="text-[20px] font-bold text-[#1A1D27] leading-tight">Spin History</h1>
+            <p className="text-[12.5px] text-[#8A8FA3] mt-0.5">
               {urlUsername ? `Results for @${urlUsername}` : "View all spin results and outcomes"}
             </p>
           </div>
@@ -142,21 +179,21 @@ function SpinHistoryContent() {
       </div>
 
       {/* Filters */}
-      <div className="flex items-center gap-4 flex-wrap">
-        <div className="relative">
-          <svg className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[#868D9E]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+      <div className="flex flex-wrap items-center gap-2.5 bg-white rounded-2xl p-2.5 border border-[#EAEBF1] shadow-[0_1px_3px_rgba(15,20,40,0.05)]">
+        <div className="relative flex-1 min-w-[200px]">
+          <svg className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[#9BA0B2]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
           </svg>
           <Input
             placeholder="Search by user..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            className="pl-10 w-[200px] h-10 rounded-lg border-[#E2E8F0] focus:border-[#6D41D7] focus:ring-1 focus:ring-[#6D41D7]"
+            className="pl-10 w-full h-9 rounded-lg border-[#E5E7EF] focus:border-[#7C4DF1] focus:ring-2 focus:ring-[#7C4DF1]/15"
           />
         </div>
 
         <Select value={isWinFilter} onValueChange={(val) => setIsWinFilter(val || "all")}>
-          <SelectTrigger className="w-32">
+          <SelectTrigger className="w-full sm:w-36 rounded-lg">
             <SelectValue placeholder="Result" />
           </SelectTrigger>
           <SelectContent>
@@ -167,7 +204,7 @@ function SpinHistoryContent() {
         </Select>
 
         <Select value={resultSource} onValueChange={(val) => setResultSource(val || "all")}>
-          <SelectTrigger className="w-40">
+          <SelectTrigger className="w-full sm:w-44 rounded-lg">
             <SelectValue placeholder="Source" />
           </SelectTrigger>
           <SelectContent>
@@ -183,18 +220,20 @@ function SpinHistoryContent() {
 
       {isLoading ? (
         <div className="flex items-center justify-center h-96">
-          <div className="animate-spin rounded-full h-12 w-12 border-4 border-[#6D41D7] border-t-transparent" />
+          <div className="animate-spin rounded-full h-11 w-11 border-[3px] border-[#7C4DF1]/25 border-t-[#7C4DF1]" />
         </div>
       ) : (
         <>
           <DataTable
             data={history}
             columns={columns}
+            searchable={false}
             emptyMessage="No spin history found"
           />
-          <p className="text-sm text-[#868D9E]">Total: {total} records</p>
+          <p className="text-[12.5px] text-[#8A8FA3]">Total: {total} records</p>
         </>
-      )}
+      )
+    }
     </div>
   );
 }

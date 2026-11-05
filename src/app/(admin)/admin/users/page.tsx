@@ -3,10 +3,9 @@
 import { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
-import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { DataTable } from "@/components/admin/DataTable";
-import { Ban, Trash2, Plus, Edit, LogOut } from "lucide-react";
+import { Ban, Trash2, Plus, Edit, LogOut, Users } from "lucide-react";
 import Link from "next/link";
 import useSWR from "swr";
 import { useLanguage } from "@/components/LanguageProvider";
@@ -201,100 +200,133 @@ export default function UsersPage() {
   };
 
   const columns = [
-    { key: "no", label: "#", width: "3%", minWidth: "30px", render: (_: User, index: number) => (
-      <span className="font-bold text-black">{(page - 1) * limit + index + 1}</span>
+    { key: "no", label: "#", width: "3%", minWidth: "30px", nowrap: true, render: (_: User, index: number) => (
+      <span className="font-bold text-[#8A8FA3] tabular-nums">{(page - 1) * limit + index + 1}</span>
     )},
-    { key: "account", label: "Account", minWidth: "120px", render: (user: User) => <Link href={`/admin/users/${user.id}`} className="font-medium text-blue-600 hover:text-blue-800 hover:underline">{user.username}</Link> },
-    { key: "name", label: "Name", render: (user: User) => <span>{user.firstName} {user.lastName || ""}</span> },
-    { key: "phone", label: "Phone", render: (user: User) => <span className="text-slate-600">{user.phone || "-"}</span> },
-    { key: "spinType", label: t("userManagement.type"), render: (user: User) => (
-      <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${user.spinType === "FIXED" ? "bg-blue-100 text-blue-800" : "bg-orange-100 text-orange-800"}`}>
-        {user.spinType === "FIXED" ? `📊 ${t("userManagement.fixed")}` : `📅 ${t("userManagement.daily")}`}
+    { key: "account", label: t("userManagement.account"), minWidth: "120px", nowrap: true, render: (user: User) => <Link href={`/admin/users/${user.id}`} className="font-semibold text-[#6535C8] hover:text-[#7C4DF1] hover:underline transition-colors">{user.username}</Link> },
+    { key: "name", label: t("userManagement.name"), minWidth: "170px", render: (user: User) => (
+      <span className="font-medium text-[#1A1D27] inline-block text-[14px] leading-[1.6]">
+        {user.firstName} {user.lastName || ""}
       </span>
-    )},
-    { key: "spinsLeft", label: t("userManagement.spinsLeft"), render: (user: User) => (
-      <div className="text-center">
-        <span className="font-bold text-lg text-blue-600">{user.spinsLeft}</span>
-        <p className="text-xs text-slate-500">{user.lifetimeUsed !== undefined ? `${t("userManagement.used")}: ${user.lifetimeUsed}` : ""}</p>
-      </div>
-    )},
-    { key: "balance", label: t("userManagement.depositWithdraw"), render: (user: User) => (
-      <div className="flex items-center justify-center gap-2">
-        <button onClick={() => handleAddSpins(user)} className="px-3 py-1 rounded-full bg-green-100 text-green-700 hover:bg-green-200 text-xs font-medium transition-colors">{t("dialogs.deposit")}</button>
-        <button onClick={() => handleRemoveSpins(user)} className="px-3 py-1 rounded-full bg-red-100 text-red-700 hover:bg-red-200 text-xs font-medium transition-colors">{t("dialogs.withdraw")}</button>
-      </div>
-    )},
-    { key: "status", label: t("userManagement.status"), render: (user: User) => (
-      <div className="flex items-center gap-2">
-        <span
-          className={`w-2 h-2 rounded-full ${user.isOnline ? "bg-green-500" : "bg-gray-400"}`}
-          title={user.isOnline ? t("userManagement.online") : t("userManagement.offline")}
-        />
-        <Badge variant={user.isBlocked ? "destructive" : "default"}>{user.isBlocked ? t("userManagement.blocked") : t("userManagement.active")}</Badge>
-      </div>
     ) },
-    { key: "actions", label: "Actions", render: (user: User) => (
-      <div className="flex items-center gap-2" style={{ overflow: "visible", position: "relative", zIndex: 10 }}>
-        <Button variant="outline" size="sm" onClick={() => handleOpenEdit(user)}><Edit className="w-4 h-4" /></Button>
-        <Button variant={user.isBlocked ? "default" : "destructive"} size="sm" onClick={() => handleBlockToggle(user)}><Ban className="w-4 h-4" /></Button>
-        <Button variant="destructive" size="sm" onClick={() => { setDeletingUser(user); setIsDeleteDialogOpen(true); }}><Trash2 className="w-4 h-4" /></Button>
-        <Button variant="outline" size="sm" onClick={() => handleLogout(user)} title="Logout User"><LogOut className="w-4 h-4 text-orange-600" /></Button>
+    { key: "phone", label: t("userManagement.phone"), nowrap: true, render: (user: User) => <span className="text-slate-500 tabular-nums">{user.phone || "-"}</span> },
+    { key: "spinType", label: t("userManagement.type"), nowrap: true, render: (user: User) => {
+      const isFixed = user.spinType === "FIXED";
+      const color = isFixed ? "#3B82F6" : "#F97316";
+      return (
+        <span
+          className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-semibold"
+          style={{ background: `${color}12`, border: `1px solid ${color}2E`, color }}
+        >
+          <span className="w-1.5 h-1.5 rounded-full" style={{ background: color }} />
+          {isFixed ? t("userManagement.fixed") : t("userManagement.daily")}
+        </span>
+      );
+    }},
+    { key: "spinsLeft", label: t("userManagement.spinsLeft"), nowrap: true, render: (user: User) => (
+      <div className="text-center">
+        <span className="font-bold text-[16px] tabular-nums text-[#6535C8]">{user.spinsLeft}</span>
+        <p className="text-[10.5px] text-[#8A8FA3] leading-tight">{user.lifetimeUsed !== undefined ? `${t("userManagement.used")}: ${user.lifetimeUsed}` : ""}</p>
+      </div>
+    )},
+    { key: "balance", label: t("userManagement.depositWithdraw"), nowrap: true, render: (user: User) => (
+      <div className="flex items-center justify-center gap-1.5">
+        <button onClick={() => handleAddSpins(user)} className="inline-flex items-center px-2 py-1 rounded-full bg-[#EAF7EF] text-[#15803D] border border-[#C9EDD5] hover:bg-[#DFF4E7] text-[10.5px] font-semibold leading-none transition-colors">{t("dialogs.deposit")}</button>
+        <button onClick={() => handleRemoveSpins(user)} className="inline-flex items-center px-2 py-1 rounded-full bg-[#FDF0F0] text-[#C43E3E] border border-[#F5D5D5] hover:bg-[#FBE5E5] text-[10.5px] font-semibold leading-none transition-colors">{t("dialogs.withdraw")}</button>
+      </div>
+    )},
+    { key: "status", label: t("userManagement.status"), nowrap: true, render: (user: User) => {
+      const blocked = user.isBlocked;
+      return (
+        <span
+          className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-semibold"
+          style={{
+            background: blocked ? "#FDF0F0" : "#EAF7EF",
+            border: `1px solid ${blocked ? "#F5D5D5" : "#C9EDD5"}`,
+            color: blocked ? "#C43E3E" : "#15803D",
+          }}
+        >
+          <span className="w-1.5 h-1.5 rounded-full" style={{ background: blocked ? "#EF4444" : "#22C55E" }} />
+          {blocked ? t("userManagement.blocked") : t("userManagement.active")}
+        </span>
+      );
+    } },
+    { key: "actions", label: t("userManagement.actions"), nowrap: true, render: (user: User) => (
+      <div className="flex items-center gap-0.5">
+        <button onClick={() => handleOpenEdit(user)} className="p-1.5 hover:bg-[#F6F3FE] rounded-lg transition-colors" title="Edit">
+          <Edit className="w-4 h-4 text-[#5A6072]" />
+        </button>
+        <button onClick={() => handleBlockToggle(user)} className="p-1.5 hover:bg-[#FDF0F0] rounded-lg transition-colors" title={user.isBlocked ? "Unblock" : "Block"}>
+          <Ban className={`w-4 h-4 ${user.isBlocked ? "text-green-600" : "text-red-500"}`} />
+        </button>
+        <button onClick={() => { setDeletingUser(user); setIsDeleteDialogOpen(true); }} className="p-1.5 hover:bg-[#FFF0F0] rounded-lg transition-colors" title="Delete">
+          <Trash2 className="w-4 h-4 text-red-500" />
+        </button>
+        <button onClick={() => handleLogout(user)} className="p-1.5 hover:bg-[#FFF7ED] rounded-lg transition-colors" title="Logout User">
+          <LogOut className="w-4 h-4 text-orange-600" />
+        </button>
       </div>
     )},
   ];
 
   return (
-    <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-2xl font-bold text-[#233446]">{t("userManagement.title")}</h1>
-          <p className="text-[#868D9E] mt-1">{t("userManagement.description")}</p>
+    <div className="space-y-4">
+      <div className="flex items-center justify-between flex-wrap gap-3">
+        <div className="flex items-center gap-3">
+          <div className="w-11 h-11 rounded-2xl bg-[#F6F3FE] border border-[#E8DFFB] flex items-center justify-center shadow-[0_4px_14px_rgba(124,77,241,0.10)]">
+            <Users style={{ width: 20, height: 20, color: "#7C4DF1" }} />
+          </div>
+          <div>
+            <h1 className="text-[20px] font-bold text-[#1A1D27] leading-tight">{t("userManagement.title")}</h1>
+            <p className="text-[12.5px] text-[#8A8FA3] mt-0.5">{t("userManagement.description")}</p>
+          </div>
         </div>
         <Button
           onClick={handleOpenCreate}
-          className="h-10 rounded-lg text-white font-medium transition-all hover:opacity-90"
-          style={{ background: "linear-gradient(135deg, #6D41D7 0%, #8B5CF6 100%)" }}
+          className="h-10 rounded-xl text-white font-semibold transition-all shadow-[0_6px_18px_rgba(124,77,241,0.28)] hover:shadow-[0_8px_22px_rgba(124,77,241,0.36)] hover:opacity-95"
+          style={{ background: "linear-gradient(135deg, #7C4DF1 0%, #9B7CF6 100%)" }}
         >
           <Plus className="w-4 h-4 mr-2" />
           {t("userManagement.addUser")}
         </Button>
       </div>
 
-      <div className="flex items-center gap-4">
-        <div className="relative flex-1 max-w-md">
-          <svg className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[#868D9E]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+      {/* Search */}
+      <div className="flex flex-wrap items-center gap-3 bg-white rounded-2xl p-2.5 border border-[#EAEBF1] shadow-[0_1px_3px_rgba(15,20,40,0.05)]">
+        <div className="relative flex-1 min-w-[220px] max-w-md">
+          <svg className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[#9BA0B2]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
           </svg>
           <Input
             placeholder={t("userManagement.searchPlaceholder")}
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            className="pl-10 h-10 rounded-lg border-[#E2E8F0] focus:border-[#6D41D7] focus:ring-1 focus:ring-[#6D41D7]"
+            className="pl-10 h-9 rounded-lg border-[#E5E7EF] focus:border-[#7C4DF1] focus:ring-2 focus:ring-[#7C4DF1]/15"
           />
         </div>
       </div>
 
       {isLoading ? (
         <div className="flex items-center justify-center h-96">
-          <div className="animate-spin rounded-full h-12 w-12 border-4 border-[#6D41D7] border-t-transparent" />
+          <div className="animate-spin rounded-full h-11 w-11 border-[3px] border-[#7C4DF1]/25 border-t-[#7C4DF1]" />
         </div>
       ) : (
         <>
           <DataTable data={users} columns={columns} searchable={false} />
           {/* Pagination */}
-          <div className="flex items-center justify-between mt-4">
-            <p className="text-sm text-[#868D9E]">{t("userManagement.total")}: {total} users</p>
+          <div className="flex flex-wrap items-center justify-between gap-2 mt-1">
+            <p className="text-[12.5px] text-[#8A8FA3]">{t("userManagement.total")}: {total} users</p>
             <div className="flex items-center gap-2">
               <Button
                 variant="outline"
                 size="sm"
                 onClick={() => setPage(Math.max(1, page - 1))}
                 disabled={page === 1}
-                className="h-8 rounded-md px-3"
+                className="h-8 rounded-lg px-3"
               >
                 {t("userManagement.previous") || "Previous"}
               </Button>
-              <span className="text-sm text-gray-600">
+              <span className="text-[12.5px] text-[#5A6072]">
                 Page {page} of {Math.ceil(total / limit) || 1}
               </span>
               <Button
@@ -313,37 +345,66 @@ export default function UsersPage() {
 
       {/* Create/Edit Dialog */}
       <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
-        <DialogContent className="max-w-md">
-          <DialogHeader><DialogTitle>{editingUser ? t("dialogs.editUser") : t("dialogs.createUser")}</DialogTitle></DialogHeader>
-          <div className="space-y-4">
-            <div className="space-y-2"><label className="text-sm font-medium">Username *</label><Input value={formData.username} onChange={(e) => setFormData({ ...formData, username: e.target.value })} placeholder="Enter username" disabled={!!editingUser} /></div>
-            <div className="space-y-2"><label className="text-sm font-medium">{editingUser ? t("dialogs.update") : t("dialogs.create")}</label><Input type="password" value={formData.password} onChange={(e) => setFormData({ ...formData, password: e.target.value })} placeholder={editingUser ? "Leave blank to keep current" : "Enter password"} /></div>
-            <div className="grid grid-cols-2 gap-4">
-              <div className="space-y-2"><label className="text-sm font-medium">First Name *</label><Input value={formData.firstName} onChange={(e) => setFormData({ ...formData, firstName: e.target.value })} placeholder="First name" /></div>
-              <div className="space-y-2"><label className="text-sm font-medium">Last Name</label><Input value={formData.lastName} onChange={(e) => setFormData({ ...formData, lastName: e.target.value })} placeholder="Last name" /></div>
+        <DialogContent className="max-w-md h-[100dvh] max-h-[100dvh] top-0 right-0 left-auto bottom-auto translate-x-0 translate-y-0 rounded-none sm:rounded-l-2xl p-6 drawer-panel flex flex-col gap-3">
+          <DialogHeader className="pb-3 border-b border-[#F1F2F6] flex-shrink-0">
+            <DialogTitle className="text-[17px] font-bold text-[#1A1D27]">
+              {editingUser ? t("dialogs.editUser") : t("dialogs.createUser")}
+            </DialogTitle>
+            <p className="text-[12px] text-[#8A8FA3] mt-0.5">
+              {editingUser ? "Update the account details" : "Fill in the details to create a new spin account"}
+            </p>
+          </DialogHeader>
+          <div className="flex-1 min-h-0 space-y-4 pt-1 pr-1">
+            <div className="space-y-1.5"><label className="text-[12px] font-semibold text-[#3D4354]">Username <span className="text-red-400">*</span></label><Input value={formData.username} onChange={(e) => setFormData({ ...formData, username: e.target.value })} placeholder="Enter username" disabled={!!editingUser} className="h-10 rounded-lg border-[#E5E7EF]" /></div>
+            <div className="space-y-1.5"><label className="text-[12px] font-semibold text-[#3D4354]">Password <span className="text-red-400">*</span></label><Input type="password" value={formData.password} onChange={(e) => setFormData({ ...formData, password: e.target.value })} placeholder={editingUser ? "Leave blank to keep current" : "Enter password"} className="h-10 rounded-lg border-[#E5E7EF]" /></div>
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-1.5"><label className="text-[12px] font-semibold text-[#3D4354]">First Name <span className="text-red-400">*</span></label><Input value={formData.firstName} onChange={(e) => setFormData({ ...formData, firstName: e.target.value })} placeholder="First name" className="h-10 rounded-lg border-[#E5E7EF]" /></div>
+              <div className="space-y-1.5"><label className="text-[12px] font-semibold text-[#3D4354]">Last Name</label><Input value={formData.lastName} onChange={(e) => setFormData({ ...formData, lastName: e.target.value })} placeholder="Last name" className="h-10 rounded-lg border-[#E5E7EF]" /></div>
             </div>
-            <div className="space-y-2"><label className="text-sm font-medium">Phone</label><Input value={formData.phone} onChange={(e) => setFormData({ ...formData, phone: e.target.value })} placeholder="Enter phone number" /></div>
-            <div className="space-y-2"><label className="text-sm font-medium">Email</label><Input type="email" value={formData.email} onChange={(e) => setFormData({ ...formData, email: e.target.value })} placeholder="Enter email" /></div>
-            <div className="space-y-2"><label className="text-sm font-medium">Balance ($)</label><Input type="number" step="0.01" value={formData.balance} onChange={(e) => setFormData({ ...formData, balance: parseFloat(e.target.value) || 0 })} /></div>
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-1.5"><label className="text-[12px] font-semibold text-[#3D4354]">Phone</label><Input value={formData.phone} onChange={(e) => setFormData({ ...formData, phone: e.target.value })} placeholder="Phone number" className="h-10 rounded-lg border-[#E5E7EF]" /></div>
+              <div className="space-y-1.5"><label className="text-[12px] font-semibold text-[#3D4354]">Email</label><Input type="email" value={formData.email} onChange={(e) => setFormData({ ...formData, email: e.target.value })} placeholder="Email" className="h-10 rounded-lg border-[#E5E7EF]" /></div>
+            </div>
+            {editingUser && (
+              <div className="space-y-1.5"><label className="text-[12px] font-semibold text-[#3D4354]">Balance ($)</label><Input type="number" step="0.01" value={formData.balance} onChange={(e) => setFormData({ ...formData, balance: parseFloat(e.target.value) || 0 })} className="h-10 rounded-lg border-[#E5E7EF]" /></div>
+            )}
           </div>
-          <DialogFooter>
+          <DialogFooter className="pt-4 mt-2 border-t border-[#F1F2F6] gap-2 flex-shrink-0">
             <Button
               variant="outline"
               onClick={() => setIsDialogOpen(false)}
-              className="h-10 rounded-lg border-[#E2E8F0]"
+              className="h-10 rounded-xl border-[#E5E7EF] hover:bg-[#F3F4F8]"
             >
               {t("dialogs.cancel")}
             </Button>
             <Button
               onClick={handleSave}
-              className="h-10 rounded-lg text-white font-medium transition-all hover:opacity-90"
-              style={{ background: "linear-gradient(135deg, #6D41D7 0%, #8B5CF6 100%)" }}
+              className="h-10 rounded-xl text-white font-semibold transition-all shadow-[0_6px_18px_rgba(124,77,241,0.28)] hover:shadow-[0_8px_22px_rgba(124,77,241,0.36)] hover:opacity-95"
+              style={{ background: "linear-gradient(135deg, #7C4DF1 0%, #9B7CF6 100%)" }}
             >
               {editingUser ? t("dialogs.update") : t("dialogs.create")}
             </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <style>{`
+        .drawer-panel {
+          box-shadow: -24px 0 60px rgba(15, 20, 40, 0.18);
+          animation: drawerIn 0.22s cubic-bezier(0.32, 0.72, 0, 1) both;
+        }
+        @keyframes drawerIn {
+          from { opacity: 0.6; transform: translateX(28px); }
+          to { opacity: 1; transform: translateX(0); }
+        }
+        @media (max-width: 640px) {
+          .drawer-panel { animation-name: drawerInMobile; }
+          @keyframes drawerInMobile {
+            from { opacity: 0; }
+            to { opacity: 1; }
+          }
+        }
+      `}</style>
 
       {/* Delete Dialog */}
       <Dialog open={isDeleteDialogOpen} onOpenChange={setIsDeleteDialogOpen}>

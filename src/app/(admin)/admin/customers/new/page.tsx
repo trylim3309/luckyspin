@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Spreadsheet, Column } from "@/components/admin/Spreadsheet";
-import { Plus, Users, TrendingUp, Upload, Calendar, CheckCircle } from "lucide-react";
+import { Plus, Users, TrendingUp, Upload, Calendar, CheckCircle, UserPlus } from "lucide-react";
 import { useLanguage } from "@/components/LanguageProvider";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import {
@@ -85,6 +85,47 @@ const DATE_TABS: { key: DateFilter; label: string }[] = [
   { key: "custom", label: "" },
 ];
 
+// Shared stat card for the period tallies (Today/Week/Month/Last Month) with
+// the Khmer breakdown rows. Same values the previous per-card blocks displayed.
+function PeriodStatCard({ label, accent, value, breakdown }: {
+  label: string;
+  accent: string;
+  value: number;
+  breakdown: { total: number; notCreated: number; notDeposit: number; deposit: number };
+}) {
+  const rows: { label: string; v: number; color: string }[] = [
+    { label: "សរុប", v: breakdown.total, color: "#5A6072" },
+    { label: "មិនទាន់បង្កើតអាខោន", v: breakdown.notCreated, color: "#5A6072" },
+    { label: "មិនទាន់ដាក់លុយលេង", v: breakdown.notDeposit, color: "#F97316" },
+    { label: "ដាក់លុយលេង", v: breakdown.deposit, color: "#10B981" },
+  ];
+  return (
+    <div className="bg-white rounded-2xl border border-[#EAEBF1] p-4 shadow-[0_1px_3px_rgba(15,20,40,0.05)] hover:border-[#E0D5FB] transition-all">
+      <div className="flex items-center gap-2.5">
+        <div
+          className="w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0"
+          style={{ background: `${accent}12`, border: `1px solid ${accent}2E` }}
+        >
+          <TrendingUp style={{ width: 17, height: 17, color: accent }} />
+        </div>
+        <span className="text-[12px] text-[#8A8FA3] font-semibold uppercase tracking-wide">{label}</span>
+      </div>
+      <div className="text-[26px] font-bold tabular-nums leading-tight mt-2.5" style={{ color: accent }}>{value}</div>
+      <div className="mt-2.5 space-y-0 border-t border-[#F1F2F6] pt-2">
+        {rows.map((r, i) => (
+          <div key={i} className={`flex justify-between items-center py-1 text-[11.5px] ${i > 0 ? "border-t border-[#F7F8FB]" : ""}`}>
+            <span className="flex items-center gap-1.5 text-[#5A6072]">
+              <span className="w-1.5 h-1.5 rounded-full" style={{ background: r.color }} />
+              {r.label}
+            </span>
+            <span className="font-semibold tabular-nums" style={{ color: r.color }}>{r.v}</span>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 export default function NewCustomersPage() {
   const { t } = useLanguage();
 
@@ -99,6 +140,8 @@ export default function NewCustomersPage() {
   const [dateFilter, setDateFilter] = useState<DateFilter>("today");
   const [teamFilter, setTeamFilter] = useState<string>("all");
   const [search, setSearch] = useState("");
+  const lastSearchRef = useRef(search);
+  const fetchDataRef = useRef<(opts?: { silent?: boolean }) => Promise<void>>(async () => {});
   const [customDateFrom, setCustomDateFrom] = useState<string>("");
   const [customDateTo, setCustomDateTo] = useState<string>("");
   const [callStatusFilter, setCallStatusFilter] = useState<string>("all");
@@ -232,8 +275,8 @@ export default function NewCustomersPage() {
   }), [currentAgent]);
 
   // Fetch data
-  const fetchData = useCallback(async () => {
-    setIsLoading(true);
+  const fetchData = useCallback(async (opts?: { silent?: boolean }) => {
+    if (!opts?.silent) setIsLoading(true);
     try {
       const params = new URLSearchParams();
       params.set("dateFilter", dateFilter);
@@ -333,7 +376,14 @@ export default function NewCustomersPage() {
   }, [dateFilter, customDateFrom, customDateTo, telegramFilter, search, callStatusFilter, resultFilter, remarksFilter, agentFilter, teamFilter, currentAgent?.id, createEmptyRow, currentPage]);
 
   useEffect(() => {
-    fetchData();
+    // Debounced central fetch: rapid re-creations of fetchData (search typing,
+    // multi-filter edits) collapse into a single fetch 300ms after the last
+    // change. Search-only changes fetch silently so the sheet never flashes.
+    const wasSearchChange = lastSearchRef.current !== search;
+    lastSearchRef.current = search;
+    fetchDataRef.current = fetchData;
+    const id = setTimeout(() => fetchData(wasSearchChange ? { silent: true } : undefined), 300);
+    return () => clearTimeout(id);
   }, [fetchData]);
 
   // Reset to page 1 when filters change
@@ -934,9 +984,14 @@ export default function NewCustomersPage() {
     <div className="space-y-4">
       {/* Header */}
       <div className="flex items-center justify-between flex-wrap gap-3">
-        <div>
-          <h1 className="text-2xl font-bold text-[#233446]">របាយការណ៍ភ្ញៀវថ្មី</h1>
-          <p className="text-[#868D9E] mt-1">Manage your customer leads</p>
+        <div className="flex items-center gap-3">
+          <div className="w-11 h-11 rounded-2xl bg-[#F6F3FE] border border-[#E8DFFB] flex items-center justify-center shadow-[0_4px_14px_rgba(124,77,241,0.10)]">
+            <UserPlus style={{ width: 20, height: 20, color: "#7C4DF1" }} />
+          </div>
+          <div>
+            <h1 className="text-[20px] font-bold text-[#1A1D27] leading-tight">របាយការណ៍ភ្ញៀវថ្មី</h1>
+            <p className="text-[12.5px] text-[#8A8FA3] mt-0.5">Manage your customer leads</p>
+          </div>
         </div>
         {/* Team & Agent Filters - Admin only */}
         {isAdmin && (
@@ -986,7 +1041,7 @@ export default function NewCustomersPage() {
           <Button
             onClick={() => setShowImportModal(true)}
             variant="outline"
-            className="border-purple-500 text-purple-600 hover:bg-purple-50"
+            className="rounded-xl border-[#E8DFFB] bg-[#F6F3FE] text-[#6535C8] hover:bg-[#EDE7FC] hover:border-[#E0D5FB] font-semibold transition-all"
           >
             <Upload className="w-4 h-4 mr-1" />
             Import New
@@ -1138,160 +1193,80 @@ export default function NewCustomersPage() {
 
       {/* Stats Cards */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-        {/* Today Card - with breakdown */}
-        <div className="bg-white rounded-lg p-4 border shadow-sm">
-          <div className="flex items-center gap-2 mb-2">
-            <TrendingUp className="w-5 h-5 text-purple-500" />
-            <span className="text-sm text-gray-500 font-medium">Today</span>
-          </div>
-          <div className="text-3xl font-bold text-purple-600">{stats.today}</div>
-          <div className="mt-2 space-y-1 text-xs">
-            <div className="flex justify-between">
-              <span className="text-gray-500">សរុប</span>
-              <span className="font-medium">{stats.todayBreakdown.total}</span>
-            </div>
-            <div className="flex justify-between">
-              <span className="text-gray-500">មិនទាន់បង្កើតអាខោន</span>
-              <span className="font-medium text-gray-600">{stats.todayBreakdown.notCreated}</span>
-            </div>
-            <div className="flex justify-between">
-              <span className="text-gray-500">មិនទាន់ដាក់លុយលេង</span>
-              <span className="font-medium text-orange-500">{stats.todayBreakdown.notDeposit}</span>
-            </div>
-            <div className="flex justify-between">
-              <span className="text-gray-500">ដាក់លុយលេង</span>
-              <span className="font-medium text-green-600">{stats.todayBreakdown.deposit}</span>
-            </div>
-          </div>
-        </div>
-
-        {/* This Week Card - with breakdown */}
-        <div className="bg-white rounded-lg p-4 border shadow-sm">
-          <div className="flex items-center gap-2 mb-2">
-            <TrendingUp className="w-5 h-5 text-blue-500" />
-            <span className="text-sm text-gray-500 font-medium">This Week</span>
-          </div>
-          <div className="text-3xl font-bold text-blue-600">{stats.week}</div>
-          <div className="mt-2 space-y-1 text-xs">
-            <div className="flex justify-between">
-              <span className="text-gray-500">សរុប</span>
-              <span className="font-medium">{stats.weekBreakdown.total}</span>
-            </div>
-            <div className="flex justify-between">
-              <span className="text-gray-500">មិនទាន់បង្កើតអាខោន</span>
-              <span className="font-medium text-gray-600">{stats.weekBreakdown.notCreated}</span>
-            </div>
-            <div className="flex justify-between">
-              <span className="text-gray-500">មិនទាន់ដាក់លុយលេង</span>
-              <span className="font-medium text-orange-500">{stats.weekBreakdown.notDeposit}</span>
-            </div>
-            <div className="flex justify-between">
-              <span className="text-gray-500">ដាក់លុយលេង</span>
-              <span className="font-medium text-green-600">{stats.weekBreakdown.deposit}</span>
-            </div>
-          </div>
-        </div>
-
-        {/* This Month Card - with breakdown */}
-        <div className="bg-white rounded-lg p-4 border shadow-sm">
-          <div className="flex items-center gap-2 mb-2">
-            <TrendingUp className="w-5 h-5 text-green-500" />
-            <span className="text-sm text-gray-500 font-medium">This Month</span>
-          </div>
-          <div className="text-3xl font-bold text-green-600">{stats.month}</div>
-          <div className="mt-2 space-y-1 text-xs">
-            <div className="flex justify-between">
-              <span className="text-gray-500">សរុប</span>
-              <span className="font-medium">{stats.monthBreakdown.total}</span>
-            </div>
-            <div className="flex justify-between">
-              <span className="text-gray-500">មិនទាន់បង្កើតអាខោន</span>
-              <span className="font-medium text-gray-600">{stats.monthBreakdown.notCreated}</span>
-            </div>
-            <div className="flex justify-between">
-              <span className="text-gray-500">មិនទាន់ដាក់លុយលេង</span>
-              <span className="font-medium text-orange-500">{stats.monthBreakdown.notDeposit}</span>
-            </div>
-            <div className="flex justify-between">
-              <span className="text-gray-500">ដាក់លុយលេង</span>
-              <span className="font-medium text-green-600">{stats.monthBreakdown.deposit}</span>
-            </div>
-          </div>
-        </div>
-
-        {/* Last Month Card - with breakdown */}
-        <div className="bg-white rounded-lg p-4 border shadow-sm">
-          <div className="flex items-center gap-2 mb-2">
-            <TrendingUp className="w-5 h-5 text-gray-500" />
-            <span className="text-sm text-gray-500 font-medium">Last Month</span>
-          </div>
-          <div className="text-3xl font-bold text-gray-600">{stats.all}</div>
-          <div className="mt-2 space-y-1 text-xs">
-            <div className="flex justify-between">
-              <span className="text-gray-500">សរុប</span>
-              <span className="font-medium">{stats.allBreakdown.total}</span>
-            </div>
-            <div className="flex justify-between">
-              <span className="text-gray-500">មិនទាន់បង្កើតអាខោន</span>
-              <span className="font-medium text-gray-600">{stats.allBreakdown.notCreated}</span>
-            </div>
-            <div className="flex justify-between">
-              <span className="text-gray-500">មិនទាន់ដាក់លុយលេង</span>
-              <span className="font-medium text-orange-500">{stats.allBreakdown.notDeposit}</span>
-            </div>
-            <div className="flex justify-between">
-              <span className="text-gray-500">ដាក់លុយលេង</span>
-              <span className="font-medium text-green-600">{stats.allBreakdown.deposit}</span>
-            </div>
-          </div>
-        </div>
+        <PeriodStatCard
+          label="Today"
+          accent="#7C4DF1"
+          value={stats.today}
+          breakdown={stats.todayBreakdown}
+        />
+        <PeriodStatCard
+          label="This Week"
+          accent="#3B82F6"
+          value={stats.week}
+          breakdown={stats.weekBreakdown}
+        />
+        <PeriodStatCard
+          label="This Month"
+          accent="#10B981"
+          value={stats.month}
+          breakdown={stats.monthBreakdown}
+        />
+        <PeriodStatCard
+          label="Last Month"
+          accent="#94A3B8"
+          value={stats.all}
+          breakdown={stats.allBreakdown}
+        />
       </div>
+      {/* Filters — row 1: date range; row 2: dropdowns + search */}
+      <div className="flex flex-col gap-2.5 bg-white rounded-2xl p-2.5 border border-[#EAEBF1] shadow-[0_1px_3px_rgba(15,20,40,0.05)]">
+        {/* Row 1 — Date Tabs (segmented control, full width) */}
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-1 bg-[#F5F6FA] p-1 rounded-xl w-full">
+            {DATE_TABS.map((tab) => (
+              <button
+                key={tab.key}
+                onClick={() => setDateFilter(tab.key)}
+                className={`flex-1 min-w-[88px] px-3 py-1.5 rounded-lg text-[12.5px] font-semibold transition-all flex items-center justify-center gap-1 ${
+                  dateFilter === tab.key
+                    ? "bg-white text-[#6535C8] shadow-[0_1px_3px_rgba(15,20,40,0.12)]"
+                    : "text-[#5A6072] hover:text-[#1A1D27]"
+                }`}
+              >
+                {tab.key === "custom" ? (
+                  <Calendar className="w-3.5 h-3.5" />
+                ) : (
+                  tab.label
+                )}
+              </button>
+            ))}
+          </div>
 
-      {/* Filters */}
-      <div className="flex items-center gap-4 bg-white rounded-lg p-3 border shadow-sm">
-        {/* Date Tabs */}
-        <div className="flex gap-1">
-          {DATE_TABS.map((tab) => (
-            <button
-              key={tab.key}
-              onClick={() => setDateFilter(tab.key)}
-              className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-colors flex items-center gap-1 ${
-                dateFilter === tab.key
-                  ? "bg-purple-500 text-white"
-                  : "text-gray-600 hover:bg-gray-100"
-              }`}
-            >
-              {tab.key === "custom" ? (
-                <Calendar className="w-4 h-4" />
-              ) : (
-                tab.label
-              )}
-            </button>
-          ))}
+          {/* Custom Date Picker (row 1 — belongs with the date range) */}
+          {dateFilter === "custom" && (
+            <div className="flex items-center gap-2">
+              <input
+                type="date"
+                value={customDateFrom}
+                onChange={(e) => setCustomDateFrom(e.target.value)}
+                className="px-2 py-1.5 border border-gray-300 rounded-lg text-sm"
+              />
+              <span className="text-gray-500">to</span>
+              <input
+                type="date"
+                value={customDateTo}
+                onChange={(e) => setCustomDateTo(e.target.value)}
+                className="px-2 py-1.5 border border-gray-300 rounded-lg text-sm"
+              />
+            </div>
+          )}
         </div>
 
-        {/* Custom Date Picker */}
-        {dateFilter === "custom" && (
-          <div className="flex items-center gap-2">
-            <input
-              type="date"
-              value={customDateFrom}
-              onChange={(e) => setCustomDateFrom(e.target.value)}
-              className="px-2 py-1.5 border border-gray-300 rounded-lg text-sm"
-            />
-            <span className="text-gray-500">to</span>
-            <input
-              type="date"
-              value={customDateTo}
-              onChange={(e) => setCustomDateTo(e.target.value)}
-              className="px-2 py-1.5 border border-gray-300 rounded-lg text-sm"
-            />
-          </div>
-        )}
-
+        {/* Row 2 — all dropdowns + search (evenly filling the section) */}
+        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-2">
         {/* Telegram Filter */}
         <Select value={telegramFilter} onValueChange={(v) => setTelegramFilter(v || "all")}>
-          <SelectTrigger className="w-48">
+          <SelectTrigger className="w-full">
             <SelectValue placeholder="All Telegram">
               {telegramFilter && telegramFilter !== "all"
                 ? telegramContacts.find(c => c.id === telegramFilter)?.name || "Telegram"
@@ -1311,7 +1286,7 @@ export default function NewCustomersPage() {
 
         {/* Call/Chat Filter */}
         <Select value={callStatusFilter} onValueChange={(v) => setCallStatusFilter(v || "all")}>
-          <SelectTrigger className="w-36">
+          <SelectTrigger className="w-full">
             <SelectValue placeholder="Call/Chat">
               {callStatusFilter && callStatusFilter !== "all" ? CALL_LABELS[callStatusFilter as CallStatus] : "Call/Chat"}
             </SelectValue>
@@ -1325,7 +1300,7 @@ export default function NewCustomersPage() {
 
         {/* Result Filter */}
         <Select value={resultFilter} onValueChange={(v) => setResultFilter(v || "all")}>
-          <SelectTrigger className="w-52">
+          <SelectTrigger className="w-full">
             <SelectValue placeholder="Result">
               {resultFilter && resultFilter !== "all" ? RESULT_LABELS[resultFilter as ResultStatus] : "Result"}
             </SelectValue>
@@ -1340,7 +1315,7 @@ export default function NewCustomersPage() {
 
         {/* Remarks Filter */}
         <Select value={remarksFilter} onValueChange={(v) => setRemarksFilter(v || "all")}>
-          <SelectTrigger className="w-36">
+          <SelectTrigger className="w-full">
             <SelectValue placeholder="Remarks">
               {remarksFilter && remarksFilter !== "all" ? remarksFilter : "Remarks"}
             </SelectValue>
@@ -1352,17 +1327,11 @@ export default function NewCustomersPage() {
           </SelectContent>
         </Select>
 
-        {/* Search */}
-        <Input
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          placeholder="Search name, phone..."
-          className="w-48"
-        />
+        </div>
       </div>
 
       {/* Spreadsheet */}
-      <div className="bg-white rounded-lg border shadow-sm p-4">
+      <div className="bg-white rounded-2xl border border-[#EAEBF1] shadow-[0_1px_3px_rgba(15,20,40,0.05)] p-4">
         <Spreadsheet
           data={customers}
           columns={columns}
@@ -1371,6 +1340,9 @@ export default function NewCustomersPage() {
           onDelete={handleDelete}
           onAddEmpty={handleAddEmpty}
           onExport={handleExport}
+          search={search}
+          onSearch={setSearch}
+          searchPlaceholder="Search name, phone..."
           isLoading={isLoading}
           emptyMessage="No customers found. Click 'Add Row' to add a new customer!"
         />
@@ -1378,7 +1350,7 @@ export default function NewCustomersPage() {
 
       {/* Pagination */}
       {totalCustomers > pageSize && (
-        <div className="flex items-center justify-between bg-white rounded-lg px-4 py-2 border shadow-sm">
+        <div className="flex items-center justify-between bg-white rounded-2xl px-4 py-2.5 border border-[#EAEBF1] shadow-[0_1px_3px_rgba(15,20,40,0.05)]">
           <div className="text-sm text-gray-600">
             Showing {((currentPage - 1) * pageSize) + 1} to {Math.min(currentPage * pageSize, totalCustomers)} of {totalCustomers} customers
           </div>

@@ -13,8 +13,25 @@ function getAdminFromSession(req: NextRequest) {
   }
 }
 
+// GET cache: the settings row includes multi-MB base64 logos, making this the
+// heaviest response in the app. Cache anchored on globalThis because Next dev
+// (Turbopack) re-instantiates route modules per request, which would silently
+// disable a plain module-level cache. Invalidated on every write below.
+const globalForSettings = globalThis as unknown as {
+  settingsCache: { data: any; timestamp: number } | null | undefined;
+};
+const SETTINGS_CACHE_TTL = 60000;
+function invalidateSettingsCache() {
+  globalForSettings.settingsCache = null;
+}
+
 export async function GET(req: NextRequest) {
   try {
+    const now = Date.now();
+    if (globalForSettings.settingsCache && now - globalForSettings.settingsCache.timestamp < SETTINGS_CACHE_TTL) {
+      return etagHit(req, globalForSettings.settingsCache.data, settingsEtag(globalForSettings.settingsCache.data.settings));
+    }
+
     let settings = await prisma.campaignSetting.findFirst({ where: { isActive: true } });
 
     // Auto-create settings if none exist
@@ -24,12 +41,33 @@ export async function GET(req: NextRequest) {
       });
     }
 
-    return NextResponse.json({ settings });
+    const data = { settings };
+    globalForSettings.settingsCache = { data, timestamp: Date.now() };
+    return etagHit(req, data, settingsEtag(settings));
   } catch (error) {
     console.error("Failed to fetch settings:", error);
     return NextResponse.json({ error: "Failed to fetch settings" }, { status: 500 });
   }
 }
+
+// The settings row carries multi-MB base64 logos, so repeat fetches would keep
+// re-downloading it. ETag from updatedAt lets the browser revalidate with a
+// tiny 304; any settings write changes updatedAt and busts the cache.
+function settingsEtag(settings: { id: string; updatedAt: Date | string }) {
+  const t = new Date(settings.updatedAt).getTime();
+  return `W/"set-${settings.id}-${t}"`;
+}
+
+function etagHit(req: NextRequest, data: unknown, etag: string) {
+  const inm = req.headers.get(ifNoneMatch);
+  if (inm && inm.includes(etag)) {
+    return new NextResponse(null, { status: 304, headers: { [etagHeader]: etag, "Cache-Control": "no-cache" } });
+  }
+  return NextResponse.json(data, { headers: { [etagHeader]: etag, "Cache-Control": "no-cache" } });
+}
+
+const ifNoneMatch = "if-none-match";
+const etagHeader = "etag";
 
 export async function PUT(req: NextRequest) {
   try {
@@ -46,6 +84,7 @@ export async function PUT(req: NextRequest) {
         where: { id },
         data: { wheelLogoUrl, adminLogoUrl, ...rest },
       });
+      invalidateSettingsCache();
       broadcast(REALTIME_EVENTS.SETTINGS_UPDATED, updated);
       return NextResponse.json({ settings: updated });
     }
@@ -57,6 +96,7 @@ export async function PUT(req: NextRequest) {
         where: { id: existing.id },
         data: { wheelLogoUrl, adminLogoUrl, isActive: true, ...rest },
       });
+      invalidateSettingsCache();
       broadcast(REALTIME_EVENTS.SETTINGS_UPDATED, updated);
       return NextResponse.json({ settings: updated });
     }
@@ -64,6 +104,7 @@ export async function PUT(req: NextRequest) {
     const created = await prisma.campaignSetting.create({
       data: { name: "default", isActive: true, wheelLogoUrl, adminLogoUrl, ...rest },
     });
+    invalidateSettingsCache();
     broadcast(REALTIME_EVENTS.SETTINGS_UPDATED, created);
     return NextResponse.json({ settings: created });
   } catch (error) {

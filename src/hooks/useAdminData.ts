@@ -11,7 +11,10 @@ export function useAdminData<T>(endpoint: string, config?: SWRConfiguration) {
     {
       revalidateOnFocus: false,
       revalidateOnReconnect: true,
-      dedupingInterval: 0,
+      // Use SWR's default deduping window (2s): navigating during navigation
+      // storms previously re-fired a network request on every mount because
+      // dedupingInterval was explicitly 0. Cached data still renders instantly
+      // and revalidation still happens on mount when the window expires.
       ...config,
     }
   );

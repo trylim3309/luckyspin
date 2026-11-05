@@ -2,7 +2,7 @@
 
 import { useState, useRef, useEffect, useCallback, useMemo } from "react";
 import { Button } from "@/components/ui/button";
-import { Trash2, Copy, Clipboard, Undo2, Redo2, Plus, Download } from "lucide-react";
+import { Trash2, Copy, Clipboard, Undo2, Redo2, Plus, Download, Search, Pencil } from "lucide-react";
 
 type Column<T> = {
   key: string;
@@ -19,8 +19,16 @@ type SpreadsheetProps<T extends { id?: string }> = {
   onUpdate: (rowIndex: number, key: string, value: unknown) => Promise<void>;
   onAdd: (data: Partial<T>) => Promise<void>;
   onDelete: (rowIndex: number) => Promise<void>;
+  /** Optional row edit action (pencil button shown on row hover) */
+  onEditRow?: (rowIndex: number) => void;
   onAddEmpty?: () => void;
   onExport?: () => void;
+  /** Optional search box shown in the table toolbar */
+  search?: string;
+  onSearch?: (value: string) => void;
+  searchPlaceholder?: string;
+  /** Optional extra toolbar buttons (e.g. account-ID filter) */
+  toolbarActions?: React.ReactNode;
   isLoading?: boolean;
   emptyMessage?: string;
 };
@@ -31,8 +39,13 @@ export function Spreadsheet<T extends { id?: string }>({
   onUpdate,
   onAdd,
   onDelete,
+  onEditRow,
   onAddEmpty,
   onExport,
+  search,
+  onSearch,
+  searchPlaceholder = "Search...",
+  toolbarActions,
   isLoading,
   emptyMessage = "No data",
 }: SpreadsheetProps<T>) {
@@ -372,33 +385,66 @@ export function Spreadsheet<T extends { id?: string }>({
 
   return (
     <div className="space-y-2">
-      <div className="flex items-center gap-2 pb-2 border-b">
-        <Button variant="outline" size="sm" onClick={handleUndo} disabled={undoStack.length === 0} title="Undo (Ctrl+Z)">
-          <Undo2 className="w-4 h-4" />
-        </Button>
-        <Button variant="outline" size="sm" onClick={handleRedo} disabled={redoStack.length === 0} title="Redo (Ctrl+Y)">
-          <Redo2 className="w-4 h-4" />
-        </Button>
-        <div className="w-px h-6 bg-gray-200" />
-        <Button variant="outline" size="sm" onClick={handleCopy} disabled={!selectedCell && !selection} title="Copy (Ctrl+C)">
-          <Copy className="w-4 h-4 mr-1" /> Copy
-        </Button>
-        <Button variant="outline" size="sm" onClick={handleCut} disabled={!selectedCell && !selection} title="Cut (Ctrl+X)">
-          <Clipboard className="w-4 h-4 mr-1" /> Cut
-        </Button>
-        <Button variant="outline" size="sm" onClick={handlePaste} disabled={!selectedCell} title="Paste (Ctrl+V)">
-          Paste
-        </Button>
-        <div className="w-px h-6 bg-gray-200" />
-        <Button variant="outline" size="sm" onClick={() => onAddEmpty?.()} title="Add New Row (Ctrl+Enter)">
-          <Plus className="w-4 h-4 mr-1" /> Add Row
-        </Button>
+      <div className="flex flex-wrap items-center gap-2 pb-2 border-b">
+        {/* Undo/redo and clipboard actions remain available via keyboard
+            shortcuts (Ctrl+Z/Y, Ctrl+C/X/V); buttons removed for a cleaner
+            toolbar. */}
+        {onAddEmpty && (
+          <Button variant="outline" size="sm" onClick={() => onAddEmpty?.()} title="Add New Row (Ctrl+Enter)">
+            <Plus className="w-4 h-4 mr-1" /> Add Row
+          </Button>
+        )}
         {onExport && (
           <Button variant="outline" size="sm" onClick={onExport} title="Export Data">
             <Download className="w-4 h-4 mr-1" /> Export
           </Button>
         )}
+        {toolbarActions}
         <div className="flex-1" />
+        {onSearch && (
+          <div className="relative">
+            <Search
+              style={{
+                position: "absolute",
+                left: "10px",
+                top: "50%",
+                transform: "translateY(-50%)",
+                width: "14px",
+                height: "14px",
+                color: "#9BA0B2",
+                pointerEvents: "none",
+              }}
+            />
+            <input
+              type="text"
+              value={search ?? ""}
+              onChange={(e) => onSearch(e.target.value)}
+              placeholder={searchPlaceholder}
+              style={{
+                height: "32px",
+                width: "210px",
+                paddingLeft: "30px",
+                paddingRight: "10px",
+                borderRadius: "9px",
+                border: "1px solid #E5E7EF",
+                background: "#FAFBFD",
+                fontSize: "12.5px",
+                outline: "none",
+                transition: "border-color 0.2s, box-shadow 0.2s, background 0.2s",
+              }}
+              onFocus={(e) => {
+                e.currentTarget.style.borderColor = "#7C4DF1";
+                e.currentTarget.style.background = "#FFFFFF";
+                e.currentTarget.style.boxShadow = "0 0 0 3px rgba(124, 77, 241, 0.12)";
+              }}
+              onBlur={(e) => {
+                e.currentTarget.style.borderColor = "#E5E7EF";
+                e.currentTarget.style.background = "#FAFBFD";
+                e.currentTarget.style.boxShadow = "none";
+              }}
+            />
+          </div>
+        )}
         <span className="text-sm text-gray-500">{data.length} row{data.length !== 1 ? "s" : ""}</span>
       </div>
 
@@ -491,9 +537,24 @@ export function Spreadsheet<T extends { id?: string }>({
                     );
                   })}
                   <td className="px-2 py-1 border-b text-center">
-                    <button onClick={() => onDelete(rowIndex)} className="opacity-0 group-hover:opacity-100 p-1 text-red-500 hover:bg-red-50 rounded">
-                      <Trash2 className="w-4 h-4" />
-                    </button>
+                    <div className="flex items-center justify-center gap-0.5">
+                      {onEditRow && (
+                        <button
+                          onClick={() => onEditRow(rowIndex)}
+                          title="Edit row"
+                          className="opacity-0 group-hover:opacity-100 p-1 text-[#6D41D7] hover:bg-[#6D41D7]/10 rounded transition-opacity"
+                        >
+                          <Pencil className="w-3.5 h-3.5" />
+                        </button>
+                      )}
+                      <button
+                        onClick={() => onDelete(rowIndex)}
+                        title="Delete row"
+                        className="opacity-0 group-hover:opacity-100 p-1 text-red-500 hover:bg-red-50 rounded transition-opacity"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </div>
                   </td>
                 </tr>
               ))

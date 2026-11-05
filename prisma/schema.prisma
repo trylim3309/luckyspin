@@ -139,6 +139,9 @@ model SpinResult {
   createdAt    DateTime     @default(now())
   prize        Prize?       @relation(fields: [prizeId], references: [id])
   user         User         @relation(fields: [userId], references: [id])
+
+  @@index([userId])
+  @@index([createdAt])
 }
 
 model CampaignSetting {
@@ -172,6 +175,8 @@ model SpinTransaction {
   note      String?
   createdAt DateTime @default(now())
   user      User     @relation(fields: [userId], references: [id])
+
+  @@index([userId])
 }
 
 model Promotion {

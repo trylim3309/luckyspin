@@ -22,9 +22,9 @@
     "telegramContacts": "Telegram Contacts"
   },
   "userManagement": {
-    "title": "User Management",
+    "title": "Accounts",
     "description": "Manage spin game accounts",
-    "addUser": "Add User",
+    "addUser": "Add Account",
     "searchPlaceholder": "Search by name, username, or phone...",
     "total": "Total",
     "actions": "Actions",
@@ -79,7 +79,7 @@
   },
   "dialogs": {
     "editUser": "Edit User",
-    "createUser": "Create New User",
+    "createUser": "Create New Account",
     "deleteUser": "Delete User",
     "depositSpins": "Deposit Spins",
     "withdrawSpins": "Withdraw Spins",

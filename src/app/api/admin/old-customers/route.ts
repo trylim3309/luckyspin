@@ -134,10 +134,14 @@ export async function GET(req: NextRequest) {
       const today = new Date().toISOString().split("T")[0];
       const todayStart = new Date(today + "T00:00:00.000Z");
       const todayEnd = new Date(today + "T23:59:59.999Z");
-      // Return customers where followUpDate is NOT today (including null)
+      // Return customers where followUpDate is NOT today (including null).
+      // NOTE: Prisma's `not: { gte, lte }` does NOT mean "outside the window"
+      // (it ANDs the negations and matches nothing extra), so spell the two
+      // out-of-window branches out explicitly.
       where.OR = [
         { followUpDate: null },
-        { followUpDate: { not: { gte: todayStart, lte: todayEnd } } },
+        { followUpDate: { lt: todayStart } },
+        { followUpDate: { gt: todayEnd } },
       ];
     } else if (actionParam && actionParam !== "all" && actionParam !== "") {
       where.action = actionParam as any;
@@ -167,6 +171,21 @@ export async function GET(req: NextRequest) {
       }
     }
 
+    // Client-side account-ID filter moved server-side (was filtering the full
+    // 10k-row response in the browser). Case-insensitive to match the old
+    // `.toUpperCase()` comparison.
+    const accountIdsParam = searchParams.get("accountIds");
+    if (accountIdsParam) {
+      try {
+        const ids: string[] = JSON.parse(accountIdsParam);
+        if (Array.isArray(ids) && ids.length > 0) {
+          where.accountId = { in: ids, mode: "insensitive" } as never;
+        }
+      } catch {
+        // ignore malformed filter
+      }
+    }
+
     const [customers, total, telegramContacts] = await Promise.all([
       prisma.oldCustomer.findMany({
         where,
@@ -181,6 +200,62 @@ export async function GET(req: NextRequest) {
       }),
     ]);
 
+    // Aggregate stats server-side (counts of the filtered set) so the client
+    // no longer needs to download every row just to compute tallies. Mirrors
+    // the client's "today-tab" display transformation: rows whose followUpDate
+    // is today keep their action/result; all other rows display as
+    // action="__none__ / result=NOT_PLAYED_YET".
+    const actionParamRaw = actionParam && actionParam !== "all" ? actionParam : undefined;
+    const isSpecificActionFilter = !!actionParamRaw;
+    const isSpecificResultFilter = !!(resultParam && resultParam !== "all");
+    const applyTodayTransform = dateFilter === "today" && !isSpecificActionFilter && !isSpecificResultFilter;
+
+    const mapEmptyAction = (rows: { action: string | null; _count: number }[]) =>
+      rows.reduce<Record<string, number>>((acc, r) => {
+        const key = r.action === "" || r.action === null ? "__none__" : String(r.action);
+        acc[key] = (acc[key] || 0) + r._count;
+        return acc;
+      }, {});
+
+    const groupCounts = <T extends { type: string | null; _count: number } | { result: string | null; _count: number }>(rows: T[], key: "type" | "result") =>
+      rows.reduce<Record<string, number>>((acc, r) => {
+        const k = String((r as { type?: string | null; result?: string | null })[key]);
+        acc[k] = (acc[k] || 0) + r._count;
+        return acc;
+      }, {});
+
+    let stats: { action: Record<string, number>; result: Record<string, number>; type: Record<string, number> };
+    if (applyTodayTransform) {
+      const todayIso = new Date().toISOString().split("T")[0];
+      const todayStart = new Date(todayIso + "T00:00:00.000Z");
+      const todayEnd = new Date(todayIso + "T23:59:59.999Z");
+      const todayWhere: Prisma.OldCustomerWhereInput = { ...where, followUpDate: { gte: todayStart, lte: todayEnd } };
+      const [aRows, rRows, tRowsAll, countToday] = await Promise.all([
+        // action: rows followed up today keep their action; all other rows
+        // display an empty action column (counted as "__none__")
+        prisma.oldCustomer.groupBy({ by: ["action"], where: todayWhere, _count: true }),
+        // result: stored results display and count as-is (no display forcing)
+        prisma.oldCustomer.groupBy({ by: ["result"], where, _count: true }),
+        prisma.oldCustomer.groupBy({ by: ["type"], where, _count: true }),
+        prisma.oldCustomer.count({ where: todayWhere }),
+      ]);
+      const countRest = Math.max(total - countToday, 0);
+      const actionStats = mapEmptyAction(aRows);
+      if (countRest > 0 || countToday === 0) {
+        actionStats.__none__ = (actionStats.__none__ || 0) + countRest;
+      }
+      const resultStats = groupCounts(rRows, "result");
+      const typeStats = groupCounts(tRowsAll, "type");
+      stats = { action: actionStats, result: resultStats, type: typeStats };
+    } else {
+      const [aRows, rRows, tRows] = await Promise.all([
+        prisma.oldCustomer.groupBy({ by: ["action"], where, _count: true }),
+        prisma.oldCustomer.groupBy({ by: ["result"], where, _count: true }),
+        prisma.oldCustomer.groupBy({ by: ["type"], where, _count: true }),
+      ]);
+      stats = { action: mapEmptyAction(aRows), result: groupCounts(rRows, "result"), type: groupCounts(tRows, "type") };
+    }
+
     // Build a map for fast telegram lookup
     const telegramMap = new Map(telegramContacts.map((c) => [c.id, c]));
 
@@ -193,7 +268,14 @@ export async function GET(req: NextRequest) {
     // Capture time RIGHT after database query for accurate follow-up load time
     const loadedAt = new Date();
 
-    return NextResponse.json({ customers: customersWithTelegram, total, page, limit, loadedAt: loadedAt.toISOString() });
+    return NextResponse.json({
+      customers: customersWithTelegram,
+      total,
+      page,
+      limit,
+      loadedAt: loadedAt.toISOString(),
+      stats,
+    });
   } catch (error) {
     console.error("Old Customers GET error:", error);
     return NextResponse.json({ error: "Failed to fetch customers" }, { status: 500 });

@@ -7,7 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Badge } from "@/components/ui/badge";
 import { DataTable } from "@/components/admin/DataTable";
-import { Plus, Edit, Trash2, X, Check, Clock, ToggleLeft, ToggleRight } from "lucide-react";
+import { Plus, Edit, Trash2, X, Check, Clock, ToggleLeft, ToggleRight, Tag } from "lucide-react";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import useSWR from "swr";
 
@@ -17,6 +17,7 @@ interface Promotion {
   description: string | null;
   remarks: string | null;
   imageUrl: string | null;
+  hasImage?: boolean;
   type: string;
   discount: number;
   team: string;
@@ -55,20 +56,32 @@ export default function PromotionsPage() {
     isActive: true,
   });
 
-  const handleOpenDialog = (promotion?: Promotion) => {
+  const handleOpenDialog = async (promotion?: Promotion) => {
     if (promotion) {
-      setEditingPromotion(promotion);
+      // The list response intentionally omits the multi-MB base64 image; fetch
+      // the full row so saving doesn't wipe the existing image.
+      let full = promotion;
+      try {
+        const res = await fetch(`/api/admin/promotions?id=${promotion.id}`, { credentials: "include" });
+        if (res.ok) {
+          const data = await res.json();
+          if (data.promotions?.[0]) full = data.promotions[0];
+        }
+      } catch (error) {
+        console.error("Failed to load full promotion:", error);
+      }
+      setEditingPromotion(full);
       setFormData({
-        title: promotion.title,
-        description: promotion.description || "",
-        remarks: promotion.remarks || "",
-        imageUrl: promotion.imageUrl || "",
-        type: promotion.type,
-        discount: promotion.discount,
-        team: promotion.team,
-        startDate: promotion.startDate.split("T")[0],
-        endDate: promotion.endDate.split("T")[0],
-        isActive: promotion.isActive,
+        title: full.title,
+        description: full.description || "",
+        remarks: full.remarks || "",
+        imageUrl: full.imageUrl || "",
+        type: full.type,
+        discount: full.discount,
+        team: full.team,
+        startDate: full.startDate.split("T")[0],
+        endDate: full.endDate.split("T")[0],
+        isActive: full.isActive,
       });
     } else {
       setEditingPromotion(null);
@@ -152,149 +165,24 @@ export default function PromotionsPage() {
     return date.toLocaleDateString("en-US", { year: "numeric", month: "short", day: "numeric" });
   };
 
-  const getStatusBadge = (promotion: Promotion) => {
-    if (promotion.isClosed) {
-      return <Badge className="bg-red-500">Closed</Badge>;
-    }
-    if (!promotion.isActive) {
-      return <Badge variant="secondary">Inactive</Badge>;
-    }
-    const now = new Date();
-    const startDate = new Date(promotion.startDate);
-    const endDate = new Date(promotion.endDate);
-    if (now < startDate) {
-      return <Badge className="bg-blue-500">Upcoming</Badge>;
-    }
-    if (now > endDate) {
-      return <Badge variant="secondary">Expired</Badge>;
-    }
-    return <Badge className="bg-green-500">Active</Badge>;
-  };
-
-  const getTeamBadge = (team: string) => {
-    const colors: Record<string, string> = {
-      KING88: "bg-purple-500",
-      SKY24: "bg-blue-500",
-      B88: "bg-orange-500",
-    };
-    return <Badge className={colors[team] || "bg-gray-500"}>{team}</Badge>;
-  };
-
-  const columns = [
-    {
-      key: "image",
-      label: "Image",
-      render: (promotion: Promotion) => (
-        <button
-          onClick={() => router.push(`/admin/promotions/${promotion.id}`)}
-          className="hover:opacity-80 transition-opacity"
-        >
-          {promotion.imageUrl ? (
-            <img src={promotion.imageUrl} alt={promotion.title} className="w-12 h-12 rounded-lg object-cover" />
-          ) : (
-            <div className="w-12 h-12 rounded-lg bg-slate-200" />
-          )}
-        </button>
-      ),
-    },
-    {
-      key: "title",
-      label: "Title",
-      render: (promotion: Promotion) => (
-        <button
-          onClick={() => router.push(`/admin/promotions/${promotion.id}`)}
-          className="text-left hover:text-purple-600 transition-colors font-medium"
-        >
-          {promotion.title}
-        </button>
-      ),
-    },
-    { key: "type", label: "Type" },
-    {
-      key: "team",
-      label: "Team",
-      render: (promotion: Promotion) => getTeamBadge(promotion.team),
-    },
-    {
-      key: "discount",
-      label: "Discount",
-      render: (promotion: Promotion) =>
-        promotion.type === "DISCOUNT" ? `${promotion.discount}%` : `$${promotion.discount}`,
-    },
-    {
-      key: "dates",
-      label: "Period",
-      render: (promotion: Promotion) => (
-        <div className="flex items-center gap-1 text-sm">
-          <Clock className="w-3 h-3" />
-          {formatDate(promotion.startDate)} - {formatDate(promotion.endDate)}
-        </div>
-      ),
-    },
-    {
-      key: "status",
-      label: "Status",
-      render: (promotion: Promotion) => getStatusBadge(promotion),
-    },
-    {
-      key: "remarks",
-      label: "Remarks",
-      render: (promotion: Promotion) => (
-        <span className="text-sm text-gray-500 truncate max-w-[150px] block" title={promotion.remarks || ""}>
-          {promotion.remarks || "-"}
-        </span>
-      ),
-    },
-    {
-      key: "actions",
-      label: "Actions",
-      render: (promotion: Promotion) => (
-        <div className="flex items-center gap-2">
-          <button
-            onClick={() => handleToggleActive(promotion)}
-            className="p-1 hover:bg-slate-100 rounded"
-            title={promotion.isActive ? "Deactivate" : "Activate"}
-          >
-            {promotion.isActive ? (
-              <ToggleRight className="w-5 h-5 text-green-600" />
-            ) : (
-              <ToggleLeft className="w-5 h-5 text-slate-400" />
-            )}
-          </button>
-          <button
-            onClick={() => handleClosePromotion(promotion)}
-            className="p-1 hover:bg-slate-100 rounded"
-            title={promotion.isClosed ? "Reopen" : "Close"}
-          >
-            {promotion.isClosed ? (
-              <Check className="w-5 h-5 text-green-600" />
-            ) : (
-              <X className="w-5 h-5 text-red-500" />
-            )}
-          </button>
-          <button
-            onClick={() => handleOpenDialog(promotion)}
-            className="p-1 hover:bg-slate-100 rounded"
-            title="Edit"
-          >
-            <Edit className="w-4 h-4" />
-          </button>
-        </div>
-      ),
-    },
-  ];
-
   return (
-    <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-2xl font-bold text-[#233446]">Promotions</h1>
-          <p className="text-[#868D9E] mt-1">Manage your marketing promotions</p>
+    <div className="space-y-4">
+      <div className="flex items-center justify-between flex-wrap gap-3">
+        <div className="flex items-center gap-3">
+          <div className="w-11 h-11 rounded-2xl bg-[#F6F3FE] border border-[#E8DFFB] flex items-center justify-center shadow-[0_4px_14px_rgba(124,77,241,0.10)]">
+            <Tag style={{ width: 20, height: 20, color: "#7C4DF1" }} />
+          </div>
+          <div>
+            <h1 className="text-[20px] font-bold text-[#1A1D27] leading-tight">Promotions</h1>
+            <p className="text-[12.5px] text-[#8A8FA3] mt-0.5">Manage your marketing promotions</p>
+          </div>
         </div>
-        <div className="flex items-center gap-4">
+        <div className="flex items-center gap-3">
           <Select value={filterTeam} onValueChange={(value) => setFilterTeam(value || "all")}>
-            <SelectTrigger style={{ width: 160 }}>
-              <SelectValue placeholder="Filter by team" />
+            <SelectTrigger style={{ width: 160 }} className="rounded-xl" >
+              <SelectValue placeholder="Filter by team">
+                {filterTeam !== "all" ? filterTeam : "All Teams"}
+              </SelectValue>
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="all">All Teams</SelectItem>
@@ -305,8 +193,8 @@ export default function PromotionsPage() {
           </Select>
           <Button
             onClick={() => handleOpenDialog()}
-            className="h-10 rounded-lg text-white font-medium transition-all hover:opacity-90"
-            style={{ background: "linear-gradient(135deg, #6D41D7 0%, #8B5CF6 100%)" }}
+            className="h-10 rounded-xl text-white font-semibold transition-all shadow-[0_6px_18px_rgba(124,77,241,0.28)] hover:shadow-[0_8px_22px_rgba(124,77,241,0.36)] hover:opacity-95"
+            style={{ background: "linear-gradient(135deg, #7C4DF1 0%, #9B7CF6 100%)" }}
           >
             <Plus className="w-4 h-4 mr-2" />
             Add Promotion
@@ -316,36 +204,158 @@ export default function PromotionsPage() {
 
       {isLoading ? (
         <div className="flex items-center justify-center h-96">
-          <div className="animate-spin rounded-full h-12 w-12 border-4 border-[#6D41D7] border-t-transparent" />
+          <div className="animate-spin rounded-full h-11 w-11 border-[3px] border-[#7C4DF1]/25 border-t-[#7C4DF1]" />
+        </div>
+      ) : filteredPromotions.length === 0 ? (
+        <div className="bg-white rounded-2xl border border-[#EAEBF1] flex flex-col items-center justify-center py-16 text-center">
+          <div className="w-14 h-14 rounded-2xl bg-[#F6F3FE] border border-[#E8DFFB] flex items-center justify-center mb-4">
+            <Tag style={{ width: 24, height: 24, color: "#B9A6F3" }} />
+          </div>
+          <p className="text-[13.5px] font-medium text-[#5A6072]">No promotions yet</p>
+          <p className="text-[12px] text-[#A0A4B6] mt-1">Marketing promotions for your campaigns appear here</p>
         </div>
       ) : (
-        <DataTable
-          data={filteredPromotions}
-          columns={columns}
-          onEdit={handleOpenDialog}
-          onDelete={async (promotion) => {
-            if (confirm(`Delete promotion "${promotion.title}"?`)) {
-              try {
-                const res = await fetch(`/api/admin/promotions?id=${promotion.id}`, {
-                  method: "DELETE",
-                  credentials: "include",
-                });
-                if (res.ok) {
-                  mutate();
-                } else {
-                  const data = await res.json();
-                  alert(data.error || "Failed to delete promotion");
-                }
-              } catch (error) {
-                console.error("Delete error:", error);
-                alert("Failed to delete promotion");
-              }
-            }
-          }}
-        />
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+          {filteredPromotions.map((promotion) => {
+            const teamColor = promotion.team === "KING88" ? "#9333EA" : promotion.team === "SKY24" ? "#3B82F6" : "#F97316";
+            const closed = promotion.isClosed;
+            const inactive = !promotion.isActive;
+            const now = new Date();
+            const sDate = new Date(promotion.startDate);
+            const eDate = new Date(promotion.endDate);
+            const upcoming = !closed && !inactive && now < sDate;
+            const expired = !closed && !inactive && now > eDate;
+            const running = !closed && !inactive && !upcoming && !expired;
+            const status = closed
+              ? { label: "Closed", bg: "#FDF0F0", bd: "#F5D5D5", fg: "#C43E3E" }
+              : upcoming
+              ? { label: "Upcoming", bg: "#EFF5FE", bd: "#D5E2F5", fg: "#2563EB" }
+              : running
+              ? { label: "Active", bg: "#EAF7EF", bd: "#C9EDD5", fg: "#15803D" }
+              : { label: "Expired", bg: "#F5F6FA", bd: "#EAEBF1", fg: "#5A6072" };
+            return (
+              <div
+                key={promotion.id}
+                className="group bg-white rounded-2xl border border-[#EAEBF1] p-4 shadow-[0_1px_3px_rgba(15,20,40,0.05)] hover:border-[#E0D5FB] hover:shadow-[0_10px_28px_-12px_rgba(124,77,241,0.20)] transition-all"
+              >
+                <div className="flex items-start gap-3">
+                  <button
+                    onClick={() => router.push(`/admin/promotions/${promotion.id}`)}
+                    className="w-14 h-14 rounded-xl flex items-center justify-center overflow-hidden flex-shrink-0 bg-slate-100 transition-transform group-hover:scale-105"
+                    title="Open promotion"
+                  >
+                    {promotion.hasImage ? (
+                      <img src={`/api/admin/promotions/image?id=${promotion.id}`} alt={promotion.title} className="w-full h-full object-cover" />
+                    ) : (
+                      <Tag style={{ width: 22, height: 22, color: "#9BA0B2" }} />
+                    )}
+                  </button>
+                  <div className="flex-1 min-w-0">
+                    <button
+                      onClick={() => router.push(`/admin/promotions/${promotion.id}`)}
+                      className="text-left text-[14px] font-semibold text-[#1A1D27] hover:text-[#6535C8] transition-colors truncate max-w-full block"
+                    >
+                      {promotion.title}
+                    </button>
+                    <div className="flex items-center gap-1.5 mt-1.5 flex-wrap">
+                      <span
+                        className="text-[9.5px] px-1.5 py-0.5 rounded-md font-bold uppercase tracking-wider"
+                        style={{ background: `${teamColor}12`, border: `1px solid ${teamColor}2E`, color: teamColor }}
+                      >
+                        {promotion.team}
+                      </span>
+                      <span
+                        className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10.5px] font-semibold"
+                        style={{ background: status.bg, border: `1px solid ${status.bd}`, color: status.fg }}
+                      >
+                        <span className="w-1.5 h-1.5 rounded-full" style={{ background: status.fg }} />
+                        {status.label}
+                      </span>
+                    </div>
+                  </div>
+                  <div className="text-right flex-shrink-0">
+                    <span className="text-[17px] font-bold tabular-nums text-[#6535C8] leading-none block">
+                      {promotion.type === "DISCOUNT" ? `${promotion.discount}%` : `$${promotion.discount}`}
+                    </span>
+                    <p className="text-[10px] text-[#8A8FA3] mt-0.5">
+                      {promotion.type === "DISCOUNT" ? "discount" : "credit"}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-1.5 mt-3 pt-3 border-t border-[#F1F2F6] text-[11px] text-[#8A8FA3]">
+                  <Clock style={{ width: 13, height: 13, color: "#9BA0B2" }} />
+                  {formatDate(promotion.startDate)} – {formatDate(promotion.endDate)}
+                </div>
+
+                <div className="flex items-center justify-between mt-3">
+                  <span className="text-[10.5px] text-[#A0A4B6] truncate max-w-[55%]" title={promotion.remarks || ""}>
+                    {promotion.remarks || "No remarks"}
+                  </span>
+                  <div className="flex items-center gap-0.5">
+                    <button
+                      onClick={() => handleToggleActive(promotion)}
+                      className="p-1.5 hover:bg-[#F3F4F8] rounded-lg transition-colors"
+                      title={promotion.isActive ? "Deactivate" : "Activate"}
+                    >
+                      {promotion.isActive ? (
+                        <ToggleRight className="w-5 h-5 text-green-600" />
+                      ) : (
+                        <ToggleLeft className="w-5 h-5 text-slate-400" />
+                      )}
+                    </button>
+                    <button
+                      onClick={() => handleClosePromotion(promotion)}
+                      className="p-1.5 hover:bg-[#F3F4F8] rounded-lg transition-colors"
+                      title={promotion.isClosed ? "Reopen" : "Close"}
+                    >
+                      {promotion.isClosed ? (
+                        <Check className="w-5 h-5 text-green-600" />
+                      ) : (
+                        <X className="w-5 h-5 text-red-500" />
+                      )}
+                    </button>
+                    <button
+                      onClick={() => handleOpenDialog(promotion)}
+                      className="p-1.5 hover:bg-[#F6F3FE] rounded-lg transition-colors"
+                      title="Edit"
+                    >
+                      <Edit className="w-4 h-4 text-[#5A6072]" />
+                    </button>
+                    <button
+                      onClick={async () => {
+                        if (confirm(`Delete promotion "${promotion.title}"?`)) {
+                          try {
+                            const res = await fetch(`/api/admin/promotions?id=${promotion.id}`, {
+                              method: "DELETE",
+                              credentials: "include",
+                            });
+                            if (res.ok) {
+                              mutate();
+                            } else {
+                              const data = await res.json();
+                              alert(data.error || "Failed to delete promotion");
+                            }
+                          } catch (error) {
+                            console.error("Delete error:", error);
+                            alert("Failed to delete promotion");
+                          }
+                        }
+                      }}
+                      className="p-1.5 hover:bg-[#FFF0F0] rounded-lg transition-colors"
+                      title="Delete"
+                    >
+                      <Trash2 className="w-4 h-4 text-red-500" />
+                    </button>
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+        </div>
       )}
 
-      {/* Add/Edit Promotion Dialog */}
+            {/* Add/Edit Promotion Dialog */}
       <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
         <DialogContent>
           <DialogHeader>

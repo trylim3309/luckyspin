@@ -60,12 +60,6 @@ export default function DashboardPage() {
 
   return (
     <div className="space-y-6">
-      {/* Page Header */}
-      <div>
-        <h1 className="text-[22px] font-bold text-[#212529]">Customer Dashboard</h1>
-        <p className="text-[14px] text-[#6B7280] mt-1">Track your sales team performance</p>
-      </div>
-
       {/* Summary Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
         <div className="bg-white rounded-xl border border-[#E2E8F0] p-5 shadow-sm">
@@ -157,82 +151,126 @@ export default function DashboardPage() {
       )}
 
       {/* Agent Leaderboard */}
-      <div className="bg-white rounded-xl border border-[#E2E8F0] overflow-hidden shadow-sm">
-        <div className="px-5 py-4 border-b border-[#E2E8F0] flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <h2 className="text-[16px] font-semibold text-[#495057]">Sales Agent Leaderboard</h2>
+      <div className="bg-white rounded-2xl border border-[#EAEBF1] overflow-hidden shadow-[0_1px_2px_rgba(15,20,40,0.04)]">
+        <div className="px-5 py-4 border-b border-[#EAEBF1] flex items-center justify-between flex-wrap gap-2">
+          <div className="flex items-center gap-3">
+            <div className="w-9 h-9 rounded-xl bg-[#F6F3FE] border border-[#E8DFFB] flex items-center justify-center">
+              <Medal className="w-4.5 h-4.5" style={{ width: 18, height: 18, color: "#7C4DF1" }} />
+            </div>
+            <div>
+              <h2 className="text-[15px] font-semibold text-[#1A1D27] leading-tight">Sales Agent Leaderboard</h2>
+              <p className="text-[11px] text-[#8A8FA3] mt-0.5">Ranked by total customers</p>
+            </div>
             {selectedTeam && (
-              <Badge style={{ backgroundColor: TEAM_COLORS[selectedTeam as Team], color: "#fff" }}>
+              <Badge
+                style={{
+                  backgroundColor: `${TEAM_COLORS[selectedTeam as Team]}12`,
+                  color: TEAM_COLORS[selectedTeam as Team],
+                  border: `1px solid ${TEAM_COLORS[selectedTeam as Team]}2E`,
+                }}
+              >
                 {selectedTeam}
               </Badge>
             )}
           </div>
-          <span className="text-[11px] text-[#6B7280] bg-[#F4F5F7] px-2 py-1 rounded-full">
-            Ranked by total customers
-          </span>
         </div>
-        <div className="p-5">
+        <div className="p-4">
           {safeData.agentStats.length > 0 ? (
-            <div className="space-y-3">
-              {safeData.agentStats.map((agent, index) => (
-                <div
-                  key={agent.id}
-                  className="flex items-center gap-4 p-4 rounded-xl bg-[#F8F9FA] hover:bg-[#F4F5F7] transition-all"
-                >
+            <div className="space-y-2.5">
+              {safeData.agentStats.map((agent, index) => {
+                const maxCount = Math.max(...safeData.agentStats.map(a => a.totalCustomers), 1);
+                const rankStyles = [
+                  { bg: "linear-gradient(135deg, #FFC94A 0%, #FFDf7E 100%)", tint: "#FFB90F" },
+                  { bg: "linear-gradient(135deg, #C7CCDA 0%, #DDE1EA 100%)", tint: "#9AA0B2" },
+                  { bg: "linear-gradient(135deg, #DDA15E 0%, #EDBE8E 100%)", tint: "#B77A2C" },
+                ];
+                const rank = rankStyles[index];
+                return (
                   <div
-                    className="w-10 h-10 rounded-xl flex items-center justify-center text-[14px] font-bold text-white shadow-md"
-                    style={{
-                      background:
-                        index === 0
-                          ? "linear-gradient(135deg, #FFB90F 0%, #FFD54F 100%)"
-                          : index === 1
-                          ? "linear-gradient(135deg, #9E9E9E 0%, #BDBDBD 100%)"
-                          : index === 2
-                          ? "linear-gradient(135deg, #CD7F32 0%, #DDA15E 100%)"
-                          : "linear-gradient(135deg, #6D41D7 0%, #9B7CF4 100%)",
-                    }}
+                    key={agent.id}
+                    className="group flex items-center gap-3.5 px-4 py-3 rounded-xl border border-[#EFF1F5] bg-white hover:border-[#E0D5FB] hover:shadow-[0_6px_20px_-8px_rgba(124,77,241,0.18)] transition-all"
                   >
-                    {index === 0 ? (
-                      <Medal className="w-5 h-5" style={{ color: "#B8860B" }} />
-                    ) : index === 1 ? (
-                      <Medal className="w-5 h-5" style={{ color: "#808080" }} />
-                    ) : index === 2 ? (
-                      <Medal className="w-5 h-5" style={{ color: "#8B4513" }} />
-                    ) : (
-                      index + 1
-                    )}
-                  </div>
-                  <div className="flex-1">
-                    <div className="flex items-center gap-2">
-                      <p className="text-[14px] font-semibold text-[#495057]">{agent.fullName || agent.name}</p>
-                      <Badge variant="outline" className="text-[10px]">{agent.role}</Badge>
-                      <div className="flex gap-1">
-                        {agent.teams.map((t) => (
-                          <span
-                            key={t}
-                            className="text-[10px] px-1.5 py-0.5 rounded font-bold text-white"
-                            style={{ backgroundColor: TEAM_COLORS[t as Team] || "#6B7280" }}
-                          >
-                            {t}
-                          </span>
-                        ))}
+                    {/* Rank chip */}
+                    <div
+                      className="w-9 h-9 rounded-[10px] flex items-center justify-center flex-shrink-0 transition-transform group-hover:scale-105"
+                      style={{
+                        background:
+                          index === 0 ? rank!.bg :
+                          index === 1 ? rank!.bg :
+                          index === 2 ? rank!.bg :
+                          "#F3F4F8",
+                        color: index < 3 ? "transparent" : "#5A6072",
+                      }}
+                    >
+                      {index === 0 ? (
+                        <Medal className="w-4.5 h-4.5" style={{ width: 18, height: 18, color: "#B8860B" }} />
+                      ) : index === 1 ? (
+                        <Medal className="w-4.5 h-4.5" style={{ width: 18, height: 18, color: "#808080" }} />
+                      ) : index === 2 ? (
+                        <Medal className="w-4.5 h-4.5" style={{ width: 18, height: 18, color: "#8B4513" }} />
+                      ) : (
+                        <span className="text-[13px] font-bold">{index + 1}</span>
+                      )}
+                    </div>
+
+                    {/* Identity */}
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-center gap-2 flex-wrap min-w-0">
+                        <p className="text-[13.5px] font-semibold text-[#1A1D27] truncate max-w-full">
+                          {agent.fullName || agent.name}
+                        </p>
+                        <span className="text-[10px] px-1.5 py-0.5 rounded-md bg-[#F3F4F8] border border-[#EAEBF1] text-[#5A6072] font-medium uppercase tracking-wide">
+                          {agent.role}
+                        </span>
+                        <div className="flex gap-1">
+                          {agent.teams.map((t) => {
+                            const color = TEAM_COLORS[t as Team] || "#6B7280";
+                            return (
+                              <span
+                                key={t}
+                                className="text-[9.5px] px-1.5 py-[1.5px] rounded-md font-bold"
+                                style={{
+                                  backgroundColor: `${color}12`,
+                                  border: `1px solid ${color}2E`,
+                                  color,
+                                }}
+                              >
+                                {t}
+                              </span>
+                            );
+                          })}
+                        </div>
+                      </div>
+                      {/* relative volume bar */}
+                      <div className="h-1 rounded-full bg-[#F3F4F8] mt-2 max-w-[260px] overflow-hidden">
+                        <div
+                          className="h-full rounded-full transition-all"
+                          style={{
+                            width: `${Math.max((agent.totalCustomers / maxCount) * 100, 2)}%`,
+                            background: index === 0
+                              ? "linear-gradient(90deg, #FFD54F, #FFB90F)"
+                              : "linear-gradient(90deg, #9B7CF4, #7C4DF1)",
+                          }}
+                        />
                       </div>
                     </div>
+
+                    {/* Count */}
+                    <div className="text-right flex-shrink-0">
+                      <span className="text-[19px] font-bold tabular-nums text-[#6535C8]">{agent.totalCustomers}</span>
+                      <p className="text-[10.5px] text-[#8A8FA3] leading-tight">customers</p>
+                    </div>
                   </div>
-                  <div className="text-right">
-                    <span className="text-[20px] font-bold text-[#6D41D7]">{agent.totalCustomers}</span>
-                    <p className="text-[11px] text-[#6B7280]">customers</p>
-                  </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
           ) : (
             <div className="flex flex-col items-center justify-center py-12 text-center">
-              <div className="w-16 h-16 rounded-full bg-[#F4F5F7] flex items-center justify-center mb-4">
-                <Users className="w-8 h-8 text-[#E2E8E0]" />
+              <div className="w-14 h-14 rounded-2xl bg-[#F6F3FE] border border-[#E8DFFB] flex items-center justify-center mb-4">
+                <Users style={{ width: 24, height: 24, color: "#B9A6F3" }} />
               </div>
-              <p className="text-[14px] text-[#6B7280]">No customer data yet</p>
-              <p className="text-[12px] text-[#A0A0B2] mt-1">Customer stats will appear here</p>
+              <p className="text-[13.5px] font-medium text-[#5A6072]">No customer data yet</p>
+              <p className="text-[12px] text-[#A0A4B6] mt-1">Customer stats will appear here</p>
             </div>
           )}
         </div>

@@ -64,8 +64,10 @@ export async function GET(req: NextRequest) {
     const today = new Date();
     today.setHours(0, 0, 0, 0);
 
-    // Fetch active condition, all daily spins, and all spin results in parallel
-    const [users, total, dailySpins, allSpinResults, activeCondition] = await Promise.all([
+    // Fetch active condition, today's daily spins, and per-user lifetime spin
+    // counts — all in parallel. Lifetime counts use an aggregation (one row per
+    // user) instead of shipping every spin result that has ever existed.
+    const [users, total, dailySpins, spinCountsByUser, activeCondition] = await Promise.all([
       prisma.user.findMany({
         where,
         orderBy: { createdAt: "desc" },
@@ -77,8 +79,9 @@ export async function GET(req: NextRequest) {
       prisma.dailySpinCount.findMany({
         where: { date: today },
       }),
-      prisma.spinResult.findMany({
-        select: { userId: true },
+      prisma.spinResult.groupBy({
+        by: ["userId"],
+        _count: { userId: true },
       }),
       prisma.spinCondition.findFirst({
         where: { isActive: true },
@@ -88,10 +91,10 @@ export async function GET(req: NextRequest) {
 
     const dailySpinMap = new Map(dailySpins.map(ds => [ds.userId, ds.spinCount]));
 
-    // Count lifetime spins per user
+    // Lifetime spins per user (one aggregated row per user)
     const lifetimeSpinMap = new Map<string, number>();
-    for (const result of allSpinResults) {
-      lifetimeSpinMap.set(result.userId, (lifetimeSpinMap.get(result.userId) || 0) + 1);
+    for (const row of spinCountsByUser) {
+      lifetimeSpinMap.set(row.userId, row._count.userId);
     }
 
     const usersWithSpinsLeft = users.map(user => {

@@ -27,11 +27,37 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ promotions: promotion ? [promotion] : [] });
     }
 
+    // The list must not ship multi-MB base64 images: promotions carry up to
+    // ~3 MB of base64 each, which made this 9-row list an ~9 MB download.
+    // Images are served through /api/admin/promotions/image?id= (ETag+304) and
+    // the edit dialog fetches the full row by id before saving.
     const promotions = await prisma.promotion.findMany({
       orderBy: { createdAt: "desc" },
+      select: {
+        id: true,
+        title: true,
+        description: true,
+        remarks: true,
+        type: true,
+        discount: true,
+        team: true,
+        startDate: true,
+        endDate: true,
+        isActive: true,
+        isClosed: true,
+        createdAt: true,
+        updatedAt: true,
+      },
     });
 
-    return NextResponse.json({ promotions });
+    // Tiny probe query so the UI knows which rows have images without
+    // transferring any image bytes.
+    const imagePresence = await prisma.$queryRaw<{ id: string; hasImage: boolean }[]>`
+      SELECT id, ("imageUrl" IS NOT NULL AND length("imageUrl") > 0) AS "hasImage" FROM "Promotion"`;
+    const hasImageMap = new Map(imagePresence.map(r => [r.id, r.hasImage]));
+    const promotionsWithFlags = promotions.map(p => ({ ...p, hasImage: hasImageMap.get(p.id) ?? false }));
+
+    return NextResponse.json({ promotions: promotionsWithFlags });
   } catch (error) {
     console.error("Promotions GET error:", error);
     return NextResponse.json({ error: "Failed to fetch promotions" }, { status: 500 });
