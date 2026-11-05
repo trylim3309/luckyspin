@@ -235,9 +235,9 @@ export default function ConditionsPage() {
             <Settings style={{ width: 20, height: 20, color: "#7C4DF1" }} />
           </div>
           <div>
-            <h1 className="text-[20px] font-bold text-[#1A1D27] leading-tight">Spin Rules</h1>
+            <h1 className="text-[20px] font-bold text-[#1A1D27] leading-tight">Conditions</h1>
             <p className="text-[12.5px] text-[#8A8FA3] mt-0.5">
-              Each game's own spin budget and limits — pick a game tab above to edit its rules
+              Each game's own conditions — pick a game tab above to edit its rules
             </p>
           </div>
         </div>
@@ -369,8 +369,8 @@ export default function ConditionsPage() {
           <div className="w-14 h-14 rounded-2xl bg-[#F6F3FE] border border-[#E8DFFB] flex items-center justify-center mb-4">
             <Settings style={{ width: 24, height: 24, color: "#B9A6F3" }} />
           </div>
-          <p className="text-[13.5px] font-medium text-[#5A6072]">No rules rows yet</p>
-          <p className="text-[12px] text-[#A0A4B6] mt-1">Game rules appear here; create games in Games Management</p>
+          <p className="text-[13.5px] font-medium text-[#5A6072]">No conditions yet</p>
+          <p className="text-[12px] text-[#A0A4B6] mt-1">Each game's conditions appear here; create games in Games Management</p>
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
