@@ -41,10 +41,12 @@ export default function PrizesPage() {
     pool === "__all" ? "/api/admin/prizes" : `/api/admin/prizes?promotion=${encodeURIComponent(pool)}`,
     fetcher
   );
-  const { data: promotionsData } = useSWR<{ promotions: Array<{ id: string; title: string; gameType: string | null }> }>(
+  const { data: promotionsData } = useSWR<{ promotions: Array<{ id: string; title: string; gameType: string | null; _count?: { prizes: number } }> }>(
     "/api/admin/promotions",
     fetcher
   );
+  // Tab count badges: per-game from the promotions list, global from a tiny dedicated fetch
+  const { data: globalPoolData } = useSWR<{ prizes: Prize[] }>("/api/admin/prizes?promotion=global", fetcher);
   const gamePromotions = (promotionsData?.promotions || []).filter(p => p.gameType);
   const prizes = data?.prizes || [];
 
@@ -157,21 +159,51 @@ export default function PrizesPage() {
             </p>
           </div>
         </div>
-        <div className="flex items-center gap-3">
-          <Select value={pool} onValueChange={(value) => setPool(value || "__all")}>
-            <SelectTrigger style={{ width: 220 }} className="rounded-xl">
-              <SelectValue placeholder="Prize pool">
-                {pool === "__all" ? "All pools" : pool === "global" ? "Global Wheel" : gamePromotions.find(p => p.id === pool)?.title || "Pool"}
-              </SelectValue>
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="__all">All pools</SelectItem>
-              <SelectItem value="global">Global Wheel</SelectItem>
-              {gamePromotions.map((p) => (
-                <SelectItem key={p.id} value={p.id}>{p.title}</SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+        <div className="flex items-center gap-3 flex-wrap">
+          {/* Pool tabs: All / Global Wheel / each game */}
+          <div className="flex items-center bg-[#F4F5F7] rounded-lg p-1 flex-wrap">
+            <button
+              onClick={() => setPool("__all")}
+              className={`px-3 py-1.5 rounded-md text-[12.5px] font-medium transition-all ${
+                pool === "__all" ? "bg-white text-[#6D41D7] shadow-sm" : "text-[#6B7280] hover:text-[#495057]"
+              }`}
+            >
+              All
+            </button>
+            <button
+              onClick={() => setPool("global")}
+              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-[12.5px] font-medium transition-all ${
+                pool === "global" ? "bg-white text-[#6D41D7] shadow-sm" : "text-[#6B7280] hover:text-[#495057]"
+              }`}
+            >
+              🎰 Classic Wheel (Global)
+              <span
+                className={`text-[10.5px] px-1.5 py-0.5 rounded-full font-semibold ${
+                  pool === "global" ? "bg-[#F0EAFE] text-[#6D41D7]" : "bg-[#E9EAF0] text-[#8A8FA3]"
+                }`}
+              >
+                {(globalPoolData?.prizes || []).length}
+              </span>
+            </button>
+            {gamePromotions.map((p) => (
+              <button
+                key={p.id}
+                onClick={() => setPool(p.id)}
+                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-[12.5px] font-medium transition-all ${
+                  pool === p.id ? "bg-white text-[#6D41D7] shadow-sm" : "text-[#6B7280] hover:text-[#495057]"
+                }`}
+              >
+                {p.title}
+                <span
+                  className={`text-[10.5px] px-1.5 py-0.5 rounded-full font-semibold ${
+                    pool === p.id ? "bg-[#F0EAFE] text-[#6D41D7]" : "bg-[#E9EAF0] text-[#8A8FA3]"
+                  }`}
+                >
+                  {p._count?.prizes ?? 0}
+                </span>
+              </button>
+            ))}
+          </div>
           <Button
           onClick={() => handleOpenDialog()}
           className="h-10 rounded-xl text-white font-semibold transition-all shadow-[0_6px_18px_rgba(124,77,241,0.28)] hover:shadow-[0_8px_22px_rgba(124,77,241,0.36)] hover:opacity-95"
