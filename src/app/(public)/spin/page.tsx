@@ -40,14 +40,18 @@ export default function SpinPage() {
     lastResultRef.current = lastResult;
   }, [lastResult]);
 
+  const [classicSlug, setClassicSlug] = useState<string | null>(null);
+  const classicSlugRef = useRef<string | null>(null);
+  useEffect(() => { classicSlugRef.current = classicSlug; }, [classicSlug]);
+
   useEffect(() => {
-    fetch("/api/prizes")
+    // Team-aware classic wheel: the player's own team prize pool
+    fetch("/api/prizes/classic", { credentials: "include" })
       .then((res) => res.json())
       .then((data) => {
         if (data.prizes && data.prizes.length > 0) {
-          // Only take active prizes (allow all types for demo)
-          const activePrizes = data.prizes.filter((p: any) => p.isActive);
-          setPrizes(activePrizes.length > 0 ? activePrizes : data.prizes.slice(0, 7));
+          setPrizes(data.prizes);
+          setClassicSlug(data.promotion?.slug || null);
         } else {
           // Fallback prizes if API returns empty
           setPrizes([
@@ -78,8 +82,9 @@ export default function SpinPage() {
       .then((data) => {
         if (data.user) {
           setUser(data.user);
-          // Fetch remaining spins from database
-          fetch("/api/spin/remaining")
+          // Fetch remaining spins from database (team classic pool when known)
+          const q = classicSlugRef.current ? `?promotion=${encodeURIComponent(classicSlugRef.current)}` : "";
+          fetch(`/api/spin/remaining${q}`)
             .then((res) => res.json())
             .then((spinData) => {
               if (spinData.remaining !== undefined) {
@@ -107,7 +112,12 @@ export default function SpinPage() {
     setLastResult(null);
 
     try {
-      const res = await fetch("/api/spin", { method: "POST", credentials: "include" });
+      const res = await fetch("/api/spin", {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(classicSlugRef.current ? { promotionSlug: classicSlugRef.current } : {}),
+      });
       const data = await res.json();
 
       if (data.error) {
@@ -160,7 +170,8 @@ export default function SpinPage() {
       setShowPopup(true);
     }
     // Refetch accurate remaining spins from database
-    fetch("/api/spin/remaining", { credentials: "include" })
+    const q = classicSlugRef.current ? `?promotion=${encodeURIComponent(classicSlugRef.current)}` : "";
+    fetch(`/api/spin/remaining${q}`, { credentials: "include" })
       .then((res) => res.json())
       .then((data) => {
         if (data.remaining !== undefined) {

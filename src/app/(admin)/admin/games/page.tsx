@@ -66,13 +66,6 @@ export default function GamesAdminPage() {
     (controlsData?.controls || []).some(c => c.isActive && c.promotionId === gameId);
   const activeConditions = (conditionsData?.conditions || []).filter(c => c.isActive);
 
-  // Classic (global) wheel stats — it is a game too, shown as a special card
-  const { data: classicData } = useSWR<{ classicWheel: { prizes: number; spins: number; players: number } }>(
-    "/api/admin/classic-wheel",
-    fetcher
-  );
-  const classic = classicData?.classicWheel;
-
   const games = (data?.promotions || []).filter(p => p.gameType);
 
   const [filterTeam, setFilterTeam] = useState<string>("all");
@@ -257,7 +250,7 @@ export default function GamesAdminPage() {
         <div className="flex items-center justify-center h-96">
           <div className="animate-spin rounded-full h-11 w-11 border-[3px] border-[#7C4DF1]/25 border-t-[#7C4DF1]" />
         </div>
-      ) : filteredGames.length === 0 && !classic ? (
+      ) : filteredGames.length === 0 ? (
         <div className="bg-white rounded-xl border border-[#EAEBF1] flex flex-col items-center justify-center py-16 text-center shadow-sm">
           <div className="w-16 h-16 rounded-full bg-[#F4F5F7] flex items-center justify-center mb-4">
             <Dices className="w-8 h-8 text-[#E2E8F0]" />
@@ -277,77 +270,6 @@ export default function GamesAdminPage() {
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
-          {/* Classic (global) wheel — not a promotion row, but it is a game */}
-          {classic && (
-            <div className="bg-white rounded-xl border border-[#EAEBF1] overflow-hidden shadow-sm hover:shadow-md transition-all">
-              <div
-                className="h-20 flex items-center justify-between px-5"
-                style={{ background: "linear-gradient(135deg, #374151 0%, #6B7280 100%)" }}
-              >
-                <div className="flex items-center gap-3 min-w-0">
-                  <span className="text-3xl">🎰</span>
-                  <div className="min-w-0">
-                    <p className="text-[15px] font-bold text-white truncate">Classic Wheel</p>
-                    <p className="text-[11.5px] text-white/70">Shared fallback — all teams</p>
-                  </div>
-                </div>
-                <span
-                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold flex-shrink-0"
-                  style={{ background: "rgba(255,255,255,0.2)", color: "#fff" }}
-                >
-                  <span className="w-1.5 h-1.5 rounded-full bg-[#22C55E]" />
-                  Live
-                </span>
-              </div>
-
-              <div className="grid grid-cols-3 divide-x divide-[#F1F2F6] border-b border-[#F1F2F6]">
-                <div className="px-3 py-3 text-center">
-                  <p className="text-[16px] font-bold text-[#212529] tabular-nums leading-tight">{classic.prizes}</p>
-                  <p className="text-[10px] text-[#8A8FA3] uppercase tracking-wide mt-0.5">Prizes</p>
-                </div>
-                <div className="px-3 py-3 text-center">
-                  <p className="text-[16px] font-bold text-[#212529] tabular-nums leading-tight">{classic.spins}</p>
-                  <p className="text-[10px] text-[#8A8FA3] uppercase tracking-wide mt-0.5">Spins</p>
-                </div>
-                <div className="px-3 py-3 text-center">
-                  <p className="text-[16px] font-bold text-[#212529] tabular-nums leading-tight">{classic.players}</p>
-                  <p className="text-[10px] text-[#8A8FA3] uppercase tracking-wide mt-0.5">Players</p>
-                </div>
-              </div>
-
-              <div className="px-4 py-3 space-y-2.5">
-                <div className="flex items-center justify-between">
-                  <span className="text-[9.5px] px-1.5 py-0.5 rounded-md font-bold uppercase tracking-wider bg-[#F5F6FA] text-[#5A6072] border border-[#EAEBF1]">
-                    Global
-                  </span>
-                  <span className="text-[11px] text-[#8A8FA3]">No end date</span>
-                </div>
-                <a
-                  href="/spin"
-                  target="_blank"
-                  rel="noreferrer"
-                  className="flex items-center gap-1.5 text-[11.5px] text-[#6D41D7] hover:underline"
-                >
-                  <ExternalLink className="w-3 h-3" />
-                  /spin
-                </a>
-              </div>
-
-              <div className="px-4 py-3 border-t border-[#F1F2F6] flex items-center gap-1.5">
-                <Link
-                  href="/admin/prizes?pool=global"
-                  className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[12px] font-medium text-[#6B7280] hover:bg-[#F4F5F7] hover:text-[#495057] transition-colors"
-                >
-                  <Gift className="w-3.5 h-3.5" />
-                  Prizes
-                </Link>
-                <div className="flex-1" />
-                <span className="text-[10.5px] px-2 py-0.5 rounded-full font-medium bg-[#F5F6FA] text-[#5A6072] border border-[#EAEBF1]">
-                  Rules: Global spin rules
-                </span>
-              </div>
-            </div>
-          )}
           {filteredGames.map((game) => {
             const meta = TEAM_META[game.team] || { color: "#6B7280" };
             const status = gameStatus(game);
