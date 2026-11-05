@@ -438,24 +438,20 @@ export default function ConditionsPage() {
         </div>
       </div>
 
-      {/* ===== Game conditions summary cards ===== */}
-      {ownedConditions.length > 0 && (
+      {/* ===== Game conditions summary card (belongs to the selected tab) ===== */}
+      {ownCondition && (
         <div>
           <div className="flex items-center gap-2 mb-2">
-            <h2 className="text-[13.5px] font-semibold text-[#495057]">Game conditions overview</h2>
-            <span className="text-[11.5px] text-[#8A8FA3]">read-only — edit via the tabs above</span>
+            <h2 className="text-[13.5px] font-semibold text-[#495057]">Conditions of “{ownCondition.owner?.title}”</h2>
+            <span className="text-[11.5px] text-[#8A8FA3]">read-only — edit via the tab above</span>
           </div>
           <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
-            {ownedConditions.map((c) => {
+            {[ownCondition].map((c) => {
               const meta = TEAM_COLORS[c.owner?.team || ""] || "#6B7280";
-              const active = c.id === ownCondition?.id;
               return (
                 <button
                   key={c.id}
-                  onClick={() => c.owner && selectRulesTab(c.owner.id)}
-                  className={`text-left bg-white rounded-xl border p-4 shadow-sm transition-all hover:shadow-md ${
-                    active ? "border-[#6D41D7] ring-2 ring-[#6D41D7]/15" : "border-[#EAEBF1] hover:border-[#E0D5FB]"
-                  }`}
+                  className="text-left bg-white rounded-xl border border-[#EAEBF1] p-4 shadow-sm transition-all hover:shadow-md hover:border-[#E0D5FB]"
                 >
                   <div className="flex items-start justify-between gap-2">
                     <div className="flex items-center gap-2.5 min-w-0">
