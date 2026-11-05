@@ -63,8 +63,11 @@ export default function UsersPage() {
   const [isDepositDialogOpen, setIsDepositDialogOpen] = useState(false);
   const [selectedCondition, setSelectedCondition] = useState<SpinCondition | null>(null);
   const [depositSpins, setDepositSpins] = useState(0);
+  const [isDepositing, setIsDepositing] = useState(false);
+  const [depositError, setDepositError] = useState<string | null>(null);
   const [isWithdrawDialogOpen, setIsWithdrawDialogOpen] = useState(false);
   const [withdrawSpins, setWithdrawSpins] = useState(0);
+  const [isWithdrawing, setIsWithdrawing] = useState(false);
 
   const { data: usersData, isLoading, mutate } = useSWR(`/api/admin/users?search=${encodeURIComponent(search)}&page=${page}&limit=${limit}`, fetcher);
   const users = usersData?.users || [];
@@ -148,6 +151,7 @@ export default function UsersPage() {
     setIsDepositDialogOpen(true);
     setSelectedCondition(null);
     setDepositSpins(1);
+    setDepositError(null);
   };
 
   const handleRemoveSpins = (user: User) => {
@@ -157,46 +161,60 @@ export default function UsersPage() {
   };
 
   const handleDepositSpins = async () => {
-    if (!adjustingUser || depositSpins <= 0) {
-      alert("Please enter a valid number of spins");
+    if (!adjustingUser) return;
+    if (!depositSpins || depositSpins <= 0) {
+      setDepositError("Enter a valid number of spins");
       return;
     }
-    const res = await fetch("/api/admin/users", {
-      method: "PUT",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        id: adjustingUser.id,
-        totalSpins: adjustingUser.totalSpins + depositSpins,
-        transactionType: "DEPOSIT",
-        transactionAmount: depositSpins,
-        spinConditionId: selectedCondition?.id || null,
-      }),
-      credentials: "include",
-    });
-    if (res.ok) {
-      setIsDepositDialogOpen(false);
-      fetchUsers();
-    } else {
-      const data = await res.json();
-      alert(data.error || "Failed to deposit spins");
+    setIsDepositing(true);
+    setDepositError(null);
+    try {
+      const res = await fetch("/api/admin/users", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          id: adjustingUser.id,
+          totalSpins: adjustingUser.totalSpins + depositSpins,
+          transactionType: "DEPOSIT",
+          transactionAmount: depositSpins,
+          spinConditionId: selectedCondition?.id || null,
+        }),
+        credentials: "include",
+      });
+      if (res.ok) {
+        setIsDepositDialogOpen(false);
+        fetchUsers();
+      } else {
+        const data = await res.json();
+        setDepositError(data.error || "Failed to deposit spins");
+      }
+    } catch {
+      setDepositError("Network error — please try again");
+    } finally {
+      setIsDepositing(false);
     }
   };
 
   const handleWithdrawSpins = async () => {
-    if (!adjustingUser) return;
-    await fetch("/api/admin/users", {
-      method: "PUT",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        id: adjustingUser.id,
-        totalSpins: Math.max(0, adjustingUser.totalSpins - withdrawSpins),
-        transactionType: "WITHDRAW",
-        transactionAmount: withdrawSpins,
-      }),
-      credentials: "include",
-    });
-    setIsWithdrawDialogOpen(false);
-    fetchUsers();
+    if (!adjustingUser || !withdrawSpins || withdrawSpins <= 0 || withdrawSpins > adjustingUser.totalSpins) return;
+    setIsWithdrawing(true);
+    try {
+      await fetch("/api/admin/users", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          id: adjustingUser.id,
+          totalSpins: Math.max(0, adjustingUser.totalSpins - withdrawSpins),
+          transactionType: "WITHDRAW",
+          transactionAmount: withdrawSpins,
+        }),
+        credentials: "include",
+      });
+      setIsWithdrawDialogOpen(false);
+      fetchUsers();
+    } finally {
+      setIsWithdrawing(false);
+    }
   };
 
   const columns = [
@@ -416,44 +434,200 @@ export default function UsersPage() {
 
       {/* Deposit Dialog */}
       <Dialog open={isDepositDialogOpen} onOpenChange={setIsDepositDialogOpen}>
-        <DialogContent className="max-w-md">
-          <DialogHeader><DialogTitle>{t("dialogs.depositSpins")}</DialogTitle></DialogHeader>
-          <div className="space-y-4">
+        <DialogContent className="max-w-md p-0 gap-0 overflow-hidden ring-[#EAEBF1]">
+          <DialogHeader className="px-6 pt-5 pb-4 border-b border-[#F1F2F6] flex flex-row items-center gap-3 space-y-0 text-left pr-14">
+            <div className="w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0" style={{ background: "linear-gradient(135deg, #10B981, #34D399)" }}>
+              <Plus className="w-5 h-5 text-white" />
+            </div>
+            <div className="min-w-0 flex-1">
+              <DialogTitle className="text-[15px] font-bold text-[#1A1D27]">{t("dialogs.depositSpins")}</DialogTitle>
+              <p className="text-[12px] text-[#8A8FA3] mt-0.5">Add spins to the account balance</p>
+            </div>
+          </DialogHeader>
+
+          <div className="px-6 py-5 space-y-4">
+            {depositError && (
+              <div className="p-3 rounded-lg bg-[#FDF0F0] border border-[#F5D5D5] text-[12.5px] text-[#C43E3E]">
+                {depositError}
+              </div>
+            )}
+
+            {/* User summary */}
+            {adjustingUser && (
+              <div className="flex items-center gap-3 p-3.5 rounded-xl bg-[#F8F9FA] border border-[#F1F2F6]">
+                <div className="w-10 h-10 rounded-full flex items-center justify-center text-white text-[13px] font-bold flex-shrink-0" style={{ background: "linear-gradient(135deg, #7C4DF1, #9B7CF6)" }}>
+                  {(adjustingUser.firstName || adjustingUser.username).charAt(0).toUpperCase()}
+                </div>
+                <div className="min-w-0 flex-1">
+                  <p className="text-[13.5px] font-semibold text-[#1A1D27] truncate">
+                    {adjustingUser.firstName} {adjustingUser.lastName || ""}
+                  </p>
+                  <p className="text-[12px] text-[#8A8FA3] truncate">{adjustingUser.username}</p>
+                </div>
+                <div className="text-right flex-shrink-0">
+                  <p className="text-[17px] font-bold text-[#6535C8] tabular-nums leading-tight">{adjustingUser.totalSpins}</p>
+                  <p className="text-[10px] text-[#8A8FA3] uppercase tracking-[0.06em]">Current spins</p>
+                </div>
+              </div>
+            )}
+
+            {/* Condition (optional) */}
             {conditions.length > 0 && (
-              <div className="space-y-2">
-                <label className="text-sm font-medium">Select Condition (Optional)</label>
-                <select value={selectedCondition?.id || ""} onChange={(e) => { const c = conditions.find(x => x.id === e.target.value); setSelectedCondition(c || null); if (c) setDepositSpins(c.spinType === "FIXED" ? (c.maxSpins > 0 ? c.maxSpins : 1) : c.maxSpinsPerDay); }} className="w-full p-2 border rounded-md">
-                  <option value="">Select a condition...</option>
-                  {conditions.filter(c => c.isActive).map(c => (<option key={c.id} value={c.id}>{c.name} ({c.spinType === "FIXED" ? `Fixed: ${c.maxSpins || "∞"}` : `Daily: ${c.maxSpinsPerDay}/day`})</option>))}
+              <div className="space-y-1.5">
+                <label className="text-[12px] font-semibold text-[#3D4354]">
+                  Condition <span className="font-normal text-[#8A8FA3]">(optional)</span>
+                </label>
+                <select
+                  value={selectedCondition?.id || ""}
+                  onChange={(e) => {
+                    const c = conditions.find(x => x.id === e.target.value);
+                    setSelectedCondition(c || null);
+                    if (c) setDepositSpins(c.spinType === "FIXED" ? (c.maxSpins > 0 ? c.maxSpins : 1) : c.maxSpinsPerDay);
+                  }}
+                  className="w-full h-10 px-3 rounded-lg border border-[#E5E7EF] bg-white text-[13px] text-[#1A1D27] outline-none focus:border-[#7C4DF1] focus:ring-2 focus:ring-[#7C4DF1]/15 cursor-pointer transition-all"
+                >
+                  <option value="">No condition — plain deposit</option>
+                  {conditions.filter(c => c.isActive).map(c => (
+                    <option key={c.id} value={c.id}>
+                      {c.name} ({c.spinType === "FIXED" ? `Fixed: ${c.maxSpins || "∞"}` : `Daily: ${c.maxSpinsPerDay}/day`})
+                    </option>
+                  ))}
                 </select>
               </div>
             )}
-            <div className="space-y-2">
-              <label className="text-sm font-medium">Number of Spins to Add</label>
-              <Input type="number" min="1" value={depositSpins} onChange={(e) => setDepositSpins(parseInt(e.target.value) || 0)} />
-              <p className="text-xs text-slate-500">Current total: {adjustingUser?.totalSpins || 0}</p>
+
+            {/* Amount */}
+            <div className="space-y-1.5">
+              <label className="text-[12px] font-semibold text-[#3D4354]">Number of Spins to Add</label>
+              <Input
+                type="number"
+                min="1"
+                value={depositSpins}
+                onChange={(e) => { setDepositSpins(parseInt(e.target.value) || 0); setDepositError(null); }}
+                className="h-11 rounded-lg border-[#E5E7EF] text-[15px] font-semibold text-[#1A1D27]"
+              />
             </div>
+
+            {/* Quick presets */}
+            <div className="flex items-center gap-2">
+              {[1, 10, 50, 100].map((n) => (
+                <button
+                  key={n}
+                  onClick={() => setDepositSpins(n)}
+                  className={`px-3 py-1.5 rounded-lg text-[12px] font-semibold border transition-colors ${
+                    depositSpins === n
+                      ? "bg-[#EAF7EF] text-[#15803D] border-[#C9EDD5]"
+                      : "bg-white text-[#5A6072] border-[#E5E7EF] hover:bg-[#F3F4F8]"
+                  }`}
+                >
+                  +{n}
+                </button>
+              ))}
+            </div>
+
+            {/* Result preview */}
+            {adjustingUser && (
+              <div className="flex items-center justify-between px-3.5 py-2.5 rounded-lg bg-[#EAF7EF] border border-[#C9EDD5]">
+                <span className="text-[12.5px] font-medium text-[#15803D]">After deposit</span>
+                <span className="text-[14px] font-bold text-[#15803D] tabular-nums">
+                  {adjustingUser.totalSpins} → {adjustingUser.totalSpins + (depositSpins > 0 ? depositSpins : 0)}
+                </span>
+              </div>
+            )}
           </div>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setIsDepositDialogOpen(false)}>{t("dialogs.cancel")}</Button>
-            <Button onClick={handleDepositSpins} className="bg-green-600 hover:bg-green-700">{t("dialogs.deposit")}</Button>
+
+          <DialogFooter className="px-6 py-4 gap-2 bg-[#FAFAFC] border-t border-[#F1F2F6]">
+            <Button
+              variant="outline"
+              onClick={() => setIsDepositDialogOpen(false)}
+              className="h-10 rounded-xl border-[#E5E7EF] hover:bg-[#F3F4F8]"
+            >
+              {t("dialogs.cancel")}
+            </Button>
+            <Button
+              onClick={handleDepositSpins}
+              disabled={isDepositing || !depositSpins || depositSpins <= 0}
+              className="h-10 rounded-xl text-white font-semibold transition-all disabled:opacity-50 disabled:cursor-not-allowed"
+              style={{ background: "linear-gradient(135deg, #10B981 0%, #34D399 100%)" }}
+            >
+              {isDepositing ? "Depositing..." : t("dialogs.deposit")}
+            </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
 
       {/* Withdraw Dialog */}
       <Dialog open={isWithdrawDialogOpen} onOpenChange={setIsWithdrawDialogOpen}>
-        <DialogContent className="max-w-md">
-          <DialogHeader><DialogTitle>{t("dialogs.withdrawSpins")}</DialogTitle></DialogHeader>
+        <DialogContent className="max-w-md p-0 gap-0 overflow-hidden ring-[#EAEBF1]">
+          <DialogHeader className="px-6 pt-5 pb-4 border-b border-[#F1F2F6] flex flex-row items-center gap-3 space-y-0 text-left pr-14">
+            <div className="w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0" style={{ background: "linear-gradient(135deg, #EF4444, #F87171)" }}>
+              <Trash2 className="w-5 h-5 text-white" />
+            </div>
+            <div className="min-w-0 flex-1">
+              <DialogTitle className="text-[15px] font-bold text-[#1A1D27]">{t("dialogs.withdrawSpins")}</DialogTitle>
+              <p className="text-[12px] text-[#8A8FA3] mt-0.5">Remove spins from the account balance</p>
+            </div>
+          </DialogHeader>
+
           {adjustingUser && (
-            <div className="space-y-4">
-              <p className="text-sm text-slate-600">Withdraw spins from <span className="font-medium">{adjustingUser.firstName}</span>. Current spins: <span className="font-semibold">{adjustingUser.totalSpins}</span></p>
-              <div className="space-y-2"><label className="text-sm font-medium">Number of Spins to Withdraw</label><Input type="number" min="1" max={adjustingUser.totalSpins} value={withdrawSpins} onChange={(e) => setWithdrawSpins(parseInt(e.target.value) || 0)} /></div>
+            <div className="px-6 py-5 space-y-4">
+              {/* User summary */}
+              <div className="flex items-center gap-3 p-3.5 rounded-xl bg-[#F8F9FA] border border-[#F1F2F6]">
+                <div className="w-10 h-10 rounded-full flex items-center justify-center text-white text-[13px] font-bold flex-shrink-0" style={{ background: "linear-gradient(135deg, #7C4DF1, #9B7CF6)" }}>
+                  {(adjustingUser.firstName || adjustingUser.username).charAt(0).toUpperCase()}
+                </div>
+                <div className="min-w-0 flex-1">
+                  <p className="text-[13.5px] font-semibold text-[#1A1D27] truncate">
+                    {adjustingUser.firstName} {adjustingUser.lastName || ""}
+                  </p>
+                  <p className="text-[12px] text-[#8A8FA3] truncate">{adjustingUser.username}</p>
+                </div>
+                <div className="text-right flex-shrink-0">
+                  <p className="text-[17px] font-bold text-[#6535C8] tabular-nums leading-tight">{adjustingUser.totalSpins}</p>
+                  <p className="text-[10px] text-[#8A8FA3] uppercase tracking-[0.06em]">Current spins</p>
+                </div>
+              </div>
+
+              {/* Amount */}
+              <div className="space-y-1.5">
+                <label className="text-[12px] font-semibold text-[#3D4354]">Number of Spins to Withdraw</label>
+                <Input
+                  type="number"
+                  min="1"
+                  max={adjustingUser.totalSpins}
+                  value={withdrawSpins}
+                  onChange={(e) => setWithdrawSpins(parseInt(e.target.value) || 0)}
+                  className="h-11 rounded-lg border-[#E5E7EF] text-[15px] font-semibold text-[#1A1D27]"
+                />
+                <p className="text-[11.5px] text-[#8A8FA3]">Cannot exceed the current balance ({adjustingUser.totalSpins})</p>
+              </div>
+
+              {/* Result preview */}
+              <div className="flex items-center justify-between px-3.5 py-2.5 rounded-lg bg-[#FDF0F0] border border-[#F5D5D5]">
+                <span className="text-[12.5px] font-medium text-[#C43E3E]">After withdraw</span>
+                <span className="text-[14px] font-bold text-[#C43E3E] tabular-nums">
+                  {adjustingUser.totalSpins} → {Math.max(0, adjustingUser.totalSpins - Math.max(0, withdrawSpins))}
+                </span>
+              </div>
             </div>
           )}
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setIsWithdrawDialogOpen(false)}>{t("dialogs.cancel")}</Button>
-            <Button onClick={handleWithdrawSpins} disabled={!adjustingUser || withdrawSpins <= 0 || withdrawSpins > adjustingUser.totalSpins} className="bg-red-600 hover:bg-red-700">{t("dialogs.withdraw")}</Button>
+
+          <DialogFooter className="px-6 py-4 gap-2 bg-[#FAFAFC] border-t border-[#F1F2F6]">
+            <Button
+              variant="outline"
+              onClick={() => setIsWithdrawDialogOpen(false)}
+              className="h-10 rounded-xl border-[#E5E7EF] hover:bg-[#F3F4F8]"
+            >
+              {t("dialogs.cancel")}
+            </Button>
+            <Button
+              onClick={handleWithdrawSpins}
+              disabled={isWithdrawing || !adjustingUser || !withdrawSpins || withdrawSpins <= 0 || withdrawSpins > adjustingUser.totalSpins}
+              className="h-10 rounded-xl text-white font-semibold transition-all disabled:opacity-50 disabled:cursor-not-allowed"
+              style={{ background: "linear-gradient(135deg, #EF4444 0%, #F87171 100%)" }}
+            >
+              {isWithdrawing ? "Withdrawing..." : t("dialogs.withdraw")}
+            </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
