@@ -41,12 +41,17 @@ export default function PrizesPage() {
     pool === "__all" ? "/api/admin/prizes" : `/api/admin/prizes?promotion=${encodeURIComponent(pool)}`,
     fetcher
   );
-  const { data: promotionsData } = useSWR<{ promotions: Array<{ id: string; title: string; gameType: string | null; _count?: { prizes: number } }> }>(
+  const { data: promotionsData, mutate: mutatePromotions } = useSWR<{ promotions: Array<{ id: string; title: string; gameType: string | null; _count?: { prizes: number } }> }>(
     "/api/admin/promotions",
     fetcher
   );
-  // Tab count badges: per-game from the promotions list, global from a tiny dedicated fetch
-  const { data: globalPoolData } = useSWR<{ prizes: Prize[] }>("/api/admin/prizes?promotion=global", fetcher);
+  // Tab count badges: per-game from the promotions list, global from the
+  // lightweight stats endpoint (NOT a full prizes fetch — images are MBs)
+  const { data: classicData, mutate: mutateClassicStats } = useSWR<{ classicWheel: { prizes: number; spins: number; players: number } }>(
+    "/api/admin/classic-wheel",
+    fetcher
+  );
+  const globalPrizeCount = classicData?.classicWheel.prizes ?? 0;
   const gamePromotions = (promotionsData?.promotions || []).filter(p => p.gameType);
   const prizes = data?.prizes || [];
 
@@ -155,7 +160,11 @@ export default function PrizesPage() {
           <div>
             <h1 className="text-[20px] font-bold text-[#1A1D27] leading-tight">Prize Management</h1>
             <p className="text-[12.5px] text-[#8A8FA3] mt-0.5">
-              {pool === "__all" ? "All prize pools" : pool === "global" ? "Global wheel pool" : "Promotion prize pool"}
+              {pool === "__all"
+                ? "All prize pools"
+                : pool === "global"
+                  ? "Classic Wheel pool — shared by all teams"
+                  : `Prizes for “${gamePromotions.find(p => p.id === pool)?.title || "game"}”`}
             </p>
           </div>
         </div>
@@ -182,7 +191,7 @@ export default function PrizesPage() {
                   pool === "global" ? "bg-[#F0EAFE] text-[#6D41D7]" : "bg-[#E9EAF0] text-[#8A8FA3]"
                 }`}
               >
-                {(globalPoolData?.prizes || []).length}
+                {globalPrizeCount}
               </span>
             </button>
             {gamePromotions.map((p) => (
@@ -345,7 +354,11 @@ export default function PrizesPage() {
                             method: "DELETE",
                             credentials: "include",
                           }).then((res) => {
-                            if (res.ok) mutate();
+                            if (res.ok) {
+                              mutate();
+                              mutatePromotions();
+                              mutateClassicStats();
+                            }
                           });
                         }
                       }}
