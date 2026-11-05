@@ -88,7 +88,7 @@ export function AdminSidebar({ collapsed, hidden, onCollapsedChange, onHiddenCha
   ];
 
   const spinManagementItems = navItems.filter(item =>
-    ["/admin/prizes", "/admin/conditions", "/admin/result-control", "/admin/users", "/admin/spin-history"].includes(item.href)
+    ["/admin/prizes", "/admin/conditions", "/admin/result-control", "/admin/spin-history"].includes(item.href)
   );
 
   const settingItems = navItems.filter(item =>
@@ -306,8 +306,8 @@ export function AdminSidebar({ collapsed, hidden, onCollapsedChange, onHiddenCha
           padding: "4px 10px 10px",
         }}
       >
-        {/* Dashboard always visible */}
-        {navItems.filter(item => item.href === "/admin/dashboard").map((item) => {
+        {/* Top-level: Dashboard + Accounts (Accounts is NOT part of Spin Management) */}
+        {navItems.filter(item => ["/admin/dashboard", "/admin/users"].includes(item.href)).map((item) => {
           const isActive = pathname === item.href;
           return (
             <a
