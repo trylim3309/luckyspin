@@ -186,13 +186,7 @@ export async function GET(req: NextRequest) {
       }
     }
 
-    const [customers, total, telegramContacts] = await Promise.all([
-      prisma.oldCustomer.findMany({
-        where,
-        orderBy: { accountId: "desc" },
-        take: limit,
-        skip: offset,
-      }),
+    const [total, telegramContacts] = await Promise.all([
       prisma.oldCustomer.count({ where }),
       // Fetch telegram contacts to resolve telegram names
       prisma.telegramContact.findMany({
@@ -255,6 +249,27 @@ export async function GET(req: NextRequest) {
       ]);
       stats = { action: mapEmptyAction(aRows), result: groupCounts(rRows, "result"), type: groupCounts(tRows, "type") };
     }
+
+    // statsOnly: the client refreshes the tallies after an inline edit without
+    // re-fetching rows — edited rows are pinned in place and filters must not
+    // eject them from view.
+    if (searchParams.get("statsOnly") === "1") {
+      return NextResponse.json({
+        customers: [],
+        total,
+        page,
+        limit,
+        loadedAt: new Date().toISOString(),
+        stats,
+      });
+    }
+
+    const customers = await prisma.oldCustomer.findMany({
+      where,
+      orderBy: { accountId: "desc" },
+      take: limit,
+      skip: offset,
+    });
 
     // Build a map for fast telegram lookup
     const telegramMap = new Map(telegramContacts.map((c) => [c.id, c]));

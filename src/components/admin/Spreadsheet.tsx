@@ -29,6 +29,8 @@ type SpreadsheetProps<T extends { id?: string }> = {
   searchPlaceholder?: string;
   /** Optional extra toolbar buttons (e.g. account-ID filter) */
   toolbarActions?: React.ReactNode;
+  /** Row ids to softly highlight ("just changed" pins) */
+  highlightRowIds?: Set<string>;
   isLoading?: boolean;
   emptyMessage?: string;
 };
@@ -46,6 +48,7 @@ export function Spreadsheet<T extends { id?: string }>({
   onSearch,
   searchPlaceholder = "Search...",
   toolbarActions,
+  highlightRowIds,
   isLoading,
   emptyMessage = "No data",
 }: SpreadsheetProps<T>) {
@@ -473,6 +476,7 @@ export function Spreadsheet<T extends { id?: string }>({
                   className={`
                     group
                     transition-colors duration-75
+                    ${highlightRowIds?.has(String(row.id ?? "")) ? "bg-[#FFF9E8]" : ""}
                     ${selectedCell?.rowIndex === rowIndex ? "bg-purple-50/70" : "hover:bg-gray-50"}
                   `}
                 >

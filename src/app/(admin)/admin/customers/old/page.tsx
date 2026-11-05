@@ -185,6 +185,10 @@ export default function OldCustomersPage() {
   // Account ID filter state
   const [accountIdFilter, setAccountIdFilter] = useState<string[]>([]);
   const [showAccountIdFilterModal, setShowAccountIdFilterModal] = useState(false);
+
+  // Rows just changed via inline edit: stay in place with their new values
+  // until the next full reload, so the user can see and re-change them
+  const [justChangedIds, setJustChangedIds] = useState<Set<string>>(new Set());
   const [isAccountIdUploading, setIsAccountIdUploading] = useState(false);
   const accountIdFileInputRef = useRef<HTMLInputElement>(null);
 
@@ -241,7 +245,7 @@ export default function OldCustomersPage() {
   }), [currentAgent]);
 
   // Fetch data
-  const fetchData = useCallback(async (opts?: { silent?: boolean }) => {
+  const fetchData = useCallback(async (opts?: { silent?: boolean; statsOnly?: boolean }) => {
     // Silent refresh (e.g. after an inline edit) updates rows + tallies without
     // flashing the loading state — the table already reflects the change.
     if (!opts?.silent) setIsLoading(true);
@@ -270,7 +274,11 @@ export default function OldCustomersPage() {
       // Server-side pagination + server-side stats: requesting 10k rows to
       // compute tallies in the browser transferred ~2 MB per load. The API now
       // returns one page (pageSize) plus the aggregated counts.
-      params.set("limit", String(pageSize));
+      if (opts?.statsOnly) {
+        params.set("statsOnly", "1");
+      } else {
+        params.set("limit", String(pageSize));
+      }
       params.set("page", String(currentPageRef.current));
       if (accountIdFilter.length > 0) {
         params.set("accountIds", JSON.stringify(accountIdFilter));
@@ -280,6 +288,18 @@ export default function OldCustomersPage() {
       console.log("[fetchData] Calling API with params:", params.toString());
       const custRes = await fetch(`/api/admin/old-customers?${params}`, { credentials: "include" }).then((r) => r.json());
       console.log("[fetchData] Got:", custRes.customers?.length, "total:", custRes.total, "loadedAt:", custRes.loadedAt);
+
+      // statsOnly: refresh just the tallies (+ total). Rows are pinned in
+      // place, so an edit never ejects the row from the current filter view.
+      if (opts?.statsOnly) {
+        const statsOnlyStats = custRes.stats || { action: {}, result: {}, type: {} };
+        setActionCounts(statsOnlyStats.action as Record<Action, number>);
+        setResultCounts(statsOnlyStats.result as Record<OldResult, number>);
+        setTypeCounts(statsOnlyStats.type as Record<CustomerType, number>);
+        setTotalCustomers(custRes.total || 0);
+        setIsLoading(false);
+        return;
+      }
 
       // realCustomers = untransformed data from API (used for edits)
       const fetchedCustomers: OldCustomer[] = custRes.customers || [];
@@ -338,6 +358,10 @@ export default function OldCustomersPage() {
 
       // Set total from server (account-ID filter included server-side)
       setTotalCustomers(custRes.total || 0);
+
+      // Full reload: previously edited rows are now re-listed by the server —
+      // clear the "just changed" pins
+      setJustChangedIds((prev) => (prev.size > 0 ? new Set() : prev));
     } catch (e) {
       console.error(e);
     } finally {
@@ -541,7 +565,18 @@ export default function OldCustomersPage() {
           return newReal;
         });
         if (!isTempRow) {
-          fetchData({ silent: true });
+          // Tallies only — the edited row stays pinned in place (with its new
+          // values) instead of being re-filtered away by the server
+          fetchData({ silent: true, statsOnly: true });
+        }
+        // Mark the row as "just changed" so it is easy to see and re-change
+        if (result.customer?.id) {
+          const changedId = result.customer.id;
+          setJustChangedIds((prev) => {
+            const next = new Set(prev);
+            next.add(changedId);
+            return next;
+          });
         }
       }
     } catch (err) {
@@ -1667,6 +1702,7 @@ export default function OldCustomersPage() {
           onAddEmpty={handleAddEmpty}
           onDelete={handleDelete}
           onExport={handleExport}
+          highlightRowIds={justChangedIds}
           search={search}
           onSearch={setSearch}
           searchPlaceholder="Search..."
