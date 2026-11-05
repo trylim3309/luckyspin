@@ -4,8 +4,45 @@ import { Prisma } from "@prisma/client";
 import bcrypt from "bcryptjs";
 import { broadcast, REALTIME_EVENTS } from "@/lib/realtime";
 
+function getAdminSession(req: NextRequest) {
+  const adminSession = req.cookies.get("admin_session");
+  if (!adminSession) return null;
+
+  try {
+    return JSON.parse(Buffer.from(adminSession.value, "base64").toString());
+  } catch {
+    return null;
+  }
+}
+
+// Roles that see and manage player accounts across ALL teams.
+// Agents and team leaders are scoped to their own teams[] list.
+const GLOBAL_TEAM_ROLES = ["SUPER_ADMIN", "ADMIN", "MANAGER"];
+
+type AdminSession = {
+  id: string;
+  role: string;
+  teams?: string[];
+};
+
+function getScopedTeams(session: AdminSession): string[] | "all" {
+  if (GLOBAL_TEAM_ROLES.includes(session.role)) return "all";
+  const teams = (session.teams || []).filter(Boolean);
+  return teams.length > 0 ? teams : [];
+}
+
+function teamIsAllowed(session: AdminSession, team: string): boolean {
+  const scoped = getScopedTeams(session);
+  return scoped === "all" ? true : scoped.includes(team);
+}
+
 export async function GET(req: NextRequest) {
   try {
+    const session = getAdminSession(req);
+    if (!session || session.type !== "admin") {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+
     const searchParams = req.nextUrl.searchParams;
     const search = searchParams.get("search") || "";
     const id = searchParams.get("id");
@@ -15,7 +52,7 @@ export async function GET(req: NextRequest) {
     const page = parseInt(searchParams.get("page") || "1", 10);
     const offset = (page - 1) * limit;
 
-    // If fetching single user by ID
+    // If fetching single user by ID (team-scoped)
     if (id) {
       const user = await prisma.user.findUnique({
         where: { id },
@@ -23,6 +60,10 @@ export async function GET(req: NextRequest) {
       });
       if (!user) {
         return NextResponse.json({ error: "User not found" }, { status: 404 });
+      }
+      // Agents/leaders can only read accounts of their own teams
+      if (!teamIsAllowed(session, user.team)) {
+        return NextResponse.json({ error: "This account belongs to another team" }, { status: 403 });
       }
       const activeCondition = await prisma.spinCondition.findFirst({
         where: { isActive: true },
@@ -42,6 +83,17 @@ export async function GET(req: NextRequest) {
     // Add team filter
     if (team && ["KING88", "SKY24", "B88"].includes(team)) {
       where.team = team as "KING88" | "SKY24" | "B88";
+    }
+
+    // Team separation for agents/leaders: restrict to their own teams[] list,
+    // regardless of any requested team filter
+    const scoped = getScopedTeams(session);
+    if (scoped === "all") {
+      // see everything
+    } else if (scoped.length === 0) {
+      return NextResponse.json({ users: [], total: 0, limit, offset });
+    } else {
+      where.team = { in: scoped as ("KING88" | "SKY24" | "B88")[] };
     }
 
 
@@ -129,6 +181,11 @@ export async function GET(req: NextRequest) {
 
 export async function POST(req: NextRequest) {
   try {
+    const session = getAdminSession(req);
+    if (!session || session.type !== "admin") {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+
     const body = await req.json();
 
     if (!body.username || !body.password || !body.firstName) {
@@ -136,6 +193,12 @@ export async function POST(req: NextRequest) {
         { error: "Username, password, and first name are required" },
         { status: 400 }
       );
+    }
+
+    // Team separation: agents/leaders can only create accounts in their teams
+    const createTeam = body.team || "KING88";
+    if (!teamIsAllowed(session, createTeam)) {
+      return NextResponse.json({ error: "You can only create accounts for your own teams" }, { status: 403 });
     }
 
     // Check if username already exists
@@ -175,7 +238,7 @@ export async function POST(req: NextRequest) {
         phone: body.phone || null,
         email: body.email || null,
         balance: body.balance ?? 0,
-        team: body.team || "KING88",
+        team: createTeam,
       },
     });
 
@@ -205,10 +268,33 @@ export async function POST(req: NextRequest) {
 
 export async function PUT(req: NextRequest) {
   try {
+    const session = getAdminSession(req);
+    if (!session || session.type !== "admin") {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+
     const body = await req.json();
 
     if (!body.id) {
       return NextResponse.json({ error: "User ID required" }, { status: 400 });
+    }
+
+    // Team separation: the target account must be within the admin's teams,
+    // and agents/leaders cannot move an account into a foreign team
+    const existing = await prisma.user.findUnique({
+      where: { id: body.id },
+      select: { team: true },
+    });
+    if (!existing) {
+      return NextResponse.json({ error: "User not found" }, { status: 404 });
+    }
+    if (!teamIsAllowed(session, existing.team)) {
+      return NextResponse.json({ error: "This account belongs to another team" }, { status: 403 });
+    }
+    if (body.team && ["KING88", "SKY24", "B88"].includes(body.team)) {
+      if (!teamIsAllowed(session, body.team)) {
+        return NextResponse.json({ error: "You can only manage accounts for your own teams" }, { status: 403 });
+      }
     }
 
     const updateData: Record<string, unknown> = {};
@@ -274,11 +360,28 @@ export async function PUT(req: NextRequest) {
 
 export async function DELETE(req: NextRequest) {
   try {
+    const session = getAdminSession(req);
+    if (!session || session.type !== "admin") {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+
     const { searchParams } = new URL(req.url);
     const id = searchParams.get("id");
 
     if (!id) {
       return NextResponse.json({ error: "User ID required" }, { status: 400 });
+    }
+
+    // Team separation: agents/leaders can only delete accounts of their teams
+    const existing = await prisma.user.findUnique({
+      where: { id },
+      select: { team: true },
+    });
+    if (!existing) {
+      return NextResponse.json({ error: "User not found" }, { status: 404 });
+    }
+    if (!teamIsAllowed(session, existing.team)) {
+      return NextResponse.json({ error: "This account belongs to another team" }, { status: 403 });
     }
 
     // Delete related records first

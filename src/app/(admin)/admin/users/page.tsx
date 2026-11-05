@@ -63,11 +63,30 @@ export default function UsersPage() {
   });
 
   // Team filter: accounts grouped by the team's own player list.
-  // Initialized from ?team= (deep link from the Games admin page).
+  // Non-global roles (AGENT/TEAM_LEADER) are locked to their own teams[] list.
   const [teamFilter, setTeamFilter] = useState<string>("all");
+  const [myTeams, setMyTeams] = useState<string[] | "all">("all");
   useEffect(() => {
-    const q = new URLSearchParams(window.location.search).get("team");
-    if (q && ["KING88", "SKY24", "B88"].includes(q)) setTeamFilter(q);
+    fetch("/api/admin/me", { credentials: "include" })
+      .then((r) => r.json())
+      .then((d) => {
+        const urlTeam = new URLSearchParams(window.location.search).get("team");
+        if (!d.admin) return;
+        if (["SUPER_ADMIN", "ADMIN", "MANAGER"].includes(d.admin.role)) {
+          if (urlTeam && ["KING88", "SKY24", "B88"].includes(urlTeam)) setTeamFilter(urlTeam);
+          return;
+        }
+        // Team-scoped role: lock the dropdown to their teams
+        const teams = (d.admin.teams || []).filter(Boolean);
+        if (teams.length === 0) {
+          setMyTeams([]);
+          setTeamFilter("__none__");
+        } else {
+          setMyTeams(teams);
+          setTeamFilter(urlTeam && teams.includes(urlTeam) ? urlTeam : teams[0]);
+        }
+      })
+      .catch(() => {});
   }, []);
 
   const [conditions, setConditions] = useState<SpinCondition[]>([]);
@@ -364,14 +383,26 @@ export default function UsersPage() {
         <Select value={teamFilter} onValueChange={(value) => { setTeamFilter(value || "all"); setPage(1); }}>
           <SelectTrigger style={{ width: 200 }} className="h-9 rounded-lg">
             <SelectValue placeholder="Team">
-              {teamFilter === "all" ? "All teams" : `${teamFilter} players`}
+              {teamFilter === "all"
+                ? "All teams"
+                : teamFilter === "__none__"
+                  ? "No teams assigned"
+                  : `${teamFilter} players`}
             </SelectValue>
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="all">All teams</SelectItem>
-            <SelectItem value="KING88">KING88</SelectItem>
-            <SelectItem value="SKY24">SKY24</SelectItem>
-            <SelectItem value="B88">B88</SelectItem>
+            {myTeams === "all" ? (
+              <>
+                <SelectItem value="all">All teams</SelectItem>
+                <SelectItem value="KING88">KING88</SelectItem>
+                <SelectItem value="SKY24">SKY24</SelectItem>
+                <SelectItem value="B88">B88</SelectItem>
+              </>
+            ) : (
+              myTeams.map((tm) => (
+                <SelectItem key={tm} value={tm}>{tm}</SelectItem>
+              ))
+            )}
           </SelectContent>
         </Select>
       </div>
@@ -434,9 +465,17 @@ export default function UsersPage() {
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="KING88">KING88</SelectItem>
-                  <SelectItem value="SKY24">SKY24</SelectItem>
-                  <SelectItem value="B88">B88</SelectItem>
+                  {myTeams === "all" ? (
+                    <>
+                      <SelectItem value="KING88">KING88</SelectItem>
+                      <SelectItem value="SKY24">SKY24</SelectItem>
+                      <SelectItem value="B88">B88</SelectItem>
+                    </>
+                  ) : (
+                    myTeams.map((tm) => (
+                      <SelectItem key={tm} value={tm}>{tm}</SelectItem>
+                    ))
+                  )}
                 </SelectContent>
               </Select>
               <p className="text-[11px] text-[#8A8FA3]">
