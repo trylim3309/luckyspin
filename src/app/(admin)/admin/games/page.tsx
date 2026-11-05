@@ -58,6 +58,12 @@ const fetcher = (url: string) => fetch(url, { credentials: "include" }).then((re
 export default function GamesAdminPage() {
   const { data, isLoading, mutate } = useSWR<{ promotions: GamePromotion[] }>("/api/admin/promotions", fetcher);
   const { data: conditionsData } = useSWR<{ conditions: SpinConditionOption[] }>("/api/admin/conditions", fetcher);
+  const { data: controlsData } = useSWR<{ controls: Array<{ id: string; promotionId: string | null; isActive: boolean }> }>(
+    "/api/admin/result-control",
+    fetcher
+  );
+  const hasOwnControl = (gameId: string) =>
+    (controlsData?.controls || []).some(c => c.isActive && c.promotionId === gameId);
   const activeConditions = (conditionsData?.conditions || []).filter(c => c.isActive);
 
   const games = (data?.promotions || []).filter(p => p.gameType);
@@ -321,6 +327,26 @@ export default function GamesAdminPage() {
                     </span>
                     <span className="text-[11px] text-[#8A8FA3]">
                       {fmtDate(game.startDate)} – {fmtDate(game.endDate)}
+                    </span>
+                  </div>
+
+                  {/* Rules summary chips */}
+                  <div className="flex items-center gap-1.5 flex-wrap">
+                    <span className="text-[10.5px] px-2 py-0.5 rounded-full font-medium bg-[#F5F6FA] text-[#5A6072] border border-[#EAEBF1]">
+                      Rules: {(() => {
+                        const cond = activeConditions.find(c => c.id === game.spinConditionId);
+                        if (!cond) return "Global spin rules";
+                        return cond.spinType === "FIXED" ? `Fixed ${cond.maxSpins || "∞"} spins` : `${cond.maxSpinsPerDay}/day`;
+                      })()}
+                    </span>
+                    <span
+                      className={`text-[10.5px] px-2 py-0.5 rounded-full font-medium border ${
+                        hasOwnControl(game.id)
+                          ? "bg-[#F0EAFE] text-[#6D41D7] border-[#DDD0FA]"
+                          : "bg-[#F5F6FA] text-[#5A6072] border-[#EAEBF1]"
+                      }`}
+                    >
+                      Control: {hasOwnControl(game.id) ? "Own rule" : "Inherits global"}
                     </span>
                   </div>
 

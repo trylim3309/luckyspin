@@ -4,7 +4,8 @@ import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
-import { Plus, Edit, ToggleLeft, ToggleRight, Trash2, Volume2, Users } from "lucide-react";
+import { Plus, Edit, ToggleLeft, ToggleRight, Trash2, Volume2, Users, Gamepad2 } from "lucide-react";
+import useSWR from "swr";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
 // Compact Yes/No-style chip reused in the control cards
@@ -35,6 +36,8 @@ interface ResultControl {
   forceLose: boolean;
   blockBigPrize: boolean;
   isActive: boolean;
+  promotionId?: string | null;
+  promotion?: { id: string; title: string; gameType: string | null; team: string } | null;
   prize: { id: string; name: string; type: string } | null;
 }
 
@@ -47,6 +50,14 @@ interface Prize {
 export default function ResultControlPage() {
   const [controls, setControls] = useState<ResultControl[]>([]);
   const [prizes, setPrizes] = useState<Prize[]>([]);
+  // Scope: edit rules for the classic wheel (global) or one specific game
+  const [scope, setScope] = useState<string>("global");
+
+  const { data: promotionsData } = useSWR<{ promotions: Array<{ id: string; title: string; gameType: string | null; team: string }> }>(
+    "/api/admin/promotions",
+    (url: string) => fetch(url, { credentials: "include" }).then(r => r.json())
+  );
+  const gamePromotions = (promotionsData?.promotions || []).filter(p => p.gameType);
   const [isLoading, setIsLoading] = useState(true);
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [editingControl, setEditingControl] = useState<ResultControl | null>(null);
@@ -62,11 +73,20 @@ export default function ResultControlPage() {
     forceLose: false,
     blockBigPrize: false,
     isActive: true,
+    promotionId: "global" as string,
   });
 
   useEffect(() => {
     Promise.all([fetchControls(), fetchPrizes()]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // Re-scope: reload rules and prize options for the selected game/global
+  useEffect(() => {
+    fetchControls();
+    fetchPrizes();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [scope]);
 
   const fetchControls = async () => {
     try {
@@ -82,9 +102,10 @@ export default function ResultControlPage() {
     }
   };
 
-  const fetchPrizes = async () => {
+  const fetchPrizes = async (targetScope?: string) => {
+    const useScope = targetScope ?? scope;
     try {
-      const response = await fetch("/api/admin/prizes", {
+      const response = await fetch(`/api/admin/prizes?promotion=${useScope === "global" ? "global" : useScope}`, {
         credentials: "include",
       });
       if (response.ok) {
@@ -111,6 +132,7 @@ export default function ResultControlPage() {
         forceLose: control.forceLose,
         blockBigPrize: control.blockBigPrize,
         isActive: control.isActive,
+        promotionId: control.promotionId || "global",
       });
     } else {
       setEditingControl(null);
@@ -124,6 +146,7 @@ export default function ResultControlPage() {
         forceLose: false,
         blockBigPrize: false,
         isActive: true,
+        promotionId: scope,
       });
     }
     setIsDialogOpen(true);
@@ -144,8 +167,8 @@ export default function ResultControlPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(
           editingControl
-            ? { id: editingControl.id, ...formData }
-            : { ...formData, forcedPrizeId: formData.forcedPrizeId || null, targetTelegramId: formData.targetTelegramId || null }
+            ? { id: editingControl.id, ...formData, promotionId: formData.promotionId === "global" ? null : formData.promotionId }
+            : { ...formData, forcedPrizeId: formData.forcedPrizeId || null, targetTelegramId: formData.targetTelegramId || null, promotionId: formData.promotionId === "global" ? null : formData.promotionId }
         ),
         credentials: "include",
       });
@@ -200,15 +223,46 @@ export default function ResultControlPage() {
             <p className="text-[12.5px] text-[#8A8FA3] mt-0.5">Control spin outcomes and prize distribution</p>
           </div>
         </div>
-        <Button
-          onClick={() => handleOpenDialog()}
-          className="h-10 rounded-xl text-white font-semibold transition-all shadow-[0_6px_18px_rgba(124,77,241,0.28)] hover:shadow-[0_8px_22px_rgba(124,77,241,0.36)] hover:opacity-95"
-          style={{ background: "linear-gradient(135deg, #7C4DF1 0%, #9B7CF6 100%)" }}
-        >
-          <Plus className="w-4 h-4 mr-2" />
-          Add Control Rule
-        </Button>
+        <div className="flex items-center gap-3">
+          <div className="flex items-center bg-[#F4F5F7] rounded-lg p-1">
+            <button
+              onClick={() => setScope("global")}
+              className={`px-3 py-1.5 rounded-md text-[12.5px] font-medium transition-all ${
+                scope === "global" ? "bg-white text-[#6D41D7] shadow-sm" : "text-[#6B7280] hover:text-[#495057]"
+              }`}
+            >
+              Global (Classic Wheel)
+            </button>
+            {gamePromotions.map((g) => (
+              <button
+                key={g.id}
+                onClick={() => setScope(g.id)}
+                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-[12.5px] font-medium transition-all ${
+                  scope === g.id ? "bg-white text-[#6D41D7] shadow-sm" : "text-[#6B7280] hover:text-[#495057]"
+                }`}
+              >
+                <Gamepad2 className="w-3.5 h-3.5" />
+                {g.title}
+              </button>
+            ))}
+          </div>
+          <Button
+            onClick={() => handleOpenDialog()}
+            className="h-10 rounded-xl text-white font-semibold transition-all shadow-[0_6px_18px_rgba(124,77,241,0.28)] hover:shadow-[0_8px_22px_rgba(124,77,241,0.36)] hover:opacity-95"
+            style={{ background: "linear-gradient(135deg, #7C4DF1 0%, #9B7CF6 100%)" }}
+          >
+            <Plus className="w-4 h-4 mr-2" />
+            Add Control Rule
+          </Button>
+        </div>
       </div>
+
+      {/* Scope context line */}
+      <p className="text-[12px] text-[#8A8FA3]">
+        {scope === "global"
+          ? "Rules below apply to the classic wheel — games without their own rule inherit these."
+          : `Rules below apply only to “${gamePromotions.find(g => g.id === scope)?.title || "game"}”. Players of this game use them before any global rule.`}
+      </p>
 
       {isLoading ? (
         <div className="flex items-center justify-center h-96">
@@ -224,7 +278,7 @@ export default function ResultControlPage() {
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          {controls.map((c) => {
+          {controls.filter((c) => (scope === "global" ? !c.promotionId : c.promotionId === scope)).map((c) => {
             const color = "#7C4DF1";
             return (
               <div
@@ -242,7 +296,8 @@ export default function ResultControlPage() {
                     <div className="min-w-0">
                       <p className="text-[13.5px] font-bold font-mono tracking-wide text-[#1A1D27]">{c.mode}</p>
                       <p className="text-[11px] text-[#8A8FA3] mt-0.5">
-                        {c.prize?.name ? `Forces: ${c.prize.name}` : "No forced prize"}
+                        {c.promotion ? `🎯 ${c.promotion.title}` : "Global (Classic Wheel)"}
+                        {c.prize?.name ? ` • Forces: ${c.prize.name}` : ""}
                       </p>
                     </div>
                   </div>
@@ -310,6 +365,21 @@ export default function ResultControlPage() {
           </DialogHeader>
 
           <div className="space-y-4">
+            <div className="space-y-1.5">
+              <label className="text-sm font-medium">Applies To</label>
+              <Select value={formData.promotionId} onValueChange={(val) => setFormData({ ...formData, promotionId: val || "global" })}>
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="global">Global (Classic Wheel)</SelectItem>
+                  {gamePromotions.map((g) => (
+                    <SelectItem key={g.id} value={g.id}>{g.title}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+
             <div className="space-y-1.5">
               <label className="text-sm font-medium">Control Mode</label>
               <Select value={formData.mode} onValueChange={(val) => setFormData({ ...formData, mode: val || "RANDOM" })}>

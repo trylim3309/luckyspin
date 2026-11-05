@@ -4,7 +4,10 @@ import { prisma } from "@/lib/prisma";
 export async function GET() {
   try {
     const controls = await prisma.resultControl.findMany({
-      include: { prize: true },
+      include: {
+        prize: true,
+        promotion: { select: { id: true, title: true, gameType: true, team: true } },
+      },
       orderBy: { createdAt: "desc" },
     });
 
@@ -30,6 +33,8 @@ export async function POST(req: NextRequest) {
         forceLose: body.forceLose ?? false,
         blockBigPrize: body.blockBigPrize ?? false,
         isActive: body.isActive ?? true,
+        // Scope: promotionId = rule for one game; null = global (classic wheel)
+        promotionId: body.promotionId || null,
       },
       include: { prize: true },
     });
@@ -61,6 +66,7 @@ export async function PUT(req: NextRequest) {
         forceLose: body.forceLose,
         blockBigPrize: body.blockBigPrize,
         isActive: body.isActive,
+        ...(body.promotionId !== undefined ? { promotionId: body.promotionId || null } : {}),
       },
       include: { prize: true },
     });
