@@ -278,7 +278,7 @@ export default function ConditionsPage() {
               {!ownCondition ? (
                 <div className="flex flex-wrap items-center gap-3">
                   <p className="text-[12.5px] text-[#6B7280]">
-                    This game has no dedicated rules yet (it was playing the global default).
+                    This game has no own conditions yet (it was playing the global default).
                   </p>
                   <Button
                     onClick={handleCreateRules}
@@ -286,7 +286,7 @@ export default function ConditionsPage() {
                     className="h-10 rounded-lg text-white font-medium transition-all hover:opacity-90 disabled:opacity-50"
                     style={{ background: "linear-gradient(135deg, #6D41D7 0%, #8B5CF6 100%)" }}
                   >
-                    {isCreatingRules ? "Creating..." : "Create dedicated rules"}
+                    {isCreatingRules ? "Creating..." : "Create Rules"}
                   </Button>
                 </div>
               ) : (
