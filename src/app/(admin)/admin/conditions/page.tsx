@@ -1,11 +1,11 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
-import { Atom } from "lucide-react";
-import { Edit, Trash2, ToggleLeft, ToggleRight, Settings } from "lucide-react";
+import { Switch } from "@/components/ui/switch";
+import { Atom, Edit, Trash2, Settings, Gamepad2, Layers, PencilLine, ToggleLeft, ToggleRight } from "lucide-react";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import useSWR from "swr";
 
@@ -25,36 +25,57 @@ interface SpinCondition {
   owner?: { id: string; title: string; team: string; gameType: string | null } | null;
 }
 
+interface GamePromotion {
+  id: string;
+  title: string;
+  gameType: string | null;
+  team: string;
+}
+
+const TEAM_COLORS: Record<string, string> = { KING88: "#9333EA", SKY24: "#3B82F6", B88: "#F97316" };
+
 const fetcher = (url: string) => fetch(url, { credentials: "include" }).then((res) => res.json());
 
-// Compact Yes/No status chip (replaces raw ✅/❌ emojis in the table)
 function BooleanChip({ on, label }: { on: boolean; label: string }) {
   return (
     <span
-      className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-semibold"
+      className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10.5px] font-semibold"
       style={{
         background: on ? "#EAF7EF" : "#F3F4F8",
         border: `1px solid ${on ? "#C9EDD5" : "#EAEBF1"}`,
-        color: on ? "#15803D" : "#5A6072",
+        color: on ? "#15803D" : "#8A8FA3",
       }}
     >
-      <span className="w-1.5 h-1.5 rounded-full" style={{ background: on ? "#22C55E" : "#9AA0B2" }} />
+      <span className="w-1.5 h-1.5 rounded-full" style={{ background: on ? "#22C55E" : "#C9CDD9" }} />
       {label}
     </span>
   );
 }
 
+function ToggleRow({ label, hint, checked, onChange }: { label: string; hint: string; checked: boolean; onChange: (v: boolean) => void }) {
+  return (
+    <div className="flex items-center justify-between py-2.5 px-3.5 rounded-lg bg-[#FAFBFD] border border-[#F1F2F6]">
+      <div className="min-w-0">
+        <p className="text-[12.5px] font-semibold text-[#3D4354]">{label}</p>
+        <p className="text-[11px] text-[#8A8FA3]">{hint}</p>
+      </div>
+      <Switch checked={checked} onCheckedChange={onChange} />
+    </div>
+  );
+}
+
 export default function ConditionsPage() {
   const { data, isLoading, mutate } = useSWR<{ conditions: SpinCondition[] }>("/api/admin/conditions", fetcher);
-  const { data: promotionsData, mutate: mutatePromotions } = useSWR<{ promotions: Array<{ id: string; title: string; gameType: string | null; team: string; spinConditionId: string | null }> }>(
-    "/api/admin/promotions",
-    fetcher
-  );
+  const { data: promotionsData } = useSWR<{ promotions: GamePromotion[] }>("/api/admin/promotions", fetcher);
   const gamePromotions = (promotionsData?.promotions || []).filter(p => p.gameType);
   const conditions = data?.conditions || [];
 
-  // Per-game spin rules: each game owns a dedicated SpinCondition row.
-  // Tab = game, panel edits that game's own rules inline.
+  // Split: game-owned rows are the primary object; standalone rows are the
+  // legacy deposit-flow templates (view/edit only).
+  const ownedConditions = useMemo(() => conditions.filter(c => c.promotionId), [conditions]);
+  const standaloneConditions = useMemo(() => conditions.filter(c => !c.promotionId), [conditions]);
+
+  // ===== Per-game conditions editor (the only way to edit game rules) =====
   const [rulesTab, setRulesTab] = useState<string>("");
   const [rulesDraft, setRulesDraft] = useState({
     spinType: "FIXED" as "FIXED" | "DAILY",
@@ -70,7 +91,21 @@ export default function ConditionsPage() {
   const [isCreatingRules, setIsCreatingRules] = useState(false);
 
   const selectedGame = gamePromotions.find(g => g.id === rulesTab);
-  const ownCondition = selectedGame ? conditions.find(c => c.promotionId === selectedGame.id) : undefined;
+  const ownCondition = selectedGame ? ownedConditions.find(c => c.promotionId === selectedGame.id) : undefined;
+  // "Rules data ready" prevents the false state where a game looks rule-less
+  // just because the list hadn't loaded yet
+  const rulesDataReady = !isLoading;
+
+  const draftEqualsSaved = useMemo(() => {
+    if (!ownCondition) return false;
+    return rulesDraft.spinType === ownCondition.spinType
+      && rulesDraft.maxSpins === ownCondition.maxSpins
+      && rulesDraft.maxSpinsPerDay === ownCondition.maxSpinsPerDay
+      && rulesDraft.minBalanceRequired === ownCondition.minBalanceRequired
+      && rulesDraft.zeroBalanceCanSpin === ownCondition.zeroBalanceCanSpin
+      && rulesDraft.freeSpinEnabled === ownCondition.freeSpinEnabled
+      && rulesDraft.winCooldownMinutes === ownCondition.winCooldownMinutes;
+  }, [rulesDraft, ownCondition]);
 
   const loadIntoDraft = (c?: SpinCondition) => {
     setRulesDraft({
@@ -87,20 +122,18 @@ export default function ConditionsPage() {
   const selectRulesTab = (gameId: string) => {
     setRulesTab(gameId);
     setRulesError(null);
-    const g = gamePromotions.find(x => x.id === gameId);
-    const c = g ? conditions.find(cc => cc.promotionId === g.id) : undefined;
-    loadIntoDraft(c);
   };
 
-  // Reload the tab draft whenever rules data lands
+  // Re-sync the draft with saved values whenever tab or data changes
   useEffect(() => {
-    if (selectedGame) loadIntoDraft(ownCondition);
+    const g = gamePromotions.find(x => x.id === rulesTab);
+    if (g && !isLoading) loadIntoDraft(conditions.find(c => c.promotionId === g.id));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [rulesTab, data?.conditions?.length]);
+  }, [rulesTab, data?.conditions, gamePromotions.length, isLoading]);
 
   // Pick the first game tab once games are loaded
   useEffect(() => {
-    if (!rulesTab && gamePromotions.length > 0) selectRulesTab(gamePromotions[0].id);
+    if (!rulesTab && gamePromotions.length > 0) setRulesTab(gamePromotions[0].id);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [gamePromotions.length]);
 
@@ -115,11 +148,13 @@ export default function ConditionsPage() {
         credentials: "include",
         body: JSON.stringify({ id: ownCondition.id, ...rulesDraft, isActive: true }),
       });
-      const data = await res.json().catch(() => ({}));
-      if (res.ok) {
+      const resData = await res.json().catch(() => ({}));
+      if (res.ok && resData.condition) {
+        // Sync draft to what the server actually stored
+        loadIntoDraft(resData.condition);
         mutate();
       } else {
-        setRulesError(data.error || "Failed to save rules");
+        setRulesError(resData.error || "Failed to save conditions");
       }
     } catch {
       setRulesError("Network error — please try again");
@@ -137,14 +172,14 @@ export default function ConditionsPage() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         credentials: "include",
-        body: JSON.stringify({ name: `${selectedGame.title} rules`, promotionId: selectedGame.id, ...rulesDraft, isActive: true }),
+        body: JSON.stringify({ name: `${selectedGame.title} conditions`, promotionId: selectedGame.id, ...rulesDraft, isActive: true }),
       });
-      const data = await res.json().catch(() => ({}));
-      if (res.ok) {
+      const resData = await res.json().catch(() => ({}));
+      if (res.ok && resData.condition) {
+        loadIntoDraft(resData.condition);
         mutate();
-        mutatePromotions();
       } else {
-        setRulesError(data.error || "Failed to create dedicated rules");
+        setRulesError(resData.error || "Failed to create conditions");
       }
     } catch {
       setRulesError("Network error — please try again");
@@ -153,62 +188,51 @@ export default function ConditionsPage() {
     }
   };
 
-  const [isDialogOpen, setIsDialogOpen] = useState(false);
+  // ===== Standalone (deposit flow) conditions: legacy edit dialog =====
+  const [dialogOpen, setDialogOpen] = useState(false);
   const [editingCondition, setEditingCondition] = useState<SpinCondition | null>(null);
+  const [standaloneError, setStandaloneError] = useState<string | null>(null);
   const [formData, setFormData] = useState({
     name: "", spinType: "FIXED" as "FIXED" | "DAILY", maxSpins: 10, maxSpinsPerDay: 10,
     minBalanceRequired: 0, zeroBalanceCanSpin: false, freeSpinEnabled: true, winCooldownMinutes: 0, isActive: true,
   });
 
-  const handleOpenDialog = (condition?: SpinCondition) => {
-    if (condition) {
-      setEditingCondition(condition);
-      setFormData({
-        name: condition.name,
-        spinType: (condition as any).spinType || "FIXED",
-        maxSpins: (condition as any).maxSpins || 0,
-        maxSpinsPerDay: condition.maxSpinsPerDay,
-        minBalanceRequired: condition.minBalanceRequired,
-        zeroBalanceCanSpin: condition.zeroBalanceCanSpin,
-        freeSpinEnabled: condition.freeSpinEnabled,
-        winCooldownMinutes: condition.winCooldownMinutes,
-        isActive: condition.isActive,
-      });
-    } else {
-      setEditingCondition(null);
-      setFormData({
-        name: "",
-        spinType: "FIXED",
-        maxSpins: 10,
-        maxSpinsPerDay: 10,
-        minBalanceRequired: 0,
-        zeroBalanceCanSpin: false,
-        freeSpinEnabled: true,
-        winCooldownMinutes: 0,
-        isActive: true,
-      });
-    }
-    setIsDialogOpen(true);
+  const handleOpenDialog = (condition: SpinCondition) => {
+    setEditingCondition(condition);
+    setFormData({
+      name: condition.name,
+      spinType: (condition.spinType as "FIXED" | "DAILY") || "FIXED",
+      maxSpins: condition.maxSpins || 0,
+      maxSpinsPerDay: condition.maxSpinsPerDay,
+      minBalanceRequired: condition.minBalanceRequired,
+      zeroBalanceCanSpin: condition.zeroBalanceCanSpin,
+      freeSpinEnabled: condition.freeSpinEnabled,
+      winCooldownMinutes: condition.winCooldownMinutes,
+      isActive: condition.isActive,
+    });
+    setStandaloneError(null);
+    setDialogOpen(true);
   };
 
   const handleSave = async () => {
+    if (!editingCondition) return;
     try {
-      const url = editingCondition ? "/api/admin/conditions" : "/api/admin/conditions";
-      const method = editingCondition ? "PUT" : "POST";
-
-      const response = await fetch(url, {
-        method,
+      const response = await fetch("/api/admin/conditions", {
+        method: "PUT",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(editingCondition ? { id: editingCondition.id, ...formData } : formData),
+        body: JSON.stringify({ id: editingCondition.id, ...formData }),
         credentials: "include",
       });
-
+      const resData = await response.json().catch(() => ({}));
       if (response.ok) {
+        setDialogOpen(false);
         mutate();
-        setIsDialogOpen(false);
+      } else {
+        setStandaloneError(resData.error || "Failed to update condition");
       }
     } catch (error) {
       console.error("Failed to save condition:", error);
+      setStandaloneError("Network error — please try again");
     }
   };
 
@@ -226,181 +250,256 @@ export default function ConditionsPage() {
     }
   };
 
+  const handleDeleteStandalone = async (condition: SpinCondition) => {
+    if (!confirm(`Delete standalone condition "${condition.name}"?`)) return;
+    const res = await fetch(`/api/admin/conditions?id=${condition.id}`, { method: "DELETE", credentials: "include" });
+    if (res.ok) mutate();
+  };
 
   return (
-    <div className="space-y-6">
-      <div className="flex items-center justify-between flex-wrap gap-3">
-        <div className="flex items-center gap-3">
-          <div className="w-11 h-11 rounded-2xl bg-[#F6F3FE] border border-[#E8DFFB] flex items-center justify-center shadow-[0_4px_14px_rgba(124,77,241,0.10)]">
-            <Settings style={{ width: 20, height: 20, color: "#7C4DF1" }} />
-          </div>
-          <div>
-            <h1 className="text-[20px] font-bold text-[#1A1D27] leading-tight">Conditions</h1>
-            <p className="text-[12.5px] text-[#8A8FA3] mt-0.5">
-              Each game's own conditions — pick a game tab above to edit its rules
-            </p>
-          </div>
+    <div className="space-y-5">
+      {/* Header */}
+      <div className="flex items-center gap-3">
+        <div className="w-11 h-11 rounded-xl bg-gradient-to-br from-[#6D41D7] to-[#8B5CF6] flex items-center justify-center shadow-[0_6px_16px_rgba(109,65,215,0.28)]">
+          <Settings className="w-5 h-5 text-white" />
+        </div>
+        <div>
+          <h1 className="text-[22px] font-bold text-[#212529]">Conditions</h1>
+          <p className="text-[14px] text-[#6B7280] mt-0.5">
+            Each game&apos;s own conditions and limits — select a game tab to edit
+          </p>
         </div>
       </div>
 
-      {/* Per-game spin rules: tab per game, edits that game's OWN rules */}
-      {/* Standalone conditions for the deposit flow are view/edit only —
-          games create their own rules automatically */}
-      {gamePromotions.length > 0 && (
-        <div className="bg-white rounded-2xl border border-[#EAEBF1] shadow-[0_1px_3px_rgba(15,20,40,0.05)] p-4">
-          <div className="flex items-center bg-[#F4F5F7] rounded-lg p-1 flex-wrap">
-            {gamePromotions.map((g) => (
+      {/* ===== Game conditions editor ===== */}
+      <div className="bg-white rounded-xl border border-[#EAEBF1] overflow-hidden shadow-sm">
+        <div className="px-5 py-4 border-b border-[#EAEBF1] flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <Gamepad2 className="w-4 h-4 text-[#6D41D7] flex-shrink-0" />
+            <div className="min-w-0">
+              <h2 className="text-[14px] font-semibold text-[#495057]">
+                {selectedGame ? selectedGame.title : "Game conditions"}
+              </h2>
+              <p className="text-[12px] text-[#6B7280]">
+                {selectedGame
+                  ? ownCondition
+                    ? `${selectedGame.team} • own rules — edits affect only this game`
+                    : `${selectedGame.team} • no own conditions — using the default`
+                  : "Select a game"}
+              </p>
+            </div>
+          </div>
+          {selectedGame && ownCondition && !draftEqualsSaved && (
+            <span className="flex items-center gap-1.5 text-[12px] text-[#92400E] bg-[#FEF3C7] px-2.5 py-1 rounded-full flex-shrink-0">
+              <span className="w-1.5 h-1.5 rounded-full bg-[#F59E0B]" />
+              Unsaved changes
+            </span>
+          )}
+        </div>
+
+        {/* Tabs */}
+        <div className="px-5 pt-3 pb-0 flex items-center gap-1 flex-wrap">
+          {gamePromotions.map((g) => {
+            const active = rulesTab === g.id;
+            return (
               <button
                 key={g.id}
                 onClick={() => selectRulesTab(g.id)}
-                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-[12.5px] font-medium transition-all ${
-                  rulesTab === g.id
-                    ? "bg-white text-[#6D41D7] shadow-sm"
-                    : "text-[#6B7280] hover:text-[#495057]"
+                className={`flex items-center gap-1.5 px-3.5 py-2 rounded-t-lg text-[12.5px] font-medium transition-all border-b-2 ${
+                  active
+                    ? "bg-[#FAFAFE] border-[#6D41D7] text-[#6D41D7]"
+                    : "border-transparent text-[#6B7280] hover:text-[#495057] hover:bg-[#F8F9FA]"
                 }`}
               >
                 {g.title}
-                <span className="text-[9.5px] px-1.5 py-0.5 rounded-md font-bold uppercase tracking-wider bg-[#E9EAF0] text-[#8A8FA3]">
+                <span
+                  className="text-[9.5px] px-1.5 py-0.5 rounded-md font-bold uppercase tracking-wider"
+                  style={{
+                    background: `${TEAM_COLORS[g.team] || "#6B7280"}14`,
+                    color: TEAM_COLORS[g.team] || "#8A8FA3",
+                  }}
+                >
                   {g.team}
                 </span>
               </button>
-            ))}
-          </div>
+            );
+          })}
+        </div>
 
-          {selectedGame && (
-            <div className="mt-4">
-              {rulesError && (
-                <div className="mb-3 p-3 rounded-lg bg-[#FDF0F0] border border-[#F5D5D5] text-[12.5px] text-[#C43E3E]">
-                  {rulesError}
-                </div>
-              )}
-
-              {!ownCondition ? (
-                <div className="flex flex-wrap items-center gap-3">
-                  <p className="text-[12.5px] text-[#6B7280]">
-                    This game has no own conditions yet (it was playing the global default).
-                  </p>
-                  <Button
-                    onClick={handleCreateRules}
-                    disabled={isCreatingRules}
-                    className="h-10 rounded-lg text-white font-medium transition-all hover:opacity-90 disabled:opacity-50"
-                    style={{ background: "linear-gradient(135deg, #6D41D7 0%, #8B5CF6 100%)" }}
-                  >
-                    {isCreatingRules ? "Creating..." : "Create Rules"}
-                  </Button>
-                </div>
-              ) : (
-                <>
-                  <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-                    <div className="space-y-1.5">
-                      <label className="text-[11px] font-semibold text-[#3D4354] uppercase tracking-wide">Type</label>
-                      <Select value={rulesDraft.spinType} onValueChange={(v) => setRulesDraft({ ...rulesDraft, spinType: (v || "FIXED") as "FIXED" | "DAILY" })}>
-                        <SelectTrigger className="h-10 rounded-lg">
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="FIXED">Fixed (total spins)</SelectItem>
-                          <SelectItem value="DAILY">Daily (per day)</SelectItem>
-                        </SelectContent>
-                      </Select>
-                    </div>
-                    {rulesDraft.spinType === "FIXED" ? (
-                      <div className="space-y-1.5">
-                        <label className="text-[11px] font-semibold text-[#3D4354] uppercase tracking-wide">Total spins</label>
-                        <Input type="number" min="0" value={rulesDraft.maxSpins} onChange={(e) => setRulesDraft({ ...rulesDraft, maxSpins: parseInt(e.target.value) || 0 })} className="h-10 rounded-lg" />
-                      </div>
-                    ) : (
-                      <div className="space-y-1.5">
-                        <label className="text-[11px] font-semibold text-[#3D4354] uppercase tracking-wide">Spins per day</label>
-                        <Input type="number" min="0" value={rulesDraft.maxSpinsPerDay} onChange={(e) => setRulesDraft({ ...rulesDraft, maxSpinsPerDay: parseInt(e.target.value) || 0 })} className="h-10 rounded-lg" />
-                      </div>
-                    )}
-                    <div className="space-y-1.5">
-                      <label className="text-[11px] font-semibold text-[#3D4354] uppercase tracking-wide">Min balance</label>
-                      <Input type="number" step="0.01" value={rulesDraft.minBalanceRequired} onChange={(e) => setRulesDraft({ ...rulesDraft, minBalanceRequired: parseFloat(e.target.value) || 0 })} className="h-10 rounded-lg" />
-                    </div>
-                    <div className="space-y-1.5">
-                      <label className="text-[11px] font-semibold text-[#3D4354] uppercase tracking-wide">Win cooldown (min)</label>
-                      <Input type="number" min="0" value={rulesDraft.winCooldownMinutes} onChange={(e) => setRulesDraft({ ...rulesDraft, winCooldownMinutes: parseInt(e.target.value) || 0 })} className="h-10 rounded-lg" />
-                    </div>
-                  </div>
-
-                  <div className="flex flex-wrap items-center gap-5 mt-4">
-                    <label className="flex items-center gap-2 text-[12.5px] font-medium text-[#495057]">
-                      <input type="checkbox" checked={rulesDraft.zeroBalanceCanSpin} onChange={(e) => setRulesDraft({ ...rulesDraft, zeroBalanceCanSpin: e.target.checked })} />
-                      Zero balance can spin
-                    </label>
-                    <label className="flex items-center gap-2 text-[12.5px] font-medium text-[#495057]">
-                      <input type="checkbox" checked={rulesDraft.freeSpinEnabled} onChange={(e) => setRulesDraft({ ...rulesDraft, freeSpinEnabled: e.target.checked })} />
-                      Free spin enabled
-                    </label>
-                    <div className="flex-1" />
-                    <Button
-                      variant="outline"
-                      onClick={() => { loadIntoDraft(ownCondition); setRulesError(null); }}
-                      disabled={isSavingRules}
-                      className="h-10 rounded-lg border-[#E5E7EF] hover:bg-[#F3F4F8] disabled:opacity-50"
-                    >
-                      Cancel
-                    </Button>
-                    <Button
-                      onClick={handleSaveRules}
-                      disabled={isSavingRules}
-                      className="h-10 rounded-lg text-white font-medium transition-all hover:opacity-90 disabled:opacity-50"
-                      style={{ background: "linear-gradient(135deg, #6D41D7 0%, #8B5CF6 100%)" }}
-                    >
-                      {isSavingRules ? "Saving..." : "Save Rules"}
-                    </Button>
-                  </div>
-                  <p className="mt-3 text-[11.5px] text-[#8A8FA3]">
-                    These rules belong to <strong>“{selectedGame.title}”</strong> only ({selectedGame.team}) — changing them never affects another game.
-                  </p>
-                </>
-              )}
+        {/* Editor body */}
+        <div className="p-5 bg-[#FAFAFE] border-t border-[#EAEBF1]">
+          {rulesError && (
+            <div className="mb-4 p-3 rounded-lg bg-[#FDF0F0] border border-[#F5D5D5] text-[12.5px] text-[#C43E3E]">
+              {rulesError}
             </div>
           )}
+
+          {isLoading || !selectedGame ? (
+            <div className="py-6 flex items-center justify-center">
+              <div className="animate-spin rounded-full h-8 w-8 border-[3px] border-[#7C4DF1]/25 border-t-[#7C4DF1]" />
+            </div>
+          ) : !ownCondition ? (
+            // Only shown for real legacy games without a dedicated row — data
+            // has been confirmed loaded at this point (never a race)
+            <div className="py-4 flex flex-col items-center text-center">
+              <div className="w-12 h-12 rounded-full bg-[#F4F5F7] flex items-center justify-center mb-3">
+                <Layers className="w-5 h-5 text-[#B9BDCB]" />
+              </div>
+              <p className="text-[13px] font-semibold text-[#495057]">No own conditions yet</p>
+              <p className="text-[12px] text-[#8A8FA3] mt-1 max-w-md">
+                This game is playing the default conditions. Create its own rule set — then this team&apos;s
+                limits never affect another game.
+              </p>
+              <Button
+                onClick={handleCreateRules}
+                disabled={isCreatingRules}
+                className="mt-4 h-10 rounded-lg text-white font-medium transition-all hover:opacity-90 disabled:opacity-50"
+                style={{ background: "linear-gradient(135deg, #6D41D7 0%, #8B5CF6 100%)" }}
+              >
+                {isCreatingRules ? "Creating..." : "Create Rules"}
+              </Button>
+            </div>
+          ) : (
+            <>
+              <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
+                {/* Type segmented control */}
+                <div>
+                  <label className="text-[11px] font-semibold text-[#6B7280] uppercase tracking-wide">Type</label>
+                  <div className="mt-1.5 flex bg-[#F4F5F7] rounded-lg p-1">
+                    {(["FIXED", "DAILY"] as const).map((t) => (
+                      <button
+                        key={t}
+                        onClick={() => setRulesDraft({ ...rulesDraft, spinType: t })}
+                        className={`flex-1 px-2 py-1.5 rounded-md text-[12px] font-semibold transition-all ${
+                          rulesDraft.spinType === t ? "bg-white text-[#6D41D7] shadow-sm" : "text-[#6B7280] hover:text-[#495057]"
+                        }`}
+                      >
+                        {t === "FIXED" ? "Fixed" : "Daily"}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                {rulesDraft.spinType === "FIXED" ? (
+                  <div>
+                    <label className="text-[11px] font-semibold text-[#6B7280] uppercase tracking-wide">Total spins</label>
+                    <Input type="number" min="0" value={rulesDraft.maxSpins} onChange={(e) => setRulesDraft({ ...rulesDraft, maxSpins: parseInt(e.target.value) || 0 })} className="mt-1.5 h-10 rounded-lg" />
+                  </div>
+                ) : (
+                  <div>
+                    <label className="text-[11px] font-semibold text-[#6B7280] uppercase tracking-wide">Spins per day</label>
+                    <Input type="number" min="0" value={rulesDraft.maxSpinsPerDay} onChange={(e) => setRulesDraft({ ...rulesDraft, maxSpinsPerDay: parseInt(e.target.value) || 0 })} className="mt-1.5 h-10 rounded-lg" />
+                  </div>
+                )}
+                <div>
+                  <label className="text-[11px] font-semibold text-[#6B7280] uppercase tracking-wide">Min balance ($)</label>
+                  <Input type="number" step="0.01" value={rulesDraft.minBalanceRequired} onChange={(e) => setRulesDraft({ ...rulesDraft, minBalanceRequired: parseFloat(e.target.value) || 0 })} className="mt-1.5 h-10 rounded-lg" />
+                </div>
+                <div>
+                  <label className="text-[11px] font-semibold text-[#6B7280] uppercase tracking-wide">Win cooldown (min)</label>
+                  <Input type="number" min="0" value={rulesDraft.winCooldownMinutes} onChange={(e) => setRulesDraft({ ...rulesDraft, winCooldownMinutes: parseInt(e.target.value) || 0 })} className="mt-1.5 h-10 rounded-lg" />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3 mt-3">
+                <ToggleRow
+                  label="Zero balance can spin"
+                  hint="Players with a $0 balance can still spin"
+                  checked={rulesDraft.zeroBalanceCanSpin}
+                  onChange={(v) => setRulesDraft({ ...rulesDraft, zeroBalanceCanSpin: v })}
+                />
+                <ToggleRow
+                  label="Free spin enabled"
+                  hint="Winning a Free Spin adds another spin"
+                  checked={rulesDraft.freeSpinEnabled}
+                  onChange={(v) => setRulesDraft({ ...rulesDraft, freeSpinEnabled: v })}
+                />
+              </div>
+
+              <div className="flex items-center justify-end gap-2 mt-4">
+                <Button
+                  variant="outline"
+                  onClick={() => { loadIntoDraft(ownCondition); setRulesError(null); }}
+                  disabled={isSavingRules || draftEqualsSaved}
+                  className="h-10 rounded-lg border-[#E5E7EF] hover:bg-[#F3F4F8] disabled:opacity-50"
+                >
+                  Cancel
+                </Button>
+                <Button
+                  onClick={handleSaveRules}
+                  disabled={isSavingRules || draftEqualsSaved}
+                  className="h-10 rounded-lg text-white font-medium transition-all hover:opacity-90 disabled:opacity-50"
+                  style={{ background: "linear-gradient(135deg, #6D41D7 0%, #8B5CF6 100%)" }}
+                >
+                  {isSavingRules ? "Saving..." : "Save Changes"}
+                </Button>
+              </div>
+            </>
+          )}
+        </div>
+      </div>
+
+      {/* ===== Game conditions summary cards ===== */}
+      {ownedConditions.length > 0 && (
+        <div>
+          <div className="flex items-center gap-2 mb-2">
+            <h2 className="text-[13.5px] font-semibold text-[#495057]">Game conditions overview</h2>
+            <span className="text-[11.5px] text-[#8A8FA3]">read-only — edit via the tabs above</span>
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
+            {ownedConditions.map((c) => {
+              const meta = TEAM_COLORS[c.owner?.team || ""] || "#6B7280";
+              const active = c.id === ownCondition?.id;
+              return (
+                <button
+                  key={c.id}
+                  onClick={() => c.owner && selectRulesTab(c.owner.id)}
+                  className={`text-left bg-white rounded-xl border p-4 shadow-sm transition-all hover:shadow-md ${
+                    active ? "border-[#6D41D7] ring-2 ring-[#6D41D7]/15" : "border-[#EAEBF1] hover:border-[#E0D5FB]"
+                  }`}
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <div className="w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0" style={{ background: `${meta}0F`, border: `1px solid ${meta}26` }}>
+                        <Atom className="w-4 h-4" style={{ color: meta }} />
+                      </div>
+                      <div className="min-w-0">
+                        <p className="text-[13px] font-semibold text-[#212529] truncate">{c.name}</p>
+                        <p className="text-[10.5px] text-[#8A8FA3] truncate">{c.owner?.title}</p>
+                      </div>
+                    </div>
+                    <PencilLine className="w-3.5 h-3.5 text-[#B9BDCB] flex-shrink-0" />
+                  </div>
+                  <div className="mt-3 flex items-center flex-wrap gap-1.5">
+                    <span className="text-[10.5px] px-2 py-0.5 rounded-full font-semibold" style={{ background: `${meta}12`, color: meta }}>
+                      {c.spinType === "FIXED" ? `Fixed ${c.maxSpins}` : `Daily ${c.maxSpinsPerDay}`}
+                    </span>
+                    {c.minBalanceRequired > 0 && <span className="text-[10.5px] px-2 py-0.5 rounded-full bg-[#F5F6FA] text-[#5A6072]">Min ${c.minBalanceRequired}</span>}
+                    {c.winCooldownMinutes > 0 && <span className="text-[10.5px] px-2 py-0.5 rounded-full bg-[#F5F6FA] text-[#5A6072]">Cooldown {c.winCooldownMinutes}m</span>}
+                    <BooleanChip on={c.freeSpinEnabled} label="Free spin" />
+                  </div>
+                </button>
+              );
+            })}
+          </div>
         </div>
       )}
 
-      {isLoading ? (
-        <div className="flex items-center justify-center h-96">
-          <div className="animate-spin rounded-full h-11 w-11 border-[3px] border-[#7C4DF1]/25 border-t-[#7C4DF1]" />
-        </div>
-      ) : conditions.length === 0 ? (
-        <div className="bg-white rounded-2xl border border-[#EAEBF1] flex flex-col items-center justify-center py-16 text-center">
-          <div className="w-14 h-14 rounded-2xl bg-[#F6F3FE] border border-[#E8DFFB] flex items-center justify-center mb-4">
-            <Settings style={{ width: 24, height: 24, color: "#B9A6F3" }} />
+      {/* ===== Standalone (deposit flow) ===== */}
+      {standaloneConditions.length > 0 && (
+        <div>
+          <div className="flex items-center gap-2 mb-2">
+            <h2 className="text-[13.5px] font-semibold text-[#495057]">Standalone (deposit flow)</h2>
+            <span className="text-[11.5px] text-[#8A8FA3]">legacy templates used when depositing spins to accounts</span>
           </div>
-          <p className="text-[13.5px] font-medium text-[#5A6072]">No conditions yet</p>
-          <p className="text-[12px] text-[#A0A4B6] mt-1">Each game's conditions appear here; create games in Games Management</p>
-        </div>
-      ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
-          {conditions.map((c) => {
-            const color = "#7C4DF1";
-            return (
-              <div
-                key={c.id}
-                className="group bg-white rounded-2xl border border-[#EAEBF1] p-5 shadow-[0_1px_3px_rgba(15,20,40,0.05)] hover:border-[#E0D5FB] hover:shadow-[0_10px_28px_-12px_rgba(124,77,241,0.22)] transition-all"
-              >
-                <div className="flex items-start justify-between gap-3">
-                  <div className="flex items-center gap-3 min-w-0">
-                    <div
-                      className="w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0 transition-transform group-hover:scale-105"
-                      style={{ background: `${color}0F`, border: `1px solid ${color}26` }}
-                    >
-                      <Atom style={{ width: 18, height: 18, color }} />
-                    </div>
-                    <div className="min-w-0">
-                      <p className="text-[14px] font-semibold text-[#1A1D27] truncate">{c.name}</p>
-                      <p className="text-[11px] text-[#8A8FA3] mt-0.5">
-                        {c.spinType === "FIXED" ? "Fixed Spins" : "Daily Spins"}
-                        {" • "}
-                        {(c as any).owner
-                          ? `Own rules of ${(c as any).owner.title}`
-                          : "Standalone (deposit flow)"}
-                      </p>
-                    </div>
+          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
+            {standaloneConditions.map((c) => (
+              <div key={c.id} className="group bg-white rounded-xl border border-[#EAEBF1] p-4 shadow-sm hover:shadow-md transition-all">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <p className="text-[13px] font-semibold text-[#212529] truncate">{c.name}</p>
+                    <p className="text-[10.5px] text-[#8A8FA3] mt-0.5">
+                      {c.spinType === "FIXED" ? "Fixed Spins" : "Daily Spins"}
+                    </p>
                   </div>
                   <span
                     className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10.5px] font-semibold flex-shrink-0"
@@ -414,107 +513,59 @@ export default function ConditionsPage() {
                     {c.isActive ? "Active" : "Inactive"}
                   </span>
                 </div>
-
-                {/* Key facts */}
-                <div className="grid grid-cols-2 gap-2 mt-4">
-                  <div className="rounded-xl bg-[#FAFBFD] border border-[#F1F2F6] px-3 py-2">
-                    <p className="text-[10px] font-semibold uppercase tracking-wide text-[#8A8FA3]">
-                      {c.spinType === "FIXED" ? "Total Spins" : "Per Day"}
-                    </p>
-                    <p className="text-[15px] font-bold text-[#1A1D27] tabular-nums leading-tight mt-0.5">
-                      {c.spinType === "FIXED" ? (c.maxSpins || 0) : c.maxSpinsPerDay}
-                    </p>
+                <div className="grid grid-cols-2 gap-2 mt-3">
+                  <div className="rounded-lg bg-[#FAFBFD] border border-[#F1F2F6] px-2.5 py-1.5">
+                    <p className="text-[10px] font-semibold uppercase tracking-wide text-[#8A8FA3]">{c.spinType === "FIXED" ? "Total Spins" : "Per Day"}</p>
+                    <p className="text-[14px] font-bold text-[#212529] tabular-nums leading-tight">{c.spinType === "FIXED" ? c.maxSpins : c.maxSpinsPerDay}</p>
                   </div>
-                  <div className="rounded-xl bg-[#FAFBFD] border border-[#F1F2F6] px-3 py-2">
+                  <div className="rounded-lg bg-[#FAFBFD] border border-[#F1F2F6] px-2.5 py-1.5">
                     <p className="text-[10px] font-semibold uppercase tracking-wide text-[#8A8FA3]">Min Balance</p>
-                    <p className="text-[15px] font-bold text-[#1A1D27] tabular-nums leading-tight mt-0.5">
-                      ${c.minBalanceRequired}
-                    </p>
+                    <p className="text-[14px] font-bold text-[#212529] tabular-nums leading-tight">${c.minBalanceRequired}</p>
                   </div>
                 </div>
-
-                <div className="flex items-center flex-wrap gap-1.5 mt-3">
-                  <BooleanChip on={c.freeSpinEnabled} label="Free Spot" />
-                  <BooleanChip on={c.zeroBalanceCanSpin} label="Zero Balance" />
-                  <span className="text-[10.5px] text-[#8A8FA3]">
-                    {c.winCooldownMinutes ? `Cooldown ${c.winCooldownMinutes}m` : "No cooldown"}
-                  </span>
-                </div>
-
-                {/* Footer actions */}
-                <div className="flex items-center justify-between mt-4 pt-3 border-t border-[#F1F2F6]">
-                  <span className="text-[10.5px] text-[#A0A4B6]">
-                    Created {c.createdAt ? new Date(c.createdAt).toLocaleDateString() : "—"}
-                  </span>
-                  <div className="flex items-center gap-1">
-                    <button
-                      onClick={() => handleToggleActive(c)}
-                      className="p-1.5 hover:bg-[#F3F4F8] rounded-lg transition-colors"
-                      title={c.isActive ? "Deactivate" : "Activate"}
-                    >
-                      {c.isActive ? (
-                        <ToggleRight className="w-5 h-5 text-green-600" />
-                      ) : (
-                        <ToggleLeft className="w-5 h-5 text-slate-400" />
-                      )}
+                <div className="flex items-center justify-between mt-3 pt-2.5 border-t border-[#F1F2F6]">
+                  <div className="flex items-center gap-1.5">
+                    <BooleanChip on={c.freeSpinEnabled} label="Free spin" />
+                  </div>
+                  <div className="flex items-center gap-0.5">
+                    <button onClick={() => handleToggleActive(c)} className="p-1.5 hover:bg-[#F3F4F8] rounded-lg transition-colors" title={c.isActive ? "Deactivate" : "Activate"}>
+                      {c.isActive ? <ToggleRight className="w-5 h-5 text-green-600" /> : <ToggleLeft className="w-5 h-5 text-slate-400" />}
                     </button>
-                    <button
-                      onClick={() => handleOpenDialog(c)}
-                      className="p-1.5 hover:bg-[#F6F3FE] rounded-lg transition-colors"
-                      title="Edit"
-                    >
+                    <button onClick={() => handleOpenDialog(c)} className="p-1.5 hover:bg-[#F6F3FE] rounded-lg transition-colors" title="Edit">
                       <Edit className="w-4 h-4 text-[#5A6072]" />
                     </button>
-                    <button
-                      onClick={() => {
-                        if (confirm(`Delete condition "${c.name}"?`)) {
-                          fetch(`/api/admin/conditions?id=${c.id}`, {
-                            method: "DELETE",
-                            credentials: "include",
-                          }).then((res) => {
-                            if (res.ok) mutate();
-                          });
-                        }
-                      }}
-                      className="p-1.5 hover:bg-[#FFF0F0] rounded-lg transition-colors"
-                      title="Delete"
-                    >
+                    <button onClick={() => handleDeleteStandalone(c)} className="p-1.5 hover:bg-[#FFF0F0] rounded-lg transition-colors" title="Delete">
                       <Trash2 className="w-4 h-4 text-red-500" />
                     </button>
                   </div>
                 </div>
               </div>
-            );
-          })}
+            ))}
+          </div>
         </div>
       )}
 
-      <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
-        <DialogContent>
+      {/* Standalone edit dialog (edit-only) */}
+      <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
+        <DialogContent className="max-w-md">
           <DialogHeader>
-            <DialogTitle>{editingCondition ? "Edit Condition" : "Add New Condition"}</DialogTitle>
+            <DialogTitle>Edit Condition</DialogTitle>
+            <p className="text-[12px] text-[#8A8FA3] mt-0.5">Standalone template for the deposit flow</p>
           </DialogHeader>
 
           <div className="space-y-4">
+            {standaloneError && (
+              <div className="p-3 rounded-lg bg-[#FDF0F0] border border-[#F5D5D5] text-[12.5px] text-[#C43E3E]">{standaloneError}</div>
+            )}
             <div className="space-y-2">
               <label className="text-sm font-medium">Name</label>
-              <Input
-                value={formData.name}
-                onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                placeholder="Condition name"
-              />
+              <Input value={formData.name} onChange={(e) => setFormData({ ...formData, name: e.target.value })} className="h-10 rounded-lg" />
             </div>
-
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-2">
-                <label className="text-sm font-medium">Spin Type</label>
-                <Select
-                  value={formData.spinType}
-                  onValueChange={(value) => setFormData({ ...formData, spinType: value as "FIXED" | "DAILY" })}
-                >
-                  <SelectTrigger>
-                    <SelectValue />
-                  </SelectTrigger>
+                <label className="text-sm font-medium">Type</label>
+                <Select value={formData.spinType} onValueChange={(value) => setFormData({ ...formData, spinType: (value || "FIXED") as "FIXED" | "DAILY" })}>
+                  <SelectTrigger className="h-10 rounded-lg"><SelectValue /></SelectTrigger>
                   <SelectContent>
                     <SelectItem value="FIXED">Fixed Spins</SelectItem>
                     <SelectItem value="DAILY">Daily Spins</SelectItem>
@@ -522,91 +573,39 @@ export default function ConditionsPage() {
                 </Select>
               </div>
               <div className="space-y-2">
-                <label className="text-sm font-medium">
-                  {formData.spinType === "FIXED" ? "Total Spins" : "Spins Per Day"}
-                </label>
+                <label className="text-sm font-medium">{formData.spinType === "FIXED" ? "Total Spins" : "Spins Per Day"}</label>
                 <Input
                   type="number"
+                  min={0}
                   value={formData.spinType === "FIXED" ? formData.maxSpins : formData.maxSpinsPerDay}
                   onChange={(e) => {
                     const val = parseInt(e.target.value) || 0;
-                    if (formData.spinType === "FIXED") {
-                      setFormData({ ...formData, maxSpins: val });
-                    } else {
-                      setFormData({ ...formData, maxSpinsPerDay: val });
-                    }
+                    if (formData.spinType === "FIXED") setFormData({ ...formData, maxSpins: val });
+                    else setFormData({ ...formData, maxSpinsPerDay: val });
                   }}
-                  min={0}
+                  className="h-10 rounded-lg"
                 />
               </div>
             </div>
-
-            <div className="space-y-2">
-              <label className="text-sm font-medium">Min Balance Required ($)</label>
-              <Input
-                type="number"
-                step="0.01"
-                value={formData.minBalanceRequired}
-                onChange={(e) => setFormData({ ...formData, minBalanceRequired: parseFloat(e.target.value) || 0 })}
-              />
-            </div>
-
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-2">
-                <label className="text-sm font-medium">Win Cooldown (minutes)</label>
-                <Input
-                  type="number"
-                  value={formData.winCooldownMinutes}
-                  onChange={(e) => setFormData({ ...formData, winCooldownMinutes: parseInt(e.target.value) || 0 })}
-                />
+                <label className="text-sm font-medium">Min Balance ($)</label>
+                <Input type="number" step="0.01" value={formData.minBalanceRequired} onChange={(e) => setFormData({ ...formData, minBalanceRequired: parseFloat(e.target.value) || 0 })} className="h-10 rounded-lg" />
+              </div>
+              <div className="space-y-2">
+                <label className="text-sm font-medium">Win Cooldown (min)</label>
+                <Input type="number" min={0} value={formData.winCooldownMinutes} onChange={(e) => setFormData({ ...formData, winCooldownMinutes: parseInt(e.target.value) || 0 })} className="h-10 rounded-lg" />
               </div>
             </div>
-
-            <div className="space-y-3">
-              <div className="flex items-center gap-2">
-                <input
-                  type="checkbox"
-                  id="zeroBalanceCanSpin"
-                  checked={formData.zeroBalanceCanSpin}
-                  onChange={(e) => setFormData({ ...formData, zeroBalanceCanSpin: e.target.checked })}
-                />
-                <label htmlFor="zeroBalanceCanSpin" className="text-sm font-medium">
-                  Allow spin with zero balance
-                </label>
-              </div>
-
-              <div className="flex items-center gap-2">
-                <input
-                  type="checkbox"
-                  id="freeSpinEnabled"
-                  checked={formData.freeSpinEnabled}
-                  onChange={(e) => setFormData({ ...formData, freeSpinEnabled: e.target.checked })}
-                />
-                <label htmlFor="freeSpinEnabled" className="text-sm font-medium">
-                  Enable free spin
-                </label>
-              </div>
-
-              <div className="flex items-center gap-2">
-                <input
-                  type="checkbox"
-                  id="isActive"
-                  checked={formData.isActive}
-                  onChange={(e) => setFormData({ ...formData, isActive: e.target.checked })}
-                />
-                <label htmlFor="isActive" className="text-sm font-medium">
-                  Active
-                </label>
-              </div>
+            <div className="space-y-2.5">
+              <ToggleRow label="Zero balance can spin" hint="Spin allowed at $0 balance" checked={formData.zeroBalanceCanSpin} onChange={(v) => setFormData({ ...formData, zeroBalanceCanSpin: v })} />
+              <ToggleRow label="Free spin enabled" hint="Free Spin prizes add spins" checked={formData.freeSpinEnabled} onChange={(v) => setFormData({ ...formData, freeSpinEnabled: v })} />
+              <ToggleRow label="Active" hint="Visible/usable as a deposit condition" checked={formData.isActive} onChange={(v) => setFormData({ ...formData, isActive: v })} />
             </div>
           </div>
 
           <DialogFooter>
-            <Button
-              variant="outline"
-              onClick={() => setIsDialogOpen(false)}
-              className="h-10 rounded-lg border-[#E2E8F0]"
-            >
+            <Button variant="outline" onClick={() => setDialogOpen(false)} className="h-10 rounded-lg border-[#E2E8F0]">
               Cancel
             </Button>
             <Button
@@ -614,7 +613,7 @@ export default function ConditionsPage() {
               className="h-10 rounded-lg text-white font-medium transition-all hover:opacity-90"
               style={{ background: "linear-gradient(135deg, #6D41D7 0%, #8B5CF6 100%)" }}
             >
-              {editingCondition ? "Update" : "Create"}
+              Save Changes
             </Button>
           </DialogFooter>
         </DialogContent>
