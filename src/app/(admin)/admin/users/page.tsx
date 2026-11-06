@@ -31,15 +31,6 @@ interface User {
   isOnline?: boolean;
 }
 
-interface SpinCondition {
-  id: string;
-  name: string;
-  spinType: "FIXED" | "DAILY";
-  maxSpins: number;
-  maxSpinsPerDay: number;
-  isActive: boolean;
-}
-
 const fetcher = (url: string) => fetch(url, { credentials: "include" }).then((res) => res.json());
 
 export default function UsersPage() {
@@ -89,9 +80,7 @@ export default function UsersPage() {
       .catch(() => {});
   }, []);
 
-  const [conditions, setConditions] = useState<SpinCondition[]>([]);
   const [isDepositDialogOpen, setIsDepositDialogOpen] = useState(false);
-  const [selectedCondition, setSelectedCondition] = useState<SpinCondition | null>(null);
   const [depositSpins, setDepositSpins] = useState(0);
   const [isDepositing, setIsDepositing] = useState(false);
   const [depositError, setDepositError] = useState<string | null>(null);
@@ -105,13 +94,6 @@ export default function UsersPage() {
   );
   const users = usersData?.users || [];
   const total = usersData?.total || 0;
-
-  useEffect(() => {
-    fetch("/api/admin/conditions", { credentials: "include" })
-      .then((res) => res.json())
-      .then((data) => setConditions(data.conditions || []))
-      .catch(console.error);
-  }, []);
 
   const fetchUsers = () => mutate();
 
@@ -193,7 +175,6 @@ export default function UsersPage() {
     setAdjustingUser(user);
     setAdjustType("add");
     setIsDepositDialogOpen(true);
-    setSelectedCondition(null);
     setDepositSpins(1);
     setDepositError(null);
   };
@@ -221,7 +202,6 @@ export default function UsersPage() {
           totalSpins: adjustingUser.totalSpins + depositSpins,
           transactionType: "DEPOSIT",
           transactionAmount: depositSpins,
-          spinConditionId: selectedCondition?.id || null,
         }),
         credentials: "include",
       });
@@ -601,31 +581,6 @@ export default function UsersPage() {
                   <p className="text-[17px] font-bold text-[#6535C8] tabular-nums leading-tight">{adjustingUser.totalSpins}</p>
                   <p className="text-[10px] text-[#8A8FA3] uppercase tracking-[0.06em]">Current spins</p>
                 </div>
-              </div>
-            )}
-
-            {/* Condition (optional) */}
-            {conditions.length > 0 && (
-              <div className="space-y-1.5">
-                <label className="text-[12px] font-semibold text-[#3D4354]">
-                  Condition <span className="font-normal text-[#8A8FA3]">(optional)</span>
-                </label>
-                <select
-                  value={selectedCondition?.id || ""}
-                  onChange={(e) => {
-                    const c = conditions.find(x => x.id === e.target.value);
-                    setSelectedCondition(c || null);
-                    if (c) setDepositSpins(c.spinType === "FIXED" ? (c.maxSpins > 0 ? c.maxSpins : 1) : c.maxSpinsPerDay);
-                  }}
-                  className="w-full h-10 px-3 rounded-lg border border-[#E5E7EF] bg-white text-[13px] text-[#1A1D27] outline-none focus:border-[#7C4DF1] focus:ring-2 focus:ring-[#7C4DF1]/15 cursor-pointer transition-all"
-                >
-                  <option value="">No condition — plain deposit</option>
-                  {conditions.filter(c => c.isActive).map(c => (
-                    <option key={c.id} value={c.id}>
-                      {c.name} ({c.spinType === "FIXED" ? `Fixed: ${c.maxSpins || "∞"}` : `Daily: ${c.maxSpinsPerDay}/day`})
-                    </option>
-                  ))}
-                </select>
               </div>
             )}
 
