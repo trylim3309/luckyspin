@@ -20,20 +20,60 @@ export default function WheelLogin({
   const logoSrc = brand.logo || fallbackLogo;
 
   return (
-    <div className="min-h-dvh overflow-hidden text-white" style={{ background: "linear-gradient(180deg, #06263F 0%, #0A4A73 50%, #06304D 100%)" }}>
-      {/* Sky scene: sun glow + clouds + sparkle dust */}
+    <div className="min-h-dvh overflow-hidden text-white" style={{ background: "linear-gradient(180deg, #052036 0%, #0A4A73 55%, #04182B 100%)" }}>
+      {/* ── Lucky-gaming animated backdrop ───────────────────────────── */}
+      {/* Rotating ray wheel behind the fortune wheel */}
       <div
         aria-hidden
-        className="pointer-events-none absolute left-1/2 top-[38%] h-[34rem] w-[34rem] -translate-x-1/2 -translate-y-1/2 rounded-full blur-3xl opacity-60"
-        style={{ background: "radial-gradient(circle, rgba(56,189,248,0.35) 0%, rgba(125,211,252,0.12) 45%, transparent 70%)" }}
+        className="pointer-events-none absolute left-1/2 top-[38%] h-[150vmax] w-[150vmax] -translate-x-1/2 -translate-y-1/2 opacity-30"
+        style={{
+          background:
+            "conic-gradient(from 0deg, transparent 0deg 8deg, rgba(125,211,252,0.20) 8deg 14deg, transparent 14deg 30deg, rgba(250,204,21,0.18) 30deg 36deg, transparent 36deg 60deg, rgba(125,211,252,0.20) 60deg 66deg, transparent 66deg 90deg, rgba(250,204,21,0.18) 90deg 96deg, transparent 96deg 120deg, rgba(125,211,252,0.20) 120deg 126deg, transparent 126deg 150deg, rgba(250,204,21,0.18) 150deg 156deg, transparent 156deg 180deg, rgba(125,211,252,0.20) 180deg 186deg, transparent 186deg 210deg, rgba(250,204,21,0.18) 210deg 216deg, transparent 216deg 240deg, rgba(125,211,252,0.20) 240deg 246deg, transparent 246deg 270deg, rgba(250,204,21,0.18) 270deg 276deg, transparent 276deg 300deg, rgba(125,211,252,0.20) 300deg 306deg, transparent 306deg 330deg, rgba(250,204,21,0.18) 330deg 336deg, transparent 336deg 360deg)",
+          maskImage: "radial-gradient(circle at center, black 0%, transparent 60%)",
+          WebkitMaskImage: "radial-gradient(circle at center, black 0%, transparent 60%)",
+          animation: "rayspin 70s linear infinite",
+        }}
       />
-      <div aria-hidden className="pointer-events-none absolute -left-10 top-16 h-24 w-40 rounded-full bg-white/10 blur-2xl" />
-      <div aria-hidden className="pointer-events-none absolute right-0 top-1/4 h-20 w-32 rounded-full bg-white/[0.07] blur-2xl" />
-      <div aria-hidden className="pointer-events-none absolute -left-6 bottom-24 h-16 w-28 rounded-full bg-white/[0.06] blur-2xl" />
-      <span aria-hidden className="absolute rounded-full bg-sky-200" style={{ left: "10%", top: "20%", width: 4, height: 4, opacity: 0.8, animation: "tw 2.8s ease-in-out infinite" }} />
-      <span aria-hidden className="absolute rounded-full bg-white" style={{ right: "14%", top: "16%", width: 3, height: 3, opacity: 0.7, animation: "tw 3.3s 0.5s ease-in-out infinite" }} />
-      <span aria-hidden className="absolute rounded-full bg-cyan-200" style={{ left: "84%", bottom: "22%", width: 4, height: 4, opacity: 0.7, animation: "tw 3s 1s ease-in-out infinite" }} />
-      <span aria-hidden className="absolute rounded-full bg-white" style={{ left: "8%", bottom: "12%", width: 2, height: 2, opacity: 0.6, animation: "tw 2.4s 1.4s ease-in-out infinite" }} />
+      {/* Aurora glows */}
+      <div
+        aria-hidden
+        className="pointer-events-none absolute -top-28 left-1/2 h-96 w-[40rem] -translate-x-1/2 rounded-full blur-3xl"
+        style={{ background: "radial-gradient(ellipse, rgba(56,189,248,0.35) 0%, rgba(250,204,21,0.12) 55%, transparent 75%)" }}
+      />
+      <div
+        aria-hidden
+        className="pointer-events-none absolute right-[-6rem] top-[32%] h-80 w-80 rounded-full blur-3xl"
+        style={{ background: "radial-gradient(circle, rgba(125,211,252,0.28) 0%, transparent 65%)" }}
+      />
+      <div
+        aria-hidden
+        className="pointer-events-none absolute left-[-6rem] top-[46%] h-72 w-72 rounded-full blur-3xl"
+        style={{ background: "radial-gradient(circle, rgba(59,130,246,0.3) 0%, transparent 65%)" }}
+      />
+      {/* Drifting lucky orbs — gold coins + gem glints */}
+      <span aria-hidden className="pointer-events-none absolute rounded-full" style={{ left: "10%", top: "24%", width: 42, height: 42, background: "radial-gradient(circle at 32% 30%, #FDE047 0%, #D97706 55%, transparent 78%)", opacity: 0.5, filter: "blur(4px)", animation: "bokeh 6s ease-in-out infinite" }} />
+      <span aria-hidden className="pointer-events-none absolute rounded-full" style={{ right: "9%", top: "16%", width: 28, height: 28, background: "radial-gradient(circle at 32% 30%, #FDBA74 0%, #C2410C 55%, transparent 78%)", opacity: 0.45, filter: "blur(4px)", animation: "bokeh 7s 0.7s ease-in-out infinite" }} />
+      <span aria-hidden className="pointer-events-none absolute rounded-full" style={{ left: "19%", bottom: "15%", width: 24, height: 24, background: "radial-gradient(circle at 32% 30%, #BAE6FD 0%, #0284C7 55%, transparent 78%)", opacity: 0.45, filter: "blur(4px)", animation: "bokeh 7.5s 1.4s ease-in-out infinite" }} />
+      <span aria-hidden className="pointer-events-none absolute rounded-full" style={{ right: "20%", bottom: "10%", width: 38, height: 38, background: "radial-gradient(circle at 32% 30%, #FDE047 0%, #F59E0B 55%, transparent 78%)", opacity: 0.42, filter: "blur(5px)", animation: "bokeh 6.5s 2s ease-in-out infinite" }} />
+      <span aria-hidden className="pointer-events-none absolute rounded-full" style={{ left: "44%", top: "7%", width: 18, height: 18, background: "radial-gradient(circle at 32% 30%, #E0F2FE 0%, #38BDF8 55%, transparent 78%)", opacity: 0.5, filter: "blur(3px)", animation: "bokeh 7.2s 1s ease-in-out infinite" }} />
+      <span aria-hidden className="pointer-events-none absolute rounded-full" style={{ right: "34%", top: "30%", width: 16, height: 16, background: "radial-gradient(circle at 32% 30%, #FEF3C7 0%, #F59E0B 55%, transparent 78%)", opacity: 0.42, filter: "blur(3px)", animation: "bokeh 8s 2.6s ease-in-out infinite" }} />
+      {/* Twinkle stars */}
+      <span aria-hidden className="absolute rounded-full bg-sky-100" style={{ left: "6%", top: "12%", width: 3, height: 3, opacity: 0.8, animation: "tw 2.8s ease-in-out infinite" }} />
+      <span aria-hidden className="absolute rounded-full bg-white" style={{ left: "90%", top: "52%", width: 3, height: 3, opacity: 0.7, animation: "tw 3.3s 0.5s ease-in-out infinite" }} />
+      <span aria-hidden className="absolute rounded-full bg-cyan-100" style={{ left: "5%", bottom: "20%", width: 3, height: 3, opacity: 0.7, animation: "tw 3s 1s ease-in-out infinite" }} />
+      <span aria-hidden className="absolute rounded-full bg-white" style={{ right: "4%", bottom: "34%", width: 2, height: 2, opacity: 0.6, animation: "tw 2.4s 1.4s ease-in-out infinite" }} />
+      {/* Stage floor */}
+      <div
+        aria-hidden
+        className="pointer-events-none absolute bottom-[-12rem] left-1/2 h-72 w-[44rem] -translate-x-1/2 rounded-full blur-3xl"
+        style={{ background: "radial-gradient(ellipse, rgba(56,189,248,0.25) 0%, rgba(250,204,21,0.08) 55%, transparent 75%)" }}
+      />
+      {/* Vignette */}
+      <div
+        aria-hidden
+        className="pointer-events-none absolute inset-0"
+        style={{ background: "radial-gradient(ellipse at center, transparent 42%, rgba(2,10,20,0.8) 100%)" }}
+      />
 
       <div className="relative z-10 mx-auto flex min-h-dvh max-w-md flex-col items-center justify-center px-5 py-10">
         {/* ── The wheel ─────────────────────────────────────────────── */}
@@ -119,8 +159,12 @@ export default function WheelLogin({
           <button
             type="submit"
             disabled={isLoading}
-            className="relative mt-6 flex h-12 w-full items-center justify-center gap-2.5 rounded-2xl text-[15.5px] font-black text-slate-950 shadow-lg transition-all hover:brightness-105 hover:scale-[1.015] active:scale-[0.98] disabled:opacity-60"
-            style={{ background: "linear-gradient(135deg, #7DD3FC 0%, #0EA5E9 60%, #0284C7 130%)" }}
+            className="relative mt-6 flex h-12 w-full overflow-hidden items-center justify-center gap-2.5 rounded-2xl text-[15.5px] font-black text-slate-950 transition-all hover:scale-[1.03] active:scale-[0.97] disabled:opacity-60"
+            style={{
+              background: "linear-gradient(135deg, #E0F2FE 0%, #38BDF8 45%, #0369A1 135%)",
+              boxShadow: "0 5px 0 #075985, 0 0 24px rgba(56,189,248,0.55)",
+              animation: "btnglow 2.4s ease-in-out infinite",
+            }}
           >
             <span
               aria-hidden
@@ -172,8 +216,24 @@ export default function WheelLogin({
           0%, 100% { opacity: 0.15; transform: scale(0.8); }
           50%      { opacity: 0.9; transform: scale(1.15); }
         }
+        @keyframes rayspin {
+          from { transform: translate(-50%, -50%) rotate(0deg); }
+          to   { transform: translate(-50%, -50%) rotate(360deg); }
+        }
+        @keyframes bokeh {
+          0%, 100% { opacity: 0.25; transform: scale(0.9) translateY(0); }
+          50%      { opacity: 0.55; transform: scale(1.08) translateY(-8px); }
+        }
+        @keyframes btnglow {
+          0%, 100% {
+            box-shadow: 0 5px 0 #075985, 0 0 18px rgba(56,189,248,0.45);
+          }
+          50% {
+            box-shadow: 0 5px 0 #075985, 0 0 42px rgba(56,189,248,0.8), 0 0 90px rgba(250,204,21,0.25);
+          }
+        }
         @media (prefers-reduced-motion: reduce) {
-          [style*="wheelspin"], [style*="shimmer"], [style*="tw"] { animation: none !important; }
+          [style*="wheelspin"], [style*="shimmer"], [style*="tw"], [style*="rayspin"], [style*="bokeh"], [style*="btnglow"] { animation: none !important; }
         }
       `}</style>
     </div>
