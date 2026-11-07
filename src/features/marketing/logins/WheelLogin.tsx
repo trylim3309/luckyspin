@@ -88,24 +88,15 @@ export default function WheelLogin({
           onSubmit={submit}
           className="mt-6 w-full rounded-[1.8rem] border border-white/15 bg-white/[0.07] p-6 shadow-[0_25px_70px_-25px_rgba(2,132,199,0.6)] backdrop-blur-xl"
         >
-          <h1 className="text-center text-[23px] font-black tracking-tight">
-            Feeling lucky today? 🎯
-          </h1>
-          <p className="mt-1.5 text-center text-[12.5px] text-white/55">
-            Sign in, take a spin and grab your prize — winners are announced every hour!
-          </p>
-
           {error && (
             <div role="alert" className="mt-4 rounded-xl border border-rose-300/25 bg-rose-400/15 px-3.5 py-2.5 text-[12.5px] font-medium text-rose-100">
               {error}
             </div>
           )}
 
-          <label className="mt-5 block text-[12.5px] font-semibold text-white/70">
-            Your player ID
-          </label>
           <input
             type="text"
+            aria-label="Username"
             value={username}
             onChange={(e) => setUsername(e.target.value)}
             required
@@ -114,11 +105,9 @@ export default function WheelLogin({
             className="mt-1.5 h-12 w-full rounded-2xl border border-white/15 bg-white/10 px-4 text-[14px] font-medium text-white outline-none transition backdrop-blur-sm placeholder:text-white/35 focus:border-sky-300/60 focus:ring-2 focus:ring-sky-300/25"
           />
 
-          <label className="mt-4 block text-[12.5px] font-semibold text-white/70">
-            Your password
-          </label>
           <input
             type="password"
+            aria-label="Password"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             required
