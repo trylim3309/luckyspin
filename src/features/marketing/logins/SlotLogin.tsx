@@ -152,14 +152,6 @@ export default function SlotLogin({
             7 7 7 JACKPOT ZONE · 777
           </p>
 
-          {/* Title */}
-          <h1 className="mt-5 text-center text-[22px] font-black leading-tight">
-            Ready to win, <span className="text-amber-300">{brand.name}</span> player?
-          </h1>
-          <p className="mt-1 text-center text-[12.5px] text-white/55">
-            Sign in to pull the virtual lever 🍀 Free coins every day!
-          </p>
-
           {error && (
             <div
               role="alert"
@@ -170,11 +162,9 @@ export default function SlotLogin({
           )}
 
           {/* Inputs */}
-          <label className="mt-5 block text-[12.5px] font-semibold text-white/75">
-            Your player name
-          </label>
           <input
             type="text"
+            aria-label="Username"
             value={username}
             onChange={(e) => setUsername(e.target.value)}
             required
@@ -183,11 +173,9 @@ export default function SlotLogin({
             className="mt-1.5 h-12 w-full rounded-2xl border-2 border-white/15 bg-black/30 px-4 text-[14px] font-semibold text-white outline-none transition placeholder:font-normal placeholder:text-white/30 focus:border-amber-300/70 focus:ring-2 focus:ring-amber-300/20"
           />
 
-          <label className="mt-4 block text-[12.5px] font-semibold text-white/75">
-            Secret code
-          </label>
           <input
             type="password"
+            aria-label="Password"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             required
