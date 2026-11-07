@@ -205,28 +205,66 @@ export default function PromotionGamePage({
         @media (prefers-reduced-motion: reduce) { [style*="rayspin"], [style*="bokeh"], [style*="tw"], [style*="btnglow"], [style*="shimmer"] { animation: none !important; } }
       `}</style>
 
-      {/* ── Festive stage backdrop ──────────────────────────────────── */}
-      <div aria-hidden className="pointer-events-none absolute left-1/2 top-1/2 h-[150vmax] w-[150vmax] opacity-35 -translate-x-1/2 -translate-y-1/2"
+      {/* ── Royal-blue casino stage (reference style) ────────────────── */}
+      {/* deep blue base with a spotlight rising behind the wheel */}
+      <div
+        aria-hidden
+        className="pointer-events-none absolute inset-0"
+        style={{ background: "linear-gradient(180deg, #0A3060 0%, #0A4A73 38%, #061C33 75%, #03101D 100%)" }}
+      />
+      {/* bright spotlight cone behind the wheel */}
+      <div
+        aria-hidden
+        className="pointer-events-none absolute left-1/2 top-[8%] h-[70vh] w-[92vw] -translate-x-1/2 rounded-full blur-3xl"
+        style={{ background: "radial-gradient(ellipse, rgba(125,211,252,0.35) 0%, rgba(56,189,248,0.16) 45%, transparent 70%)" }}
+      />
+      {/* radiating light arcs (reference's glowing curved beams) */}
+      <div
+        aria-hidden
+        className="pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full"
         style={{
-          background: "conic-gradient(from 0deg, transparent 0deg 8deg, rgba(250,204,21,0.18) 8deg 14deg, transparent 14deg 30deg, rgba(236,72,153,0.12) 30deg 36deg, transparent 36deg 60deg, rgba(250,204,21,0.18) 60deg 66deg, transparent 66deg 90deg, rgba(139,92,246,0.15) 90deg 96deg, transparent 96deg 120deg, rgba(250,204,21,0.18) 120deg 126deg, transparent 126deg 150deg, rgba(236,72,153,0.12) 150deg 156deg, transparent 156deg 180deg, rgba(250,204,21,0.18) 180deg 186deg, transparent 186deg 210deg, rgba(139,92,246,0.15) 210deg 216deg, transparent 216deg 240deg, rgba(250,204,21,0.18) 240deg 246deg, transparent 246deg 270deg, rgba(236,72,153,0.12) 270deg 276deg, transparent 276deg 300deg, rgba(250,204,21,0.18) 300deg 306deg, transparent 306deg 330deg, rgba(139,92,246,0.15) 330deg 336deg, transparent 336deg 360deg)",
-          maskImage: "radial-gradient(circle at center, black 0%, transparent 60%)",
-          WebkitMaskImage: "radial-gradient(circle at center, black 0%, transparent 60%)",
-          animation: "rayspin 80s linear infinite",
+          width: "160vmax", height: "160vmax",
+          border: "3px solid rgba(253,230,160,0.22)",
+          borderColor: "rgba(253,230,160,0.3) transparent transparent rgba(253,230,160,0.18)",
+          transform: "translate(-50%, -50%) rotate(18deg)",
+          animation: "rayspin 90s linear infinite reverse",
+          WebkitMaskImage: "radial-gradient(circle, black 30%, transparent 58%)",
+          maskImage: "radial-gradient(circle, black 30%, transparent 58%)",
         }}
       />
-      <div aria-hidden className="pointer-events-none absolute -top-24 left-1/2 h-80 w-[40rem] -translate-x-1/2 rounded-full blur-3xl"
-        style={{ background: "radial-gradient(ellipse, rgba(250,204,21,0.30) 0%, rgba(236,72,153,0.12) 55%, transparent 75%)" }}
+      <div
+        aria-hidden
+        className="pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full"
+        style={{
+          width: "120vmax", height: "120vmax",
+          border: "2px solid rgba(147,197,253,0.28)",
+          borderColor: "transparent rgba(190,227,255,0.4) transparent transparent",
+          transform: "translate(-50%, -50%) rotate(140deg)",
+          animation: "rayspin 120s linear infinite",
+          WebkitMaskImage: "radial-gradient(circle, black 25%, transparent 55%)",
+          maskImage: "radial-gradient(circle, black 25%, transparent 55%)",
+        }}
       />
-      <span aria-hidden className="pointer-events-none absolute rounded-full" style={{ left: "8%", top: "18%", width: 40, height: 40, background: "radial-gradient(circle at 32% 30%, #FDE047 0%, #D97706 55%, transparent 78%)", opacity: 0.5, filter: "blur(4px)", animation: "bokeh 6s ease-in-out infinite" }} />
-      <span aria-hidden className="pointer-events-none absolute rounded-full" style={{ right: "9%", top: "30%", width: 30, height: 30, background: "radial-gradient(circle at 32% 30%, #F9A8D4 0%, #DB2777 55%, transparent 78%)", opacity: 0.45, filter: "blur(4px)", animation: "bokeh 7s 0.7s ease-in-out infinite" }} />
-      <span aria-hidden className="pointer-events-none absolute rounded-full" style={{ left: "16%", bottom: "12%", width: 26, height: 26, background: "radial-gradient(circle at 32% 30%, #C4B5FD 0%, #7C3AED 55%, transparent 78%)", opacity: 0.45, filter: "blur(4px)", animation: "bokeh 7.5s 1.3s ease-in-out infinite" }} />
-      <span aria-hidden className="pointer-events-none absolute rounded-full" style={{ right: "18%", bottom: "7%", width: 34, height: 34, background: "radial-gradient(circle at 32% 30%, #FDE047 0%, #F59E0B 55%, transparent 78%)", opacity: 0.45, filter: "blur(5px)", animation: "bokeh 6.8s 2s ease-in-out infinite" }} />
+      {/* warm accents kept for the gold cabinet */}
+      <span aria-hidden className="pointer-events-none absolute rounded-full" style={{ left: "8%", top: "18%", width: 40, height: 40, background: "radial-gradient(circle at 32% 30%, #FDE047 0%, #D97706 55%, transparent 78%)", opacity: 0.45, filter: "blur(4px)", animation: "bokeh 6s ease-in-out infinite" }} />
+      <span aria-hidden className="pointer-events-none absolute rounded-full" style={{ right: "9%", top: "30%", width: 30, height: 30, background: "radial-gradient(circle at 32% 30%, #FDBA74 0%, #C2410C 55%, transparent 78%)", opacity: 0.4, filter: "blur(4px)", animation: "bokeh 7s 0.7s ease-in-out infinite" }} />
+      <span aria-hidden className="pointer-events-none absolute rounded-full" style={{ left: "16%", bottom: "12%", width: 26, height: 26, background: "radial-gradient(circle at 32% 30%, #BAE6FD 0%, #0284C7 55%, transparent 78%)", opacity: 0.45, filter: "blur(4px)", animation: "bokeh 7.5s 1.3s ease-in-out infinite" }} />
+      <span aria-hidden className="pointer-events-none absolute rounded-full" style={{ right: "18%", bottom: "7%", width: 34, height: 34, background: "radial-gradient(circle at 32% 30%, #FDE047 0%, #F59E0B 55%, transparent 78%)", opacity: 0.4, filter: "blur(5px)", animation: "bokeh 6.8s 2s ease-in-out infinite" }} />
+      {/* sparkle dust */}
       <span aria-hidden className="absolute rounded-full bg-amber-100" style={{ left: "6%", top: "55%", width: 3, height: 3, opacity: 0.8, animation: "tw 2.8s ease-in-out infinite" }} />
       <span aria-hidden className="absolute rounded-full bg-white" style={{ right: "6%", top: "12%", width: 3, height: 3, opacity: 0.7, animation: "tw 3.3s 0.5s ease-in-out infinite" }} />
-      <span aria-hidden className="absolute rounded-full bg-fuchsia-200" style={{ right: "22%", bottom: "30%", width: 3, height: 3, opacity: 0.7, animation: "tw 3s 1s ease-in-out infinite" }} />
+      <span aria-hidden className="absolute rounded-full bg-sky-200" style={{ right: "22%", bottom: "30%", width: 3, height: 3, opacity: 0.7, animation: "tw 3s 1s ease-in-out infinite" }} />
       <span aria-hidden className="absolute rounded-full bg-white" style={{ left: "30%", top: "6%", width: 2, height: 2, opacity: 0.6, animation: "tw 2.4s 1.4s ease-in-out infinite" }} />
-      <div aria-hidden className="pointer-events-none absolute inset-0" style={{ background: "radial-gradient(ellipse at center, transparent 42%, rgba(6,1,16,0.8) 100%)" }} />
+      {/* glowing floor under the pedestal */}
+      <div
+        aria-hidden
+        className="pointer-events-none absolute left-1/2 bottom-[6%] h-40 w-[130vw] max-w-none -translate-x-1/2 rounded-full blur-3xl"
+        style={{ background: "radial-gradient(ellipse, rgba(125,211,252,0.22) 0%, rgba(253,224,71,0.1) 45%, transparent 72%)" }}
+      />
+      {/* vignette */}
+      <div aria-hidden className="pointer-events-none absolute inset-0" style={{ background: "radial-gradient(ellipse at center, transparent 38%, rgba(2,8,18,0.82) 100%)" }} />
 
+      {/* Header */}
       {/* Header */}
       <header className="relative z-50 py-2 px-3 sm:py-4 sm:px-4">
         <div className="flex items-center justify-between">
