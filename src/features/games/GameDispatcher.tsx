@@ -15,21 +15,23 @@ import SlotPromotionPage from "@/features/games/slot/SlotPromotionPage";
 export default async function GameDispatcher({ slug }: { slug: string }) {
   let gameType: string | null = null;
   let team: string | null = null;
+  let isActive = true;
   try {
     const promotion = await prisma.promotion.findUnique({
       where: { slug },
-      select: { gameType: true, team: true },
+      select: { gameType: true, team: true, isActive: true },
     });
     gameType = promotion?.gameType ?? null;
     team = promotion?.team ?? null;
+    isActive = promotion?.isActive ?? false;
   } catch {
     // DB hiccup: nulls below make this URL 404, the game pages' client code
     // also surfaces errors on the API round-trip
   }
 
-  // Unknown slug or a non-game promotion behind a vanity URL → real 404.
-  // (Deliberately outside the try/catch: notFound() throws internally.)
-  if (!gameType) notFound();
+  // Unknown slug, non-game promotion, or an inactive game (e.g. "coming
+  // soon") → real 404. (Deliberately outside the try/catch: notFound() throws.)
+  if (!gameType || !isActive) notFound();
 
   const loginPath = (team ? teamToBrandSlug(team) : null) ?? undefined;
 

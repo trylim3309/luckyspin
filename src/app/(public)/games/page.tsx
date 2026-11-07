@@ -79,12 +79,6 @@ export default function GamesPage() {
             <span className="text-sm font-bold text-white">{user?.username || user?.firstName}</span>
           </div>
         </div>
-        <a
-          href="/spin"
-          className="px-4 py-2 rounded-full bg-white/10 backdrop-blur-sm border border-white/20 text-sm font-semibold text-white hover:bg-white/20 transition-colors"
-        >
-          Classic Spin →
-        </a>
       </header>
 
       <main className="flex-1 flex flex-col items-center px-4 py-4">

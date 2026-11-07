@@ -44,7 +44,7 @@ const TEAM_META: Record<string, { color: string }> = {
 const GAME_TYPES: { value: string; label: string; icon: string; soon?: boolean }[] = [
   { value: "WHEEL", label: "Lucky Wheel", icon: "🎰" },
   { value: "SLOT", label: "Slot", icon: "🍒" },
-  { value: "PUZZLE", label: "Puzzle", icon: "🧩", soon: true },
+  { value: "PUZZLE", label: "Puzzle", icon: "🧩" },
 ];
 
 const GAME_LABEL: Record<string, string> = {

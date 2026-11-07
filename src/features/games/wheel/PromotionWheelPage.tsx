@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useCallback, useRef } from "react";
 import { useParams } from "next/navigation";
+import Link from "next/link";
 import { Wheel3D } from "@/features/games/wheel/Wheel3D";
 import { PrizePopup } from "@/features/games/shared/PrizePopup";
 import { Confetti } from "@/features/games/shared/Confetti";
@@ -181,12 +182,12 @@ export default function PromotionGamePage({
         <div className="text-center max-w-sm">
           <span className="text-5xl">🎰</span>
           <p className="mt-4 text-xl font-bold text-white">{pageError || "Promotion not found"}</p>
-          <a
+          <Link
             href="/games"
             className="mt-6 inline-block px-6 py-2.5 rounded-full text-sm font-bold text-slate-900 bg-gradient-to-r from-yellow-400 to-amber-500"
           >
             Back to games
-          </a>
+          </Link>
         </div>
       </div>
     );
@@ -231,12 +232,12 @@ export default function PromotionGamePage({
               </div>
             </div>
           </div>
-          <a
+          <Link
             href="/games"
             className="ml-2 flex-shrink-0 px-3 sm:px-4 py-2 rounded-full bg-white/10 backdrop-blur-sm border border-white/20 text-xs sm:text-sm font-semibold text-white hover:bg-white/20 transition-colors"
           >
             ← Games
-          </a>
+          </Link>
         </div>
       </header>
 

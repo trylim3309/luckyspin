@@ -1,1 +1,5 @@
-export { default } from "@/features/games/wheel/ClassicSpinPage";
+import { redirect } from "next/navigation";
+
+export default function SpinRedirect() {
+  redirect("/games");
+}
