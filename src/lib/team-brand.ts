@@ -14,8 +14,9 @@ export interface TeamBrand {
    *  - "scene"  immersive cinematic background + floating glass card
    *  - "poster" full-bleed poster: giant type, panel-less form, dark button
    *  - "slot"   slot-machine cabinet with spinning reels (arcade-fun)
+   *  - "wheel"  spinning fortune-wheel hero + glass form panel
    */
-  theme: "hero" | "scene" | "poster" | "slot";
+  theme: "hero" | "scene" | "poster" | "slot" | "wheel";
   /** Display name (buttons, alt text, page title) */
   name: string;
   /** Card eyebrow label above the form */
@@ -50,8 +51,8 @@ export const TEAM_BRANDS: Record<string, TeamBrand> = {
     slug: "sky24",
     team: "SKY24",
     name: "SKY24",
-    theme: "scene",
-    tagline: "ENTER THE SKY24 GAME",
+    theme: "wheel",
+    tagline: "SPIN THE SKY24 WHEEL",
     accent: "#38bdf8",
     accent2: "#0284c7",
     glowA: "rgba(56, 189, 248, 0.28)",
