@@ -141,7 +141,7 @@ export default function WheelLogin({
             onChange={(e) => setUsername(e.target.value)}
             required
             autoComplete="username"
-            placeholder="e.g. sky_fan88"
+            placeholder="XXXXXXXXXXX"
             className="mt-1.5 h-12 w-full rounded-2xl border border-white/15 bg-white/10 px-4 text-[14px] font-medium text-white outline-none transition backdrop-blur-sm placeholder:text-white/35 focus:border-sky-300/60 focus:ring-2 focus:ring-sky-300/25"
           />
 
