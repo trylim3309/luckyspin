@@ -49,9 +49,25 @@ export async function POST(request: NextRequest) {
       data: { updatedAt: new Date(), isOnline: true },
     });
 
+    // Land the player straight on their team's live game (SKY24 → the
+    // wheel); fall back to the games hub when the team has none running
+    const now = new Date();
+    const teamGame = await prisma.promotion.findFirst({
+      where: {
+        gameType: { not: null },
+        team: user.team,
+        isActive: true,
+        isClosed: false,
+        startDate: { lte: now },
+        endDate: { gte: now },
+      },
+      orderBy: { createdAt: "desc" },
+      select: { slug: true },
+    });
+
     const response = NextResponse.json({
       success: true,
-      redirectTo: "/games",
+      redirectTo: teamGame ? `/${teamGame.slug}` : "/games",
       user: {
         id: user.id,
         username: user.username,
