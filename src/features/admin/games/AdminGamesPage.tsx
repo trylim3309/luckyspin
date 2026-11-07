@@ -6,7 +6,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Dices, Plus, Edit, Trash2, Users, Gift, Sparkles, ToggleLeft, ToggleRight, ExternalLink, Gamepad2 } from "lucide-react";
+import { Dices, Plus, Edit, Trash2, Users, Gift, Sparkles, ToggleLeft, ToggleRight, ExternalLink, Gamepad2, Link2, CalendarDays, Palette, Settings2, Image as ImageIcon, Save } from "lucide-react";
+import { Switch } from "@/components/ui/switch";
 import useSWR from "swr";
 
 interface GamePromotion {
@@ -429,217 +430,323 @@ export default function GamesAdminPage() {
 
       {/* Create / Edit Game Dialog */}
       <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
-        <DialogContent className="max-w-md">
-          <DialogHeader>
-            <DialogTitle>{editingGame ? "Edit Game" : "Create New Game"}</DialogTitle>
-            <p className="text-[12px] text-[#8A8FA3] mt-0.5">
-              A lucky game assigned to one team — that team&apos;s players get it in their hub
-            </p>
+        <DialogContent className="p-0 gap-0 max-w-lg max-h-[92dvh] overflow-y-auto overflow-x-hidden rounded-2xl">
+          <DialogHeader className="px-5 sm:px-6 pt-5 pb-4 bg-gradient-to-br from-[#FAF7FF] via-white to-white border-b border-[#F1F2F6]">
+            <div className="flex items-start gap-3">
+              <div className="grid h-10 w-10 shrink-0 place-items-center rounded-xl shadow-md" style={{ background: "linear-gradient(135deg, #FDE68A 0%, #F59E0B 100%)" }}>
+                <Gamepad2 className="h-5 w-5 text-white" />
+              </div>
+              <div className="min-w-0 flex-1">
+                <DialogTitle className="text-[15.5px] font-bold text-[#1A1D27] leading-snug">
+                  {editingGame ? `Edit ${editingGame.title}` : "Create New Game"}
+                </DialogTitle>
+                <p className="text-[12px] text-[#8A8FA3] mt-0.5 leading-snug">
+                  A lucky game assigned to one team — that team&apos;s players get it in their hub
+                </p>
+              </div>
+              <span className="hidden sm:inline-flex px-2.5 py-1 rounded-full text-[10.5px] font-bold bg-[#6D41D7]/[0.08] text-[#6D41D7] shrink-0">
+                {GAME_TYPES.find(t => t.value === formData.gameType)?.label || "Game"}
+              </span>
+            </div>
           </DialogHeader>
 
-          <div className="space-y-4">
+          <form
+            className="px-5 sm:px-6 py-5 space-y-6"
+            onSubmit={(e) => { e.preventDefault(); handleSave(); }}
+          >
             {saveError && (
-              <div className="p-3 rounded-lg bg-[#FDF0F0] border border-[#F5D5D5] text-[12.5px] text-[#C43E3E]">
-                {saveError}
+              <div className="p-3 rounded-xl bg-[#FDF0F0] border border-[#F5D5D5] text-[12.5px] text-[#C43E3E] flex items-start gap-2">
+                <span className="mt-0.5 h-4 w-4 shrink-0 grid place-items-center rounded-full bg-[#C43E3E] text-white text-[10px] font-bold">!</span>
+                <span>{saveError}</span>
               </div>
             )}
 
-            <div className="space-y-2">
-              <label className="text-sm font-medium">Game Title *</label>
-              <Input
-                value={formData.title}
-                onChange={(e) => setFormData({ ...formData, title: e.target.value })}
-                placeholder="e.g. Free Spins Friday"
-              />
-            </div>
+            {/* ── Identity ─────────────────────────────────────────────── */}
+            <fieldset className="space-y-4">
+              <legend className="sr-only">Identity</legend>
+              <div className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.14em] text-[#A0A5B8]">
+                <Palette className="h-3.5 w-3.5 text-[#7C4DF1]" />
+                Identity
+                <span className="h-px flex-1 bg-[#F1F2F6]" />
+              </div>
 
-            {/* Vanity URL — the slug IS the whole public path (/<slug>) */}
-            <div className="space-y-2">
-              <label className="text-sm font-medium">Game URL (slug)</label>
-              <Input
-                value={formData.slug || ""}
-                onChange={(e) =>
-                  setFormData({ ...formData, slug: e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, "-") })
-                }
-                placeholder="e.g. newyear-gift  (players open /newyear-gift)"
-              />
-              <p className="text-[11px] text-[#6B7280]">
-                Share link: <span className="font-mono">/{formData.slug || "…"}</span> — empty = auto from title.
-              </p>
-            </div>
-
-            {/* Game logo — shows in player-facing tiles, wheel center and slot header */}
-            <div className="space-y-2">
-              <label className="text-sm font-medium">Game Logo</label>
-              <div className="flex items-center gap-3">
-                <div className="w-24 h-16 shrink-0 rounded-lg border border-[#D8DAE3] bg-white/60 overflow-hidden grid place-items-center">
-                  {formData.imageUrl ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img src={formData.imageUrl} alt="Game logo preview" className="w-full h-full object-contain" />
-                  ) : (
-                    <div className="text-[10px] text-[#B9BDCB] text-center px-1">
-                      {GAME_TYPES.find(t => t.value === formData.gameType)?.icon || "🎲"}
-                    </div>
-                  )}
-                </div>
-                <div className="flex flex-col gap-1.5">
-                  <button
-                    type="button"
-                    onClick={() => document.getElementById("game-logo-upload")?.click()}
-                    className="px-3 py-1.5 rounded-full text-[12px] font-semibold border border-[#6D41D7]/40 text-[#6D41D7] hover:bg-[#6D41D7]/[0.06] transition-colors"
+              <div className="flex flex-col gap-4 sm:flex-row sm:items-start">
+                {/* Logo */}
+                <div className="flex sm:flex-col items-center gap-2 sm:w-24 shrink-0">
+                  <div
+                    className={`relative w-24 h-24 rounded-2xl grid place-items-center overflow-hidden transition-colors ${formData.imageUrl ? "border border-[#E5E7EF] bg-white" : "border-2 border-dashed border-[#DDE0EA] bg-[#FAFAFC]"}`}
                   >
-                    Upload logo
-                  </button>
-                  {formData.imageUrl && (
+                    {formData.imageUrl ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={formData.imageUrl} alt="Game logo preview" className="w-full h-full object-contain p-1.5" />
+                    ) : (
+                      <div className="text-center">
+                        <span className="text-2xl">{GAME_TYPES.find(t => t.value === formData.gameType)?.icon || "🎲"}</span>
+                        <p className="mt-1 text-[9px] font-medium text-[#B9BDCB]">No logo</p>
+                      </div>
+                    )}
+                  </div>
+                  <div className="flex sm:flex-col gap-1.5">
                     <button
                       type="button"
-                      onClick={() => setFormData({ ...formData, imageUrl: "" })}
-                      className="px-3 py-1.5 rounded-full text-[12px] font-semibold border border-red-300 text-red-500 hover:bg-red-50 transition-colors"
+                      onClick={() => document.getElementById("game-logo-upload")?.click()}
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full text-[11.5px] font-semibold border border-[#6D41D7]/35 text-[#6D41D7] hover:bg-[#6D41D7]/[0.06] transition-colors"
                     >
-                      Remove
+                      <ImageIcon className="h-3.5 w-3.5" />
+                      {formData.imageUrl ? "Change" : "Upload"}
                     </button>
-                  )}
-                  <p className="text-[10.5px] text-[#9CA3AF]">PNG/JPG · ≤5 MB</p>
+                    {formData.imageUrl && (
+                      <button
+                        type="button"
+                        onClick={() => setFormData({ ...formData, imageUrl: "" })}
+                        className="px-2.5 py-1.5 rounded-full text-[11.5px] font-semibold border border-red-200 text-red-500 hover:bg-red-50 transition-colors"
+                      >
+                        Remove
+                      </button>
+                    )}
+                    <p className="text-[9.5px] text-[#9CA3AF] text-center">PNG/JPG · ≤5 MB</p>
+                  </div>
+                  <input
+                    id="game-logo-upload"
+                    type="file"
+                    accept="image/*"
+                    className="hidden"
+                    onChange={(e) => {
+                      const file = e.target.files?.[0];
+                      if (!file) return;
+                      if (file.size > 5 * 1024 * 1024) {
+                        alert("Image too large. Please use a file under 5 MB.");
+                        e.target.value = "";
+                        return;
+                      }
+                      const reader = new FileReader();
+                      reader.onload = (ev) => {
+                        if (typeof ev.target?.result === "string") {
+                          setFormData({ ...formData, imageUrl: ev.target.result });
+                        }
+                      };
+                      reader.onerror = () => alert("Failed to read image file. Please try another file.");
+                      reader.readAsDataURL(file);
+                      e.target.value = "";
+                    }}
+                  />
+                </div>
+
+                {/* Title + description */}
+                <div className="flex-1 min-w-0 space-y-3.5">
+                  <div className="space-y-1.5">
+                    <label htmlFor="game-title" className="text-[12.5px] font-semibold text-[#3A3F4E]">
+                      Game Title <span className="text-red-400">*</span>
+                    </label>
+                    <Input
+                      id="game-title"
+                      value={formData.title}
+                      onChange={(e) => setFormData({ ...formData, title: e.target.value })}
+                      placeholder="e.g. Win Slot"
+                      className="h-11 rounded-xl border-[#E5E7EF] focus:border-[#7C4DF1] focus:ring-2 focus:ring-[#7C4DF1]/15"
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <label htmlFor="game-desc" className="text-[12.5px] font-semibold text-[#3A3F4E]">
+                      Description <span className="font-normal text-[#9CA3AF]">(shown to players)</span>
+                    </label>
+                    <textarea
+                      id="game-desc"
+                      value={formData.description}
+                      onChange={(e) => setFormData({ ...formData, description: e.target.value })}
+                      placeholder="One line players read on their game page"
+                      rows={2}
+                      className="w-full px-3 py-2.5 border border-[#E5E7EF] rounded-xl text-[13px] leading-relaxed focus:outline-none focus:ring-2 focus:ring-[#7C4DF1]/15 focus:border-[#7C4DF1] resize-none"
+                    />
+                  </div>
                 </div>
               </div>
-              <input
-                id="game-logo-upload"
-                type="file"
-                accept="image/*"
-                className="hidden"
-                onChange={(e) => {
-                  const file = e.target.files?.[0];
-                  if (!file) return;
-                  if (file.size > 5 * 1024 * 1024) {
-                    alert("Image too large. Please use a file under 5 MB.");
-                    e.target.value = "";
-                    return;
+
+              {/* Game type — segmented picker */}
+              <div className="space-y-1.5">
+                <label className="text-[12.5px] font-semibold text-[#3A3F4E]">Game Type</label>
+                <div className="grid grid-cols-3 gap-2">
+                  {GAME_TYPES.map((t) => {
+                    const selected = formData.gameType === t.value;
+                    return (
+                      <button
+                        key={t.value}
+                        type="button"
+                        disabled={t.soon}
+                        onClick={() => setFormData({ ...formData, gameType: t.value })}
+                        className={`flex flex-col items-center gap-1 px-2 py-3.5 rounded-xl border text-[12px] font-semibold transition-all ${
+                          selected
+                            ? "border-[#6D41D7] bg-[#6D41D7] text-white shadow-[0_4px_14px_rgba(109,65,215,0.28)] scale-[1.02]"
+                            : t.soon
+                              ? "border-[#EAEBF1] bg-[#FAFAFC] text-[#B9BDCB] cursor-not-allowed"
+                              : "border-[#E5E7EF] bg-white text-[#6B7280] hover:border-[#C4B5FD] hover:bg-[#FAFAFE] hover:-translate-y-0.5"
+                        }`}
+                      >
+                        <span className={`text-xl ${selected ? "" : "grayscale-0"}`}>{t.icon}</span>
+                        {t.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            </fieldset>
+
+            {/* ── Player URL ───────────────────────────────────────────── */}
+            <fieldset className="space-y-1.5">
+              <legend className="sr-only">Player URL</legend>
+              <div className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.14em] text-[#A0A5B8]">
+                <Link2 className="h-3.5 w-3.5 text-[#F59E0B]" />
+                Player URL
+                <span className="h-px flex-1 bg-[#F1F2F6]" />
+              </div>
+              <div className="flex items-stretch rounded-xl border border-[#E5E7EF] bg-white overflow-hidden focus-within:border-[#7C4DF1] focus-within:ring-2 focus-within:ring-[#7C4DF1]/15">
+                <span className="grid place-items-center px-3 text-[13px] font-semibold text-[#9CA3AF] bg-[#FAFAFC] border-r border-[#E5E7EF] select-none">
+                  /
+                </span>
+                <input
+                  value={formData.slug || ""}
+                  onChange={(e) =>
+                    setFormData({ ...formData, slug: e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, "-") })
                   }
-                  const reader = new FileReader();
-                  reader.onload = (ev) => {
-                    if (typeof ev.target?.result === "string") {
-                      setFormData({ ...formData, imageUrl: ev.target.result });
-                    }
-                  };
-                  reader.onerror = () => alert("Failed to read image file. Please try another file.");
-                  reader.readAsDataURL(file);
-                  e.target.value = "";
-                }}
-              />
-            </div>
+                  placeholder="e.g. newyear-gift"
+                  className="flex-1 min-w-0 px-3 py-2.5 font-mono text-[13px] focus:outline-none"
+                  aria-label="Game URL slug"
+                />
+              </div>
+              <p className="text-[11px] text-[#6B7280] leading-relaxed">
+                {formData.slug ? (
+                  <>
+                    Players open{" "}
+                    <span className="px-1.5 py-0.5 rounded bg-[#6D41D7]/[0.07] font-mono text-[11px] text-[#6D41D7]">
+                      /{formData.slug}
+                    </span>
+                  </>
+                ) : (
+                  "Empty = auto from title. This URL avoids reserved names (login, admin, …)."
+                )}
+              </p>
+            </fieldset>
 
-            {/* Game type picker */}
-            <div className="space-y-2">
-              <label className="text-sm font-medium">Game Type</label>
-              <div className="grid grid-cols-3 gap-2">
-                {GAME_TYPES.map((t) => (
-                  <button
-                    key={t.value}
-                    type="button"
-                    disabled={t.soon}
-                    onClick={() => setFormData({ ...formData, gameType: t.value })}
-                    className={`flex flex-col items-center gap-1 px-2 py-3 rounded-xl border text-[12px] font-semibold transition-all ${
-                      formData.gameType === t.value
-                        ? "border-[#6D41D7] bg-[#6D41D7]/[0.06] text-[#6D41D7] shadow-[0_2px_10px_rgba(109,65,215,0.1)]"
-                        : t.soon
-                          ? "border-[#EAEBF1] bg-[#FAFAFC] text-[#B9BDCB] cursor-not-allowed"
-                          : "border-[#EAEBF1] text-[#6B7280] hover:border-[#C4B5FD] hover:bg-[#FAFAFE]"
-                    }`}
+            {/* ── Assignment ───────────────────────────────────────────── */}
+            <fieldset className="space-y-1.5">
+              <legend className="sr-only">Assignment</legend>
+              <div className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.14em] text-[#A0A5B8]">
+                <Settings2 className="h-3.5 w-3.5 text-[#10B981]" />
+                Assignment
+                <span className="h-px flex-1 bg-[#F1F2F6]" />
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="space-y-1.5">
+                  <label className="text-[12.5px] font-semibold text-[#3A3F4E]">
+                    Team <span className="text-red-400">*</span>
+                  </label>
+                  <Select value={formData.team} onValueChange={(value) => setFormData({ ...formData, team: value || "KING88" })}>
+                    <SelectTrigger className="h-11 rounded-xl border-[#E5E7EF] focus:ring-2 focus:ring-[#7C4DF1]/15 focus:border-[#7C4DF1]">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="KING88">KING88</SelectItem>
+                      <SelectItem value="SKY24">SKY24</SelectItem>
+                      <SelectItem value="B88">B88</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="space-y-1.5">
+                  <label className="text-[12.5px] font-semibold text-[#3A3F4E]">Spin Rules</label>
+                  <Select
+                    value={formData.spinConditionId || "__default"}
+                    onValueChange={(value) => setFormData({ ...formData, spinConditionId: value && value !== "__default" ? value : "" })}
                   >
-                    <span className="text-xl">{t.icon}</span>
-                    {t.label}
-                    {t.soon && <span className="text-[9px] font-bold uppercase text-[#B9BDCB]">Soon</span>}
-                  </button>
-                ))}
+                    <SelectTrigger className="h-11 rounded-xl border-[#E5E7EF] focus:ring-2 focus:ring-[#7C4DF1]/15 focus:border-[#7C4DF1]">
+                      <SelectValue>
+                        {(() => {
+                          const sel = activeConditions.find((c) => c.id === formData.spinConditionId);
+                          return sel
+                            ? `${sel.name} (${sel.spinType === "FIXED" ? `Fixed ${sel.maxSpins || "∞"}` : `Daily ${sel.maxSpinsPerDay}/day`})`
+                            : "Global spin rules";
+                        })()}
+                      </SelectValue>
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="__default">Global spin rules</SelectItem>
+                      {activeConditions.map((c) => (
+                        <SelectItem key={c.id} value={c.id}>
+                          {c.name} ({c.spinType === "FIXED" ? `Fixed ${c.maxSpins || "∞"}` : `Daily ${c.maxSpinsPerDay}/day`})
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
               </div>
-            </div>
+            </fieldset>
 
-            <div className="grid grid-cols-2 gap-3">
-              <div className="space-y-2">
-                <label className="text-sm font-medium">Team *</label>
-                <Select value={formData.team} onValueChange={(value) => setFormData({ ...formData, team: value || "KING88" })}>
-                  <SelectTrigger className="h-10 rounded-lg">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="KING88">KING88</SelectItem>
-                    <SelectItem value="SKY24">SKY24</SelectItem>
-                    <SelectItem value="B88">B88</SelectItem>
-                  </SelectContent>
-                </Select>
+            {/* ── Schedule ─────────────────────────────────────────────── */}
+            <fieldset className="space-y-1.5">
+              <legend className="sr-only">Schedule</legend>
+              <div className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.14em] text-[#A0A5B8]">
+                <CalendarDays className="h-3.5 w-3.5 text-[#3B82F6]" />
+                Schedule
+                <span className="h-px flex-1 bg-[#F1F2F6]" />
               </div>
-              <div className="space-y-2">
-                <label className="text-sm font-medium">Spin Rules</label>
-                <Select
-                  value={formData.spinConditionId || "__default"}
-                  onValueChange={(value) => setFormData({ ...formData, spinConditionId: value && value !== "__default" ? value : "" })}
-                >
-                  <SelectTrigger className="h-10 rounded-lg">
-                    <SelectValue placeholder="Global rules" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="__default">Global spin rules</SelectItem>
-                    {activeConditions.map((c) => (
-                      <SelectItem key={c.id} value={c.id}>
-                        {c.name} ({c.spinType === "FIXED" ? `Fixed ${c.maxSpins || "∞"}` : `Daily ${c.maxSpinsPerDay}/day`})
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="space-y-1.5">
+                  <label htmlFor="game-start" className="text-[12.5px] font-semibold text-[#3A3F4E]">
+                    Start Date <span className="text-red-400">*</span>
+                  </label>
+                  <Input id="game-start" type="date" value={formData.startDate} onChange={(e) => setFormData({ ...formData, startDate: e.target.value })} className="h-11 rounded-xl border-[#E5E7EF] focus:ring-2 focus:ring-[#7C4DF1]/15 focus:border-[#7C4DF1]" />
+                </div>
+                <div className="space-y-1.5">
+                  <label htmlFor="game-end" className="text-[12.5px] font-semibold text-[#3A3F4E]">
+                    End Date <span className="text-red-400">*</span>
+                  </label>
+                  <Input id="game-end" type="date" value={formData.endDate} onChange={(e) => setFormData({ ...formData, endDate: e.target.value })} className="h-11 rounded-xl border-[#E5E7EF] focus:ring-2 focus:ring-[#7C4DF1]/15 focus:border-[#7C4DF1]" />
+                </div>
               </div>
-            </div>
-
-            <div className="space-y-2">
-              <label className="text-sm font-medium">Player-facing description</label>
-              <textarea
-                value={formData.description}
-                onChange={(e) => setFormData({ ...formData, description: e.target.value })}
-                placeholder="Shown to players on their game page"
-                rows={2}
-                className="w-full px-3 py-2 border border-[#E5E7EF] rounded-lg text-[13px] focus:outline-none focus:ring-2 focus:ring-[#7C4DF1]/15 focus:border-[#7C4DF1] resize-none"
-              />
-            </div>
-
-            <div className="grid grid-cols-2 gap-3">
-              <div className="space-y-2">
-                <label className="text-sm font-medium">Start Date *</label>
-                <Input type="date" value={formData.startDate} onChange={(e) => setFormData({ ...formData, startDate: e.target.value })} className="h-10 rounded-lg" />
+              <div className="mt-1 flex items-center justify-between rounded-xl border border-[#EAEBF1] bg-[#FAFAFC] px-3.5 py-3">
+                <div>
+                  <p className="text-[12.5px] font-semibold text-[#3A3F4E]">Visible to players</p>
+                  <p className="text-[11px] text-[#9CA3AF]">{formData.isActive ? "Live in the players' games hub" : "Hidden until you enable it"}</p>
+                </div>
+                <Switch
+                  id="game-active"
+                  checked={formData.isActive}
+                  onCheckedChange={(checked) => setFormData({ ...formData, isActive: checked })}
+                />
               </div>
-              <div className="space-y-2">
-                <label className="text-sm font-medium">End Date *</label>
-                <Input type="date" value={formData.endDate} onChange={(e) => setFormData({ ...formData, endDate: e.target.value })} className="h-10 rounded-lg" />
-              </div>
-            </div>
+            </fieldset>
 
-            <div className="flex items-center gap-2">
-              <input
-                type="checkbox"
-                id="game-active"
-                checked={formData.isActive}
-                onChange={(e) => setFormData({ ...formData, isActive: e.target.checked })}
-              />
-              <label htmlFor="game-active" className="text-sm font-medium">Active (visible to players immediately)</label>
-            </div>
-
-            <div className="p-3 rounded-lg bg-[#F8F9FA] border border-[#F1F2F6]">
+            {/* after-create tip */}
+            <div className="rounded-xl bg-[#F8F9FA] border border-[#F1F2F6] px-3.5 py-3">
               <p className="text-[11.5px] text-[#6B7280] leading-relaxed">
-                After creating: assign its <strong>prize pool</strong> on the Prizes page and create
-                <strong> player accounts</strong> on the Accounts page — both are one click away on the game card.
+                After creating: assign its <strong className="text-[#3A3F4E]">prize pool</strong> on the Prizes page and create
+                <strong className="text-[#3A3F4E]"> player accounts</strong> on the Accounts page — both are one click away on the game card.
               </p>
             </div>
-          </div>
+          </form>
 
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setIsDialogOpen(false)} className="h-10 rounded-lg border-[#E2E8F0]">
-              Cancel
-            </Button>
+          {/* Sticky footer actions */}
+          <DialogFooter className="sticky bottom-0 z-10 flex flex-row-reverse gap-2.5 bg-white/95 backdrop-blur border-t border-[#F1F2F6] px-5 sm:px-6 py-4 mt-0">
             <Button
+              type="submit"
               onClick={handleSave}
               disabled={isSaving}
-              className="h-10 rounded-lg text-white font-medium transition-all hover:opacity-90 disabled:opacity-50"
+              className="h-11 flex-1 sm:flex-[1.4] rounded-xl text-white font-semibold shadow-md transition-all hover:opacity-90 hover:scale-[1.01] active:scale-[0.99] disabled:opacity-50 disabled:hover:scale-100"
               style={{ background: "linear-gradient(135deg, #6D41D7 0%, #8B5CF6 100%)" }}
             >
-              {isSaving ? "Saving..." : editingGame ? "Save Changes" : "Create Game"}
+              {isSaving ? (
+                <span className="flex items-center justify-center gap-2">
+                  <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/40 border-t-white" />
+                  Saving…
+                </span>
+              ) : (
+                <span className="flex items-center justify-center gap-2">
+                  <Save className="h-4 w-4" />
+                  {editingGame ? "Save Changes" : "Create Game"}
+                </span>
+              )}
+            </Button>
+            <Button variant="outline" onClick={() => setIsDialogOpen(false)} className="h-11 flex-1 rounded-xl border-[#E2E8F0] text-[#6B7280] hover:bg-[#FAFAFC]">
+              Cancel
             </Button>
           </DialogFooter>
         </DialogContent>
