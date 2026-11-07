@@ -128,6 +128,8 @@ export function Wheel3D({ prizes, onSpinStart, onSpinEnd, isSpinning = false, on
   const segmentAngle = displayPrizes.length > 0 ? 360 / displayPrizes.length : 360 / SEGMENTS;
 
   const SIZE = wheelSize;
+  const PAD = 70;
+  const HALFW = SIZE + PAD * 2;
   const CENTER = SIZE / 2;
   const OUTER_RADIUS = SIZE / 2 - 10;
   const CENTER_RADIUS = SIZE * 0.2;
@@ -193,25 +195,29 @@ export function Wheel3D({ prizes, onSpinStart, onSpinEnd, isSpinning = false, on
 
     Promise.all(imagePromises).then(() => {
       const R = OUTER_RADIUS * 2;
-      ctx.clearRect(0, 0, SIZE * 2, SIZE * 2);
+      ctx.clearRect(0, 0, HALFW * 2, HALFW * 2);
 
-      // (0) 3D BODY — dark red disc drawn slightly below the face; the
-      // bottom crescent reads as the wheel extruded thickness
+      // (0) 3D BODY — concentric red cabinet ring around the whole face,
+      // exactly like the reference (red band visible at every edge)
       ctx.save();
       ctx.beginPath();
-      ctx.arc(CENTER * 2, CENTER * 2 + SIZE * 0.02, R + SIZE * 0.02, 0, Math.PI * 2);
-      const bodyGrad = ctx.createRadialGradient(CENTER * 2, CENTER * 2 + SIZE * 0.02 - R * 0.4, R * 0.2, CENTER * 2, CENTER * 2 + SIZE * 0.02, R * 1.05);
+      ctx.arc(HALFW, HALFW, R + SIZE * 0.058, 0, Math.PI * 2);
+      const bodyGrad = ctx.createRadialGradient(
+        HALFW - R * 0.3, HALFW - R * 0.35, R * 0.2,
+        HALFW, HALFW, R + SIZE * 0.058,
+      );
       bodyGrad.addColorStop(0, "#E14B4B");
-      bodyGrad.addColorStop(0.7, "#9C1717");
+      bodyGrad.addColorStop(0.72, "#9C1717");
       bodyGrad.addColorStop(1, "#450A0A");
       ctx.fillStyle = bodyGrad;
       ctx.fill();
+      // gold trim on the outer edge of the red band
       ctx.strokeStyle = "#B45309";
-      ctx.lineWidth = Math.max(3, SIZE * 0.012);
+      ctx.lineWidth = Math.max(3, SIZE * 0.014);
       ctx.stroke();
       ctx.restore();
       ctx.save();
-      ctx.translate(CENTER * 2, CENTER * 2);
+      ctx.translate(HALFW, HALFW);
       ctx.rotate((rotation * Math.PI) / 180);
       ctx.imageSmoothingEnabled = true;
       ctx.imageSmoothingQuality = "high";
@@ -443,19 +449,19 @@ export function Wheel3D({ prizes, onSpinStart, onSpinEnd, isSpinning = false, on
       // (8) stable lighting overlays — do NOT rotate with the wheel
       ctx.save();
       ctx.beginPath();
-      ctx.arc(CENTER * 2, CENTER * 2, R + SIZE * 0.045, 0, Math.PI * 2);
+      ctx.arc(HALFW, HALFW, R + SIZE * 0.045, 0, Math.PI * 2);
       ctx.clip();
-      const sheen = ctx.createLinearGradient(0, CENTER * 2 - R, 0, CENTER * 2);
+      const sheen = ctx.createLinearGradient(0, HALFW - R, 0, HALFW);
       sheen.addColorStop(0, "rgba(255,255,255,0.09)");
       sheen.addColorStop(0.4, "rgba(255,255,255,0.02)");
       sheen.addColorStop(1, "rgba(255,255,255,0)");
       ctx.fillStyle = sheen;
-      ctx.fillRect(0, 0, SIZE * 2, SIZE * 2);
-      const curv = ctx.createRadialGradient(CENTER * 2, CENTER * 2, R * 0.72, CENTER * 2, CENTER * 2, R + SIZE * 0.03);
+      ctx.fillRect(0, 0, HALFW * 2, HALFW * 2);
+      const curv = ctx.createRadialGradient(HALFW, HALFW, R * 0.72, HALFW, HALFW, R + SIZE * 0.03);
       curv.addColorStop(0, "rgba(0,0,0,0)");
       curv.addColorStop(1, "rgba(0,0,0,0.28)");
       ctx.fillStyle = curv;
-      ctx.fillRect(0, 0, SIZE * 2, SIZE * 2);
+      ctx.fillRect(0, 0, HALFW * 2, HALFW * 2);
       ctx.restore();
 
     });
@@ -637,7 +643,7 @@ export function Wheel3D({ prizes, onSpinStart, onSpinEnd, isSpinning = false, on
         className="relative"
         style={{
           zIndex: 1,
-          transform: `perspective(1100px) rotateX(12deg) scale(${pulse ? 1.055 : 1})`,
+          transform: `scale(${pulse ? 1.055 : 1})`,
           transformOrigin: "center center",
           transition: "transform 220ms cubic-bezier(0.34, 1.56, 0.64, 1)",
         }}
@@ -670,13 +676,13 @@ export function Wheel3D({ prizes, onSpinStart, onSpinEnd, isSpinning = false, on
         />
         <canvas
           ref={canvasRef}
-          width={SIZE * 2}
-          height={SIZE * 2}
+          width={HALFW * 2}
+          height={HALFW * 2}
           onClick={onSpinTrigger}
           className="cursor-pointer"
           style={{
-            width: SIZE,
-            height: SIZE,
+            width: HALFW,
+            height: HALFW,
             filter: "drop-shadow(0 22px 46px rgba(0,0,0,0.6))",
           }}
         />
