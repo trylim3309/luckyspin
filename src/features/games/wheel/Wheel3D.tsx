@@ -118,6 +118,7 @@ export function Wheel3D({ prizes, onSpinStart, onSpinEnd, isSpinning = false, on
       ctx.imageSmoothingEnabled = true;
       ctx.imageSmoothingQuality = "high";
 
+      // ── segments ──
       displayPrizes.forEach((prize, i) => {
         const startAngle = ((i * segmentAngle) - 90) * (Math.PI / 180);
         const endAngle = (((i + 1) * segmentAngle) - 90) * (Math.PI / 180);
@@ -130,8 +131,8 @@ export function Wheel3D({ prizes, onSpinStart, onSpinEnd, isSpinning = false, on
         ctx.fillStyle = prize.color;
         ctx.fill();
 
-        ctx.strokeStyle = "rgba(255,255,255,0.3)";
-        ctx.lineWidth = 4;
+        ctx.strokeStyle = "rgba(255,255,255,0.4)";
+        ctx.lineWidth = 6;
         ctx.stroke();
 
         const textRadius = OUTER_RADIUS * 0.7 * 2;
@@ -163,29 +164,74 @@ export function Wheel3D({ prizes, onSpinStart, onSpinEnd, isSpinning = false, on
           ctx.textAlign = "center";
           ctx.textBaseline = "middle";
           ctx.fillStyle = "#ffffff";
-          ctx.shadowColor = "rgba(0,0,0,0.5)";
-          ctx.shadowBlur = 8;
+          ctx.shadowColor = "rgba(0,0,0,0.55)";
+          ctx.shadowBlur = 10;
           ctx.fillText(getIcon(prize), 0, 0);
+          ctx.shadowColor = "transparent";
         }
         ctx.restore();
       });
 
+      // ── gold pegs at segment boundaries (pinball studs) ──
+      displayPrizes.forEach((_, i) => {
+        const angle = ((i * segmentAngle) - 90) * (Math.PI / 180);
+        const px = Math.cos(angle) * (OUTER_RADIUS * 2 - SIZE * 0.028);
+        const py = Math.sin(angle) * (OUTER_RADIUS * 2 - SIZE * 0.028);
+        const pegGrad = ctx.createRadialGradient(px - 3, py - 4, 1, px, py, SIZE * 0.022);
+        pegGrad.addColorStop(0, "#FFF7ED");
+        pegGrad.addColorStop(0.45, "#FBBF24");
+        pegGrad.addColorStop(1, "#92400E");
+        ctx.beginPath();
+        ctx.arc(px, py, SIZE * 0.02, 0, Math.PI * 2);
+        ctx.shadowColor = "rgba(0,0,0,0.45)";
+        ctx.shadowBlur = 6;
+        ctx.fillStyle = pegGrad;
+        ctx.fill();
+        ctx.shadowColor = "transparent";
+      });
+
+      // ── metallic outer rim ──
+      const rim = ctx.createLinearGradient(-OUTER_RADIUS * 2, -OUTER_RADIUS * 2, OUTER_RADIUS * 2, OUTER_RADIUS * 2);
+      rim.addColorStop(0, "#FDE68A");
+      rim.addColorStop(0.3, "#F59E0B");
+      rim.addColorStop(0.5, "#FFFBEB");
+      rim.addColorStop(0.68, "#B45309");
+      rim.addColorStop(1, "#FBBF24");
       ctx.beginPath();
       ctx.arc(0, 0, OUTER_RADIUS * 2, 0, Math.PI * 2);
-      ctx.strokeStyle = "#fbbf24";
-      ctx.lineWidth = SIZE * 0.04;
+      ctx.strokeStyle = rim;
+      ctx.lineWidth = SIZE * 0.05;
+      ctx.shadowColor = "rgba(251,191,36,0.55)";
+      ctx.shadowBlur = 20;
       ctx.stroke();
+      ctx.shadowColor = "transparent";
+
+      // ── 3D beveled hub ──
+      const hubR = CENTER_RADIUS * 2;
+      const hubOuter = ctx.createLinearGradient(0, -hubR - SIZE * 0.02, 0, hubR + SIZE * 0.02);
+      hubOuter.addColorStop(0, "#FDE68A");
+      hubOuter.addColorStop(0.4, "#F59E0B");
+      hubOuter.addColorStop(0.55, "#B45309");
+      hubOuter.addColorStop(0.8, "#FBBF24");
+      hubOuter.addColorStop(1, "#FDE68A");
+      ctx.beginPath();
+      ctx.arc(0, 0, hubR + SIZE * 0.02, 0, Math.PI * 2);
+      ctx.shadowColor = "rgba(0,0,0,0.5)";
+      ctx.shadowBlur = 18;
+      ctx.fillStyle = hubOuter;
+      ctx.fill();
+      ctx.shadowColor = "transparent";
 
       ctx.beginPath();
-      ctx.arc(0, 0, CENTER_RADIUS * 2, 0, Math.PI * 2);
-      ctx.fillStyle = "#1e293b";
+      ctx.arc(0, 0, hubR, 0, Math.PI * 2);
+      const hubPlate = ctx.createRadialGradient(-hubR * 0.4, -hubR * 0.45, hubR * 0.1, 0, 0, hubR);
+      hubPlate.addColorStop(0, "#3B4A63");
+      hubPlate.addColorStop(1, "#0B1220");
+      ctx.fillStyle = hubPlate;
       ctx.fill();
-      ctx.strokeStyle = "#fbbf24";
-      ctx.lineWidth = SIZE * 0.02;
-      ctx.stroke();
 
-      // Draw logo in center if provided, otherwise leave blank/dark
-      const logoRadius = CENTER_RADIUS * 2 - 4;
+      // Draw logo in center if provided, otherwise leave the dark hub plate
+      const logoRadius = hubR - 4;
       if (logoImage && logoImage.complete) {
         ctx.save();
         ctx.beginPath();
@@ -202,6 +248,35 @@ export function Wheel3D({ prizes, onSpinStart, onSpinEnd, isSpinning = false, on
         ctx.restore();
       }
 
+      // hub glass highlight
+      ctx.beginPath();
+      ctx.arc(-hubR * 0.3, -hubR * 0.35, hubR * 0.55, 0, Math.PI * 2);
+      const hubShine = ctx.createRadialGradient(-hubR * 0.3, -hubR * 0.35, 0, -hubR * 0.3, -hubR * 0.35, hubR * 0.55);
+      hubShine.addColorStop(0, "rgba(255,255,255,0.22)");
+      hubShine.addColorStop(1, "rgba(255,255,255,0)");
+      ctx.fillStyle = hubShine;
+      ctx.fill();
+
+      ctx.restore();
+
+      // ── stable lighting overlays (do NOT rotate with the wheel) ──
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(CENTER * 2, CENTER * 2, OUTER_RADIUS * 2, 0, Math.PI * 2);
+      ctx.clip();
+      // top sheen
+      const sheen = ctx.createLinearGradient(0, CENTER * 2 - OUTER_RADIUS * 2, 0, CENTER * 2);
+      sheen.addColorStop(0, "rgba(255,255,255,0.32)");
+      sheen.addColorStop(0.4, "rgba(255,255,255,0.05)");
+      sheen.addColorStop(1, "rgba(255,255,255,0)");
+      ctx.fillStyle = sheen;
+      ctx.fillRect(0, 0, SIZE * 2, SIZE * 2);
+      // rim curvature darkening (fake cone depth)
+      const curv = ctx.createRadialGradient(CENTER * 2, CENTER * 2, OUTER_RADIUS * 2 * 0.55, CENTER * 2, CENTER * 2, OUTER_RADIUS * 2);
+      curv.addColorStop(0, "rgba(0,0,0,0)");
+      curv.addColorStop(1, "rgba(0,0,0,0.32)");
+      ctx.fillStyle = curv;
+      ctx.fillRect(0, 0, SIZE * 2, SIZE * 2);
       ctx.restore();
     });
   }, [rotation, displayPrizes, segmentAngle, logoImage]);
@@ -327,7 +402,27 @@ export function Wheel3D({ prizes, onSpinStart, onSpinEnd, isSpinning = false, on
         })}
       </div>
 
-      <div className="relative" style={{ zIndex: 1 }}>
+      <div
+        className="relative"
+        style={{
+          zIndex: 1,
+          transform: "perspective(1100px) rotateX(12deg)",
+          transformOrigin: "center center",
+        }}
+      >
+        {/* floor shadow under the wheel */}
+        <div
+          aria-hidden
+          className="absolute left-1/2 -translate-x-1/2"
+          style={{
+            bottom: -SIZE * 0.055,
+            width: SIZE * 0.78,
+            height: SIZE * 0.09,
+            borderRadius: "50%",
+            background: "radial-gradient(ellipse, rgba(0,0,0,0.55) 0%, transparent 70%)",
+            filter: "blur(10px)",
+          }}
+        />
         <canvas
           ref={canvasRef}
           width={SIZE * 2}
@@ -337,7 +432,7 @@ export function Wheel3D({ prizes, onSpinStart, onSpinEnd, isSpinning = false, on
           style={{
             width: SIZE,
             height: SIZE,
-            filter: "drop-shadow(0 12px 32px rgba(0,0,0,0.5))",
+            filter: "drop-shadow(0 20px 42px rgba(0,0,0,0.55))",
           }}
         />
       </div>
@@ -350,14 +445,15 @@ export function Wheel3D({ prizes, onSpinStart, onSpinEnd, isSpinning = false, on
           transform: "translateX(-50%)",
         }}
       >
+        {/* 3D pointer pin */}
         <div
           style={{
-            width: 0,
-            height: 0,
-            borderLeft: "22px solid transparent",
-            borderRight: "22px solid transparent",
-            borderTop: "42px solid #fbbf24",
-            filter: "drop-shadow(0 6px 16px rgba(0,0,0,0.5))",
+            width: 40,
+            height: 44,
+            marginLeft: -20,
+            clipPath: "polygon(50% 100%, 0 12%, 22% 0, 78% 0, 100% 12%)",
+            background: "linear-gradient(160deg, #FEF3C7 0%, #FBBF24 40%, #B45309 100%)",
+            filter: "drop-shadow(0 8px 18px rgba(0,0,0,0.55))",
           }}
         />
         <div
