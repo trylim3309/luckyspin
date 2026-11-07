@@ -6,6 +6,15 @@ export interface TeamBrand {
   slug: string;
   /** Prisma Team enum value */
   team: "KING88" | "SKY24" | "B88";
+  /**
+   * Which login design system this team renders. Each theme is a complete
+   * visual system (layout, background, typography, button, wording), so
+   * teams do not share a recognisable look.
+   *  - "hero"   split-screen brand panel + clean light form
+   *  - "scene"  immersive cinematic background + floating glass card
+   *  - "poster" full-bleed poster: giant type, panel-less form, dark button
+   */
+  theme: "hero" | "scene" | "poster";
   /** Display name (buttons, alt text, page title) */
   name: string;
   /** Card eyebrow label above the form */
@@ -27,6 +36,7 @@ export const TEAM_BRANDS: Record<string, TeamBrand> = {
     slug: "king88",
     team: "KING88",
     name: "KING88",
+    theme: "hero",
     tagline: "KING88 MEMBER LOGIN",
     accent: "#fbbf24",
     accent2: "#f59e0b",
@@ -39,7 +49,8 @@ export const TEAM_BRANDS: Record<string, TeamBrand> = {
     slug: "sky24",
     team: "SKY24",
     name: "SKY24",
-    tagline: "SKY24 MEMBER LOGIN",
+    theme: "scene",
+    tagline: "ENTER THE SKY24 GAME",
     accent: "#38bdf8",
     accent2: "#0284c7",
     glowA: "rgba(56, 189, 248, 0.28)",
@@ -51,7 +62,8 @@ export const TEAM_BRANDS: Record<string, TeamBrand> = {
     slug: "b88",
     team: "B88",
     name: "B88",
-    tagline: "B88 MEMBER LOGIN",
+    theme: "poster",
+    tagline: "B88 OFFICIAL",
     accent: "#34d399",
     accent2: "#059669",
     glowA: "rgba(52, 211, 153, 0.25)",
