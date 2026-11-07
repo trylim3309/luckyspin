@@ -65,8 +65,9 @@ async function main() {
         gameType: "PUZZLE",
         slug: "puzzle",
         team: "B88",
-        isActive: false, // coming soon — flip on when the engine ships
-        startDate: new Date("2026-11-01T00:00:00"),
+        // coming soon: active but opens in the future (upcoming teaser in the hub)
+        isActive: true,
+        startDate: new Date(Date.now() + 21 * 86_400_000),
         endDate: KEEP_END(90),
       },
     });

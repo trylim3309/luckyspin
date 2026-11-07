@@ -16,14 +16,21 @@ export default async function GameDispatcher({ slug }: { slug: string }) {
   let gameType: string | null = null;
   let team: string | null = null;
   let isActive = true;
+  let inWindow = true;
   try {
     const promotion = await prisma.promotion.findUnique({
       where: { slug },
-      select: { gameType: true, team: true, isActive: true },
+      select: { gameType: true, team: true, isActive: true, startDate: true, endDate: true },
     });
     gameType = promotion?.gameType ?? null;
     team = promotion?.team ?? null;
     isActive = promotion?.isActive ?? false;
+    if (promotion) {
+      const now = Date.now();
+      inWindow =
+        new Date(promotion.startDate).getTime() <= now &&
+        new Date(promotion.endDate).getTime() >= now;
+    }
   } catch {
     // DB hiccup: nulls below make this URL 404, the game pages' client code
     // also surfaces errors on the API round-trip
@@ -31,7 +38,7 @@ export default async function GameDispatcher({ slug }: { slug: string }) {
 
   // Unknown slug, non-game promotion, or an inactive game (e.g. "coming
   // soon") → real 404. (Deliberately outside the try/catch: notFound() throws.)
-  if (!gameType || !isActive) notFound();
+  if (!gameType || !isActive || !inWindow) notFound();
 
   const loginPath = (team ? teamToBrandSlug(team) : null) ?? undefined;
 

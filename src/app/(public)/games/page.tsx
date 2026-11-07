@@ -2,8 +2,9 @@
 
 import { useState, useEffect } from "react";
 import Link from "next/link";
+import { Clock, ChevronRight, Sparkles, Dices } from "lucide-react";
 
-interface Promotion {
+interface GamePromotion {
   id: string;
   title: string;
   description: string | null;
@@ -13,16 +14,24 @@ interface Promotion {
   team: string;
   startDate: string;
   endDate: string;
-  _count: { prizes: number; spinResults: number };
+  _count?: { prizes: number; spinResults: number };
 }
 
 const GAME_META: Record<string, { label: string; icon: string; gradient: string }> = {
-  WHEEL: { label: "Lucky Wheel", icon: "🎰", gradient: "linear-gradient(135deg, #7C4DF1, #A78BF4)" },
-  SLOT: { label: "Lucky Slot", icon: "🍒", gradient: "linear-gradient(135deg, #E11D48, #FB7185)" },
+  WHEEL: { label: "Lucky Wheel", icon: "🎰", gradient: "linear-gradient(135deg, #7C4DF1 0%, #A78BF4 100%)" },
+  SLOT: { label: "Lucky Slot", icon: "🍒", gradient: "linear-gradient(135deg, #E11D48 0%, #FB7185 100%)" },
+  PUZZLE: { label: "Puzzle", icon: "🧩", gradient: "linear-gradient(135deg, #065F46 0%, #34D399 100%)" },
+};
+
+const TEAM_DOT: Record<string, string> = {
+  KING88: "#FBBF24",
+  SKY24: "#38BDF8",
+  B88: "#34D399",
 };
 
 export default function GamesPage() {
-  const [promotions, setPromotions] = useState<Promotion[]>([]);
+  const [promotions, setPromotions] = useState<GamePromotion[]>([]);
+  const [upcoming, setUpcoming] = useState<GamePromotion[]>([]);
   const [user, setUser] = useState<{ username?: string; firstName?: string; team?: string } | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -44,6 +53,7 @@ export default function GamesPage() {
           setError(data.error);
         } else {
           setPromotions(data.promotions || []);
+          setUpcoming(data.upcoming || []);
         }
         setIsLoading(false);
       })
@@ -58,107 +68,213 @@ export default function GamesPage() {
 
   if (isLoading) {
     return (
-      <div className="min-h-screen bg-gradient-to-br from-purple-950 via-indigo-950 to-purple-950 flex items-center justify-center">
-        <div className="animate-spin rounded-full h-16 w-16 border-4 border-yellow-500 border-t-transparent" />
+      <div className="min-h-dvh bg-[#0B0714] flex items-center justify-center">
+        <div className="animate-spin rounded-full h-14 w-14 border-4 border-amber-400/80 border-t-transparent" />
       </div>
     );
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-purple-950 via-indigo-950 to-slate-900 flex flex-col">
-      {/* Header */}
-      <header className="relative z-10 py-4 px-4 flex items-center justify-between">
-        <div className="flex items-center gap-3 px-4 py-2 rounded-full bg-white/10 backdrop-blur-sm border border-white/20">
-          <div className="w-8 h-8 rounded-full bg-gradient-to-br from-yellow-400 to-amber-500 flex items-center justify-center">
-            <span className="text-sm font-bold text-slate-900">
-              {user?.username?.[0]?.toUpperCase() || "U"}
-            </span>
+    <div className="min-h-dvh text-white antialiased" style={{ background: "#0B0714" }}>
+      {/* Ambient glows */}
+      <div aria-hidden className="pointer-events-none fixed inset-0 overflow-hidden">
+        <div
+          className="absolute -top-40 -left-32 h-96 w-96 rounded-full opacity-25 blur-3xl"
+          style={{ background: "radial-gradient(circle, #FBBF24 0%, transparent 65%)" }}
+        />
+        <div
+          className="absolute top-1/3 -right-40 h-[28rem] w-[28rem] rounded-full opacity-20 blur-3xl"
+          style={{ background: "radial-gradient(circle, #7C4DF1 0%, transparent 65%)" }}
+        />
+        <div
+          className="absolute bottom-0 left-1/3 h-80 w-80 rounded-full opacity-15 blur-3xl"
+          style={{ background: "radial-gradient(circle, #EC4899 0%, transparent 65%)" }}
+        />
+      </div>
+
+      {/* Top bar */}
+      <header className="sticky top-0 z-20 bg-[#0B0714]/70 backdrop-blur-xl border-b border-white/10">
+        <div className="mx-auto flex max-w-5xl items-center justify-between gap-3 px-4 py-3">
+          <div className="flex min-w-0 items-center gap-3 px-3 py-1.5 rounded-full bg-white/[0.06] border border-white/10">
+            <div
+              className="grid h-8 w-8 place-items-center rounded-full text-sm font-black text-slate-900 shrink-0"
+              style={{ background: "linear-gradient(135deg, #FBBF24, #D97706)" }}
+            >
+              {(user?.username?.[0] || "U").toUpperCase()}
+            </div>
+            <div className="min-w-0 leading-tight">
+              <span className="block text-xs font-bold truncate">{user?.username || "Player"}</span>
+              <span className="flex items-center gap-1.5 text-[10.5px] text-white/55">
+                <span
+                  className="inline-block h-1.5 w-1.5 rounded-full"
+                  style={{ background: TEAM_DOT[user?.team || ""] || "#A1A1AA" }}
+                />
+                {user?.team}
+              </span>
+            </div>
           </div>
-          <div className="flex flex-col">
-            <span className="text-[11px] text-yellow-400 font-medium">{user?.team || ""}</span>
-            <span className="text-sm font-bold text-white">{user?.username || user?.firstName}</span>
-          </div>
+          <span
+            className="hidden sm:inline-flex items-center gap-1.5 rounded-full bg-white/[0.06] border border-white/10 px-3 py-1.5 text-[11px] font-semibold text-amber-300/90"
+          >
+            <Sparkles className="h-3.5 w-3.5" /> Members only
+          </span>
         </div>
       </header>
 
-      <main className="flex-1 flex flex-col items-center px-4 py-4">
-        <h1 className="text-3xl sm:text-4xl font-black text-transparent bg-clip-text bg-gradient-to-r from-yellow-400 via-amber-300 to-yellow-500">
-          Lucky Games
-        </h1>
-        <p className="mt-2 text-sm text-white/60">Games available for your team ({user?.team})</p>
+      <main className="relative z-10 mx-auto flex max-w-5xl flex-col px-4 pb-16 pt-8 sm:pt-10">
+        {/* Hero */}
+        <section aria-labelledby="games-heading" className="text-center">
+          <p className="text-sm text-white/55">
+            Hello, <span className="font-semibold text-white">{user?.firstName || user?.username}</span> 👋
+          </p>
+          <h1
+            id="games-heading"
+            className="mt-2 bg-clip-text text-3xl font-black tracking-tight text-transparent sm:text-5xl"
+            style={{ backgroundImage: "linear-gradient(135deg, #FDE68A 0%, #FBBF24 45%, #B45309 100%)" }}
+          >
+            Lucky Games
+          </h1>
+          <p className="mx-auto mt-3 max-w-md text-sm text-white/55 sm:text-[15px]">
+            Exclusively for{" "}
+            <span className="font-semibold" style={{ color: TEAM_DOT[user?.team || ""] || "#A1A1AA" }}>
+              {user?.team}
+            </span>{" "}
+            members — win real rewards, instantly.
+          </p>
+        </section>
 
         {error && (
-          <div className="mt-6 px-5 py-3 rounded-xl bg-red-500/20 border border-red-400/40 text-red-200 text-sm">
+          <div className="mx-auto mt-8 max-w-md rounded-2xl border border-red-400/30 bg-red-500/15 px-5 py-3 text-center text-sm text-red-200">
             {error}
           </div>
         )}
 
-        <div className="mt-8 w-full max-w-2xl grid grid-cols-1 sm:grid-cols-2 gap-4">
+        {/* Live games */}
+        <section aria-label="Live games" className="mt-10 flex flex-wrap justify-center gap-5">
           {promotions.map((promo) => {
             const meta = GAME_META[promo.gameType || ""] || {
               label: "Lucky Game",
               icon: "🎲",
-              gradient: "linear-gradient(135deg, #6B7280, #9CA3AF)",
+              gradient: "linear-gradient(135deg, #52525B 0%, #A1A1AA 100%)",
             };
             return (
               <Link
                 key={promo.id}
                 href={`/${promo.slug}`}
-                className="group relative rounded-3xl border border-white/15 bg-white/5 backdrop-blur-sm p-5 overflow-hidden transition-all hover:border-yellow-400/50 hover:bg-white/10 hover:-translate-y-1"
+                className="group relative flex w-full flex-col overflow-hidden rounded-3xl border border-white/10 bg-white/[0.05] sm:w-[calc(50%-0.625rem)] lg:w-[356px] shadow-[0_10px_40px_-15px_rgba(0,0,0,0.7)] outline-none backdrop-blur-md transition-all duration-300 hover:-translate-y-1 hover:border-amber-300/40 hover:shadow-[0_20px_50px_-20px_rgba(251,191,36,0.35)] focus-visible:ring-2 focus-visible:ring-amber-300/60 active:translate-y-0"
               >
-                {/* Game art */}
-                <div
-                  className="w-full h-28 rounded-2xl flex items-center justify-center text-5xl mb-4"
-                  style={{
-                    background: promo.imageUrl
-                      ? undefined
-                      : meta.gradient,
-                  }}
-                >
+                {/* Art */}
+                <div className="relative flex h-36 items-center justify-center overflow-hidden" style={{ background: meta.gradient }}>
                   {promo.imageUrl ? (
                     // eslint-disable-next-line @next/next/no-img-element
                     <img
                       src={promo.imageUrl}
-                      alt={promo.title}
-                      className="w-full h-full object-cover rounded-2xl"
+                      alt={`${promo.title} logo`}
+                      className="h-full w-full object-contain p-3 drop-shadow-[0_6px_18px_rgba(0,0,0,0.45)] transition-transform duration-300 group-hover:scale-105"
                     />
                   ) : (
-                    <span>{meta.icon}</span>
+                    <span className="text-6xl drop-shadow-lg transition-transform duration-300 group-hover:scale-110">{meta.icon}</span>
                   )}
-                </div>
-
-                <div className="flex items-start justify-between gap-3">
-                  <div className="min-w-0">
-                    <h2 className="text-lg font-bold text-white truncate">{promo.title}</h2>
-                    <p className="mt-0.5 text-[12px] text-white/50 line-clamp-2">
-                      {promo.description || meta.label}
-                    </p>
-                  </div>
-                  <span className="px-2.5 py-1 rounded-full text-[10.5px] font-bold bg-yellow-400/15 text-yellow-400 border border-yellow-400/30 flex-shrink-0">
+                  <span
+                    className="absolute left-3 top-3 inline-flex items-center gap-1.5 rounded-full bg-black/45 px-2.5 py-1 text-[10px] font-bold tracking-wide text-emerald-300 backdrop-blur-sm border border-emerald-300/25"
+                  >
+                    <span className="relative flex h-1.5 w-1.5">
+                      <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75 motion-reduce:animate-none" />
+                      <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-emerald-400" />
+                    </span>
+                    LIVE NOW
+                  </span>
+                  <span className="absolute right-3 top-3 rounded-full bg-black/45 px-2.5 py-1 text-[10px] font-bold tracking-wide text-white/85 backdrop-blur-sm border border-white/15">
                     {meta.label}
                   </span>
                 </div>
 
-                <div className="mt-4 flex items-center justify-between">
-                  <span className="text-[11px] text-white/40">
-                    {fmtDate(promo.startDate)} – {fmtDate(promo.endDate)}
-                  </span>
-                  <span className="px-4 py-1.5 rounded-full text-[12.5px] font-bold text-slate-900 bg-gradient-to-r from-yellow-400 to-amber-500 transition-transform group-hover:scale-105">
-                    Play
+                {/* Body */}
+                <div className="flex flex-1 flex-col p-5">
+                  <h2 className="text-lg font-bold leading-snug">{promo.title}</h2>
+                  <p className="mt-1 line-clamp-2 min-h-[2.2em] text-[12.5px] leading-relaxed text-white/50">
+                    {promo.description || meta.label}
+                  </p>
+
+                  <div className="mt-4 flex items-center justify-between text-[11px] text-white/40">
+                    <span>
+                      {fmtDate(promo.startDate)} – {fmtDate(promo.endDate)}
+                    </span>
+                    <span className="inline-flex items-center gap-0.5 font-semibold text-amber-300/90 transition-transform duration-300 group-hover:translate-x-0.5">
+                      Play <ChevronRight className="h-3.5 w-3.5" />
+                    </span>
+                  </div>
+
+                  <span
+                    className="mt-3 grid h-11 place-items-center rounded-xl text-[15px] font-extrabold text-slate-950 shadow-lg transition-transform duration-300 group-hover:scale-[1.02] active:scale-[0.98]"
+                    style={{ background: "linear-gradient(135deg, #FDE68A 0%, #F59E0B 100%)" }}
+                  >
+                    Play now
                   </span>
                 </div>
               </Link>
             );
           })}
-        </div>
+        </section>
 
-        {promotions.length === 0 && !error && (
-          <div className="mt-12 text-center">
-            <span className="text-5xl">🎲</span>
-            <p className="mt-4 text-white/70 font-semibold">No games running for your team right now</p>
-            <p className="mt-1 text-sm text-white/40">Check back soon — new lucky promotions are coming!</p>
+        {/* Coming soon teasers (non-playable) */}
+        {upcoming.length > 0 && (
+          <section aria-label="Coming soon" className="mt-8">
+            <h3 className="px-1 text-xs font-bold uppercase tracking-[0.2em] text-white/40">Coming soon</h3>
+            <div className="mt-3 grid grid-cols-1 gap-4 sm:grid-cols-2">
+              {upcoming.map((promo) => {
+                const meta = GAME_META[promo.gameType || ""] || {
+                  label: "Lucky Game",
+                  icon: "🎲",
+                  gradient: "linear-gradient(135deg, #3F3F46 0%, #71717A 100%)",
+                };
+                return (
+                  <div
+                    key={promo.id}
+                    className="relative flex items-center gap-3 overflow-hidden rounded-2xl border border-white/10 bg-white/[0.04] p-3.5 backdrop-blur-md"
+                    aria-label={`${promo.title} opens ${fmtDate(promo.startDate)}`}
+                  >
+                    <div
+                      className="grid h-12 w-12 shrink-0 place-items-center rounded-xl text-2xl"
+                      style={{ background: meta.gradient }}
+                    >
+                      {promo.imageUrl ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img src={promo.imageUrl} alt="" className="h-full w-full rounded-xl object-contain p-1" />
+                      ) : (
+                        meta.icon
+                      )}
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-sm font-bold text-white/80">{promo.title}</p>
+                      <p className="mt-0.5 inline-flex items-center gap-1 text-[11px] text-amber-300/80">
+                        <Clock className="h-3 w-3" />
+                        Opens {fmtDate(promo.startDate)}
+                      </p>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </section>
+        )}
+
+        {/* Empty state */}
+        {promotions.length === 0 && upcoming.length === 0 && !error && (
+          <div className="mx-auto mt-14 max-w-sm text-center">
+            <div
+              className="mx-auto grid h-20 w-20 place-items-center rounded-3xl border border-white/10 bg-white/[0.05]"
+            >
+              <Dices className="h-9 w-9 text-amber-300/80" />
+            </div>
+            <p className="mt-5 font-semibold text-white/75">No games running for {user?.team} right now</p>
+            <p className="mt-1.5 text-sm text-white/40">Check back soon — new promotions are on the way.</p>
           </div>
         )}
+
+        <p className="mt-16 text-center text-[10.5px] tracking-wide text-white/25">
+          {user?.team ? `${user.team} · ` : ""}Lucky Games
+        </p>
       </main>
     </div>
   );

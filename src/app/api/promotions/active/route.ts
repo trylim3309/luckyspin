@@ -48,7 +48,31 @@ export async function GET(req: NextRequest) {
       },
     });
 
-    return NextResponse.json({ promotions });
+    // Coming-soon games: assigned to this team but not open yet — shown in the
+    // hub as non-playable teasers
+    const upcoming = await prisma.promotion.findMany({
+      where: {
+        gameType: { not: null },
+        isClosed: false,
+        team: user.team,
+        isActive: true,
+        startDate: { gt: now },
+      },
+      orderBy: { startDate: "asc" },
+      select: {
+        id: true,
+        title: true,
+        description: true,
+        imageUrl: true,
+        gameType: true,
+        slug: true,
+        team: true,
+        startDate: true,
+        endDate: true,
+      },
+    });
+
+    return NextResponse.json({ promotions, upcoming });
   } catch (error) {
     console.error("Active promotions error:", error);
     return NextResponse.json({ error: "Failed to fetch promotions" }, { status: 500 });
