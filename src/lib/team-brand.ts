@@ -13,8 +13,9 @@ export interface TeamBrand {
    *  - "hero"   split-screen brand panel + clean light form
    *  - "scene"  immersive cinematic background + floating glass card
    *  - "poster" full-bleed poster: giant type, panel-less form, dark button
+   *  - "slot"   slot-machine cabinet with spinning reels (arcade-fun)
    */
-  theme: "hero" | "scene" | "poster";
+  theme: "hero" | "scene" | "poster" | "slot";
   /** Display name (buttons, alt text, page title) */
   name: string;
   /** Card eyebrow label above the form */
@@ -36,7 +37,7 @@ export const TEAM_BRANDS: Record<string, TeamBrand> = {
     slug: "king88",
     team: "KING88",
     name: "KING88",
-    theme: "hero",
+    theme: "slot",
     tagline: "KING88 MEMBER LOGIN",
     accent: "#fbbf24",
     accent2: "#f59e0b",

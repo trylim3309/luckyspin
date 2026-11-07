@@ -3,6 +3,7 @@
 import type { TeamBrand } from "@/lib/team-brand";
 import HeroLogin from "@/features/marketing/logins/HeroLogin";
 import SceneLogin from "@/features/marketing/logins/SceneLogin";
+import SlotLogin from "@/features/marketing/logins/SlotLogin";
 import PosterLogin from "@/features/marketing/logins/PosterLogin";
 
 /**
@@ -27,6 +28,8 @@ export default function LoginCard({
       return <SceneLogin brand={brand} fallbackLogo={fallbackLogo} />;
     case "poster":
       return <PosterLogin brand={brand} fallbackLogo={fallbackLogo} />;
+    case "slot":
+      return <SlotLogin brand={brand} fallbackLogo={fallbackLogo} />;
     case "hero":
     default:
       return <HeroLogin brand={brand} fallbackLogo={fallbackLogo} />;
