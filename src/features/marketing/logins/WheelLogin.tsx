@@ -119,9 +119,6 @@ export default function WheelLogin({
             <img src={logoSrc} alt={brand.name} className="h-full w-full object-contain p-2" />
           </div>
         </div>
-        <span aria-hidden className="mt-2 rounded-full bg-black/30 border border-white/10 px-3 py-1 text-[10px] font-bold tracking-[0.25em] text-sky-200/90">
-          SPINNING DAILY · WINNERS EVERY HOUR
-        </span>
 
         {/* ── Form panel ────────────────────────────────────────────── */}
         <form
