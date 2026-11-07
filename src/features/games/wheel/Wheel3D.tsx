@@ -37,6 +37,18 @@ const PRIZE_ICONS: Record<string, string> = {
 /** The casino contract: exactly seven equal segments (360/7 each). */
 const SEGMENTS = 7;
 
+/** Mix a #rrggbb color toward white (pct>0) or black (pct<0). */
+function shade(hex: string, pct: number): string | null {
+  const m = /^#([0-9a-f]{6}|[0-9a-f]{3})$/i.exec(hex.trim());
+  if (!m) return null;
+  let h = m[1];
+  if (h.length === 3) h = h.split("").map((c) => c + c).join("");
+  const num = parseInt(h, 16);
+  const r = (num >> 16) & 255, g = (num >> 8) & 255, b = num & 255;
+  const mix = (v: number) => Math.round(pct >= 0 ? v + (255 - v) * pct : v * (1 + pct));
+  return `rgb(${mix(r)},${mix(g)},${mix(b)})`;
+}
+
 export function Wheel3D({ prizes, onSpinStart, onSpinEnd, isSpinning = false, onSpinTrigger, targetSegment, targetPrizeId, wheelLogoUrl }: Wheel3DProps) {
   const [rotation, setRotation] = useState(0);
   const [isAnimating, setIsAnimating] = useState(false);
@@ -59,7 +71,6 @@ export function Wheel3D({ prizes, onSpinStart, onSpinEnd, isSpinning = false, on
 
   useEffect(() => { mutedRef.current = muted; }, [muted]);
 
-  // Restore the viewer's mute preference (per-browser convenience)
   useEffect(() => {
     try {
       const saved = localStorage.getItem("wheel-muted");
@@ -67,7 +78,6 @@ export function Wheel3D({ prizes, onSpinStart, onSpinEnd, isSpinning = false, on
     } catch { /* private mode etc. */ }
   }, []);
 
-  // Responsive sizing
   useEffect(() => {
     const updateSize = () => {
       const vw = window.innerWidth;
@@ -85,7 +95,6 @@ export function Wheel3D({ prizes, onSpinStart, onSpinEnd, isSpinning = false, on
     targetPrizeIdRef.current = targetPrizeId;
   }, [targetSegment, targetPrizeId]);
 
-  // Load logo image when URL changes
   useEffect(() => {
     if (!wheelLogoUrl) {
       setLogoImage(null);
@@ -98,9 +107,8 @@ export function Wheel3D({ prizes, onSpinStart, onSpinEnd, isSpinning = false, on
     img.src = wheelLogoUrl;
   }, [wheelLogoUrl]);
 
-  // Exactly seven segments — the Lucky Spin pool is administered with seven
-  // active prizes (admin contract); extra rows never render, keeping the
-  // pointer↔prize math exact.
+  // Exactly seven segments — the Lucky Spin pool holds seven active prizes
+  // (admin contract); extras never render so pointer↔prize math stays exact.
   const displayPrizes = useMemo(() => prizes.slice(0, SEGMENTS), [prizes]);
   const segmentAngle = displayPrizes.length > 0 ? 360 / displayPrizes.length : 360 / SEGMENTS;
 
@@ -111,7 +119,6 @@ export function Wheel3D({ prizes, onSpinStart, onSpinEnd, isSpinning = false, on
 
   const getIcon = (prize: Prize) => prize.icon || PRIZE_ICONS[prize.type] || "🎰";
 
-  // ── Tick sound (synthesised — no audio assets) + mute ──
   const tick = useCallback(() => {
     if (mutedRef.current) return;
     try {
@@ -130,7 +137,6 @@ export function Wheel3D({ prizes, onSpinStart, onSpinEnd, isSpinning = false, on
     } catch { /* audio unavailable — stay silent */ }
   }, []);
 
-  // ── Idle drift: the wheel never sits still ──
   useEffect(() => {
     if (isSpinning) return;
     let raf = 0;
@@ -151,7 +157,6 @@ export function Wheel3D({ prizes, onSpinStart, onSpinEnd, isSpinning = false, on
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
-
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
 
@@ -172,6 +177,7 @@ export function Wheel3D({ prizes, onSpinStart, onSpinEnd, isSpinning = false, on
     });
 
     Promise.all(imagePromises).then(() => {
+      const R = OUTER_RADIUS * 2;
       ctx.clearRect(0, 0, SIZE * 2, SIZE * 2);
       ctx.save();
       ctx.translate(CENTER * 2, CENTER * 2);
@@ -179,80 +185,61 @@ export function Wheel3D({ prizes, onSpinStart, onSpinEnd, isSpinning = false, on
       ctx.imageSmoothingEnabled = true;
       ctx.imageSmoothingQuality = "high";
 
-      // (1) flat segment fills — exactly SEGMENTS wedges, 360/7 each
+      // (1) GLOSSY COLOR WEDGES — saturated gradient per segment
       displayPrizes.forEach((prize, i) => {
         const startAngle = ((i * segmentAngle) - 90) * (Math.PI / 180);
         const endAngle = (((i + 1) * segmentAngle) - 90) * (Math.PI / 180);
         const midAngle = (startAngle + endAngle) / 2;
 
-        ctx.beginPath();
-        ctx.moveTo(0, 0);
-        ctx.arc(0, 0, OUTER_RADIUS * 2, startAngle, endAngle);
-        ctx.closePath();
-        ctx.fillStyle = prize.color;
+        const wedge = (pathOnly?: boolean) => {
+          ctx.beginPath();
+          ctx.moveTo(0, 0);
+          ctx.arc(0, 0, R, startAngle, endAngle);
+          ctx.closePath();
+          if (!pathOnly) ctx.fill();
+        };
+
+        // saturated gradient along the radius (light at hub → deep at rim)
+        const base = prize.color || "#7C4DF1";
+        const g0 = shade(base, 0.34) ?? base;
+        const g1 = base;
+        const g2 = shade(base, -0.22) ?? base;
+        wedge(true);
+        const gg = ctx.createLinearGradient(
+          Math.cos(midAngle) * R * 0.16, Math.sin(midAngle) * R * 0.16,
+          Math.cos(midAngle) * R, Math.sin(midAngle) * R,
+        );
+        gg.addColorStop(0, g0);
+        gg.addColorStop(0.55, g1);
+        gg.addColorStop(1, g2);
+        ctx.fillStyle = gg;
         ctx.fill();
 
-        const textRadius = OUTER_RADIUS * 0.72 * 2;
-        const textX = Math.cos(midAngle) * textRadius;
-        const textY = Math.sin(midAngle) * textRadius;
-
-        ctx.save();
-        ctx.translate(textX, textY);
-
-        if (prize.imgEl && prize.imgEl.complete) {
-          const img = prize.imgEl;
-          const imgSize = SIZE * 0.33;
-
-          ctx.save();
-          ctx.imageSmoothingEnabled = true;
-          ctx.imageSmoothingQuality = "high";
-          ctx.beginPath();
-          ctx.rect(-imgSize / 2, -imgSize / 2, imgSize, imgSize);
-          ctx.clip();
-
-          const scale = Math.max(imgSize / img.width, imgSize / img.height);
-          const w = img.width * scale;
-          const h = img.height * scale;
-          ctx.drawImage(img, -w / 2, -h / 2, w, h);
-          ctx.restore();
-        } else {
-          ctx.font = `${SIZE * 0.13}px sans-serif`;
-          ctx.textAlign = "center";
-          ctx.textBaseline = "middle";
-          ctx.fillStyle = "#ffffff";
-          ctx.shadowColor = "rgba(0,0,0,0.55)";
-          ctx.shadowBlur = 10;
-          ctx.fillText(getIcon(prize), 0, 0);
-          ctx.shadowColor = "transparent";
-        }
-        ctx.restore();
+        // glossy highlight spot near the outer edge of the wedge
+        const gx = Math.cos(midAngle) * R * 0.74;
+        const gy = Math.sin(midAngle) * R * 0.74;
+        const gloss = ctx.createRadialGradient(gx, gy, 0, gx, gy, R * 0.14);
+        gloss.addColorStop(0, "rgba(255,255,255,0.34)");
+        gloss.addColorStop(1, "rgba(255,255,255,0)");
+        wedge(true);
+        ctx.fillStyle = gloss;
+        ctx.fill();
       });
 
-      // (2) gem facets: alternate wedges catch light differently
+      // (2) facet variation between neighbours (gem feel, very subtle)
       displayPrizes.forEach((_, i) => {
         const startAngle = ((i * segmentAngle) - 90) * (Math.PI / 180);
         const endAngle = (((i + 1) * segmentAngle) - 90) * (Math.PI / 180);
         ctx.beginPath();
         ctx.moveTo(0, 0);
-        ctx.arc(0, 0, OUTER_RADIUS * 2, startAngle, endAngle);
+        ctx.arc(0, 0, R, startAngle, endAngle);
         ctx.closePath();
-        ctx.fillStyle = i % 2 === 0 ? "rgba(255,255,255,0.05)" : "rgba(0,0,0,0.06)";
+        ctx.fillStyle = i % 2 === 0 ? "rgba(255,255,255,0.035)" : "rgba(0,0,0,0.045)";
         ctx.fill();
       });
 
-      // (3) conical depth: bright near hub → dark at rim
-      const depth = ctx.createRadialGradient(0, 0, OUTER_RADIUS * 2 * 0.05, 0, 0, OUTER_RADIUS * 2);
-      depth.addColorStop(0, "rgba(255,255,255,0.10)");
-      depth.addColorStop(0.3, "rgba(255,255,255,0)");
-      depth.addColorStop(0.62, "rgba(0,0,0,0.03)");
-      depth.addColorStop(1, "rgba(0,0,0,0.38)");
-      ctx.beginPath();
-      ctx.arc(0, 0, OUTER_RADIUS * 2, 0, Math.PI * 2);
-      ctx.fillStyle = depth;
-      ctx.fill();
-
-      // (4) GOLD METALLIC DIVIDERS between all seven segments
-      const dividerGrad = ctx.createLinearGradient(-OUTER_RADIUS * 2, -OUTER_RADIUS * 2, OUTER_RADIUS * 2, OUTER_RADIUS * 2);
+      // (3) GOLD METALLIC DIVIDERS — crisp bars, drawn above the color
+      const dividerGrad = ctx.createLinearGradient(-R, -R, R, R);
       dividerGrad.addColorStop(0, "#FFF7DE");
       dividerGrad.addColorStop(0.35, "#F5C242");
       dividerGrad.addColorStop(0.55, "#8C5A0A");
@@ -262,65 +249,108 @@ export function Wheel3D({ prizes, onSpinStart, onSpinEnd, isSpinning = false, on
         const angle = ((i * segmentAngle) - 90) * (Math.PI / 180);
         ctx.beginPath();
         ctx.moveTo(0, 0);
-        ctx.lineTo(Math.cos(angle) * OUTER_RADIUS * 2, Math.sin(angle) * OUTER_RADIUS * 2);
+        ctx.lineTo(Math.cos(angle) * R, Math.sin(angle) * R);
         ctx.strokeStyle = dividerGrad;
-        ctx.lineWidth = Math.max(5, SIZE * 0.017);
-        ctx.shadowColor = "rgba(0,0,0,0.35)";
-        ctx.shadowBlur = 5;
+        ctx.lineWidth = Math.max(4, SIZE * 0.014);
+        ctx.shadowColor = "rgba(0,0,0,0.4)";
+        ctx.shadowBlur = 4;
         ctx.stroke();
         ctx.shadowColor = "transparent";
       });
 
-      // (5) gold pegs at the rim, one per divider
-      displayPrizes.forEach((_, i) => {
-        const angle = ((i * segmentAngle) - 90) * (Math.PI / 180);
-        const px = Math.cos(angle) * (OUTER_RADIUS * 2 - SIZE * 0.032);
-        const py = Math.sin(angle) * (OUTER_RADIUS * 2 - SIZE * 0.032);
-        const pg = ctx.createRadialGradient(px - 3, py - 4, 1, px, py, SIZE * 0.024);
-        pg.addColorStop(0, "#FFF7ED");
-        pg.addColorStop(0.45, "#FBBF24");
-        pg.addColorStop(1, "#92400E");
+      // (4) PRIZE BADGES — each prize sits in a tidy gold-ringed chip so the
+      // source art can never collide with the dividers
+      displayPrizes.forEach((prize, i) => {
+        const midAngle = ((i * segmentAngle) - 90 + segmentAngle / 2) * (Math.PI / 180);
+        const bx = Math.cos(midAngle) * R * 0.66;
+        const by = Math.sin(midAngle) * R * 0.66;
+        const badgeR = R * 0.16;
+
+        // chip body
         ctx.beginPath();
-        ctx.arc(px, py, SIZE * 0.021, 0, Math.PI * 2);
-        ctx.shadowColor = "rgba(0,0,0,0.5)";
-        ctx.shadowBlur = 6;
-        ctx.fillStyle = pg;
+        ctx.arc(bx, by, badgeR, 0, Math.PI * 2);
+        ctx.shadowColor = "rgba(0,0,0,0.45)";
+        ctx.shadowBlur = 10;
+        ctx.shadowOffsetY = 4;
+        ctx.fillStyle = "#FDFCF7";
         ctx.fill();
         ctx.shadowColor = "transparent";
+        ctx.shadowOffsetY = 0;
+
+        // gold ring
+        ctx.beginPath();
+        ctx.arc(bx, by, badgeR, 0, Math.PI * 2);
+        ctx.strokeStyle = dividerGrad;
+        ctx.lineWidth = SIZE * 0.014;
+        ctx.stroke();
+
+        // prize art inside
+        if (prize.imgEl && prize.imgEl.complete) {
+          const img = prize.imgEl;
+          ctx.save();
+          ctx.beginPath();
+          ctx.arc(bx, by, badgeR - SIZE * 0.012, 0, Math.PI * 2);
+          ctx.clip();
+          const scale = Math.max((badgeR * 1.7) / img.width, (badgeR * 1.7) / img.height);
+          const w = img.width * scale;
+          const h = img.height * scale;
+          ctx.drawImage(img, bx - w / 2, by - h / 2, w, h);
+          ctx.restore();
+          // badge glass
+          ctx.beginPath();
+          ctx.arc(bx, by - badgeR * 0.35, badgeR * 0.75, 0, Math.PI * 2);
+          const bg = ctx.createRadialGradient(bx, by - badgeR * 0.5, 0, bx, by - badgeR * 0.35, badgeR * 0.8);
+          bg.addColorStop(0, "rgba(255,255,255,0.32)");
+          bg.addColorStop(1, "rgba(255,255,255,0)");
+          ctx.fillStyle = bg;
+          ctx.fill();
+        } else {
+          ctx.font = `${SIZE * 0.11}px sans-serif`;
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.fillStyle = "#334155";
+          ctx.fillText(getIcon(prize), bx, by);
+        }
       });
 
-      // (6) white inner ring
+      // (5) white inner ring
       ctx.beginPath();
-      ctx.arc(0, 0, OUTER_RADIUS * 2, 0, Math.PI * 2);
-      ctx.strokeStyle = "rgba(255,255,255,0.9)";
+      ctx.arc(0, 0, R, 0, Math.PI * 2);
+      ctx.strokeStyle = "rgba(255,255,255,0.92)";
       ctx.lineWidth = SIZE * 0.012;
       ctx.stroke();
 
-      // (7) dark bevel + gold metallic frame (the wheel body)
+      // (6) wheel body: dark bevel + polished gold frame
       ctx.beginPath();
-      ctx.arc(0, 0, OUTER_RADIUS * 2 + SIZE * 0.006, 0, Math.PI * 2);
+      ctx.arc(0, 0, R + SIZE * 0.006, 0, Math.PI * 2);
       ctx.strokeStyle = "#241238";
       ctx.lineWidth = SIZE * 0.05;
       ctx.stroke();
 
-      const rim = ctx.createLinearGradient(-OUTER_RADIUS * 2.2, -OUTER_RADIUS * 2.2, OUTER_RADIUS * 2.2, OUTER_RADIUS * 2.2);
+      const rim = ctx.createLinearGradient(-R * 1.15, -R * 1.15, R * 1.15, R * 1.15);
       rim.addColorStop(0, "#FDE68A");
-      rim.addColorStop(0.26, "#F59E0B");
-      rim.addColorStop(0.48, "#FFFBEB");
-      rim.addColorStop(0.7, "#B45309");
-      rim.addColorStop(0.87, "#F5C242");
+      rim.addColorStop(0.24, "#F59E0B");
+      rim.addColorStop(0.46, "#FFFBEB");
+      rim.addColorStop(0.68, "#B45309");
+      rim.addColorStop(0.85, "#F5C242");
       rim.addColorStop(1, "#FDE68A");
       ctx.beginPath();
-      ctx.arc(0, 0, OUTER_RADIUS * 2 + SIZE * 0.052, 0, Math.PI * 2);
+      ctx.arc(0, 0, R + SIZE * 0.045, 0, Math.PI * 2);
       ctx.strokeStyle = rim;
-      ctx.lineWidth = SIZE * 0.032;
-      ctx.shadowColor = "rgba(251,191,36,0.65)";
-      ctx.shadowBlur = 24;
+      ctx.lineWidth = SIZE * 0.052;
+      ctx.shadowColor = "rgba(251,191,36,0.7)";
+      ctx.shadowBlur = 26;
       ctx.stroke();
       ctx.shadowColor = "transparent";
+      // inner edge line of the gold frame
+      ctx.beginPath();
+      ctx.arc(0, 0, R + SIZE * 0.019, 0, Math.PI * 2);
+      ctx.strokeStyle = "rgba(120,70,10,0.55)";
+      ctx.lineWidth = SIZE * 0.008;
+      ctx.stroke();
 
-      // (8) RAISED gold star centerpiece (extruded: dark copy under lit copy)
-      const hubR = CENTER_RADIUS * 2 * 1.06;
+      // (7) RAISED GOLD STAR CENTERPIECE — dominant, clean, no logo clutter
+      const hubR = CENTER_RADIUS * 2 * 1.2;
       const hubRing = ctx.createLinearGradient(0, -hubR - SIZE * 0.02, 0, hubR + SIZE * 0.02);
       hubRing.addColorStop(0, "#FDE68A");
       hubRing.addColorStop(0.4, "#F59E0B");
@@ -328,9 +358,9 @@ export function Wheel3D({ prizes, onSpinStart, onSpinEnd, isSpinning = false, on
       hubRing.addColorStop(0.8, "#FBBF24");
       hubRing.addColorStop(1, "#FDE68A");
       ctx.beginPath();
-      ctx.arc(0, 0, hubR + SIZE * 0.024, 0, Math.PI * 2);
+      ctx.arc(0, 0, hubR + SIZE * 0.026, 0, Math.PI * 2);
       ctx.shadowColor = "rgba(0,0,0,0.55)";
-      ctx.shadowBlur = 22;
+      ctx.shadowBlur = 24;
       ctx.fillStyle = hubRing;
       ctx.fill();
       ctx.shadowColor = "transparent";
@@ -338,16 +368,23 @@ export function Wheel3D({ prizes, onSpinStart, onSpinEnd, isSpinning = false, on
       ctx.beginPath();
       ctx.arc(0, 0, hubR, 0, Math.PI * 2);
       const hubPlate = ctx.createRadialGradient(-hubR * 0.35, -hubR * 0.4, hubR * 0.1, 0, 0, hubR);
-      hubPlate.addColorStop(0, "#FFE9A8");
-      hubPlate.addColorStop(0.55, "#F0B429");
+      hubPlate.addColorStop(0, "#FFF3C4");
+      hubPlate.addColorStop(0.5, "#F0B429");
       hubPlate.addColorStop(1, "#8A5A0B");
       ctx.fillStyle = hubPlate;
       ctx.fill();
 
-      const star = (r: number, offX: number, offY: number, alpha: number, fill: string | CanvasGradient) => {
+      // concentric engraved ring
+      ctx.beginPath();
+      ctx.arc(0, 0, hubR * 0.82, 0, Math.PI * 2);
+      ctx.strokeStyle = "rgba(120,70,10,0.45)";
+      ctx.lineWidth = SIZE * 0.008;
+      ctx.stroke();
+
+      const star = (r: number, offX: number, offY: number, fill: string | CanvasGradient) => {
         ctx.beginPath();
         const spikes = 5;
-        const innerR = r * 0.5;
+        const innerR = r * 0.48;
         for (let s = 0; s < spikes * 2; s++) {
           const rad = s % 2 === 0 ? r : innerR;
           const a = ((s * Math.PI) / spikes) - Math.PI / 2;
@@ -357,21 +394,21 @@ export function Wheel3D({ prizes, onSpinStart, onSpinEnd, isSpinning = false, on
           else ctx.lineTo(x, y);
         }
         ctx.closePath();
-        ctx.globalAlpha = alpha;
         ctx.fillStyle = fill;
         ctx.fill();
-        ctx.globalAlpha = 1;
       };
-      star(hubR * 0.8, 4, 6, 0.35, "rgba(60,32,4,0.9)");
-      const starGrad = ctx.createLinearGradient(0, -hubR * 0.8, 0, hubR * 0.8);
-      starGrad.addColorStop(0, "#FEF9C3");
-      starGrad.addColorStop(0.5, "#F5C242");
-      starGrad.addColorStop(1, "#B45309");
-      star(hubR * 0.8, 0, 0, 1, starGrad);
-      // star bevel stroke
+      // extrusion shadow
+      star(hubR * 0.62, 5, 7, "rgba(80,42,4,0.92)");
+      // raised lit star
+      const starGrad = ctx.createLinearGradient(0, -hubR * 0.65, 0, hubR * 0.65);
+      starGrad.addColorStop(0, "#FFF9DB");
+      starGrad.addColorStop(0.45, "#F5C242");
+      starGrad.addColorStop(1, "#A15C07");
+      star(hubR * 0.62, 0, 0, starGrad);
+      // star edge definition
       ctx.beginPath();
       for (let spt = 0; spt < 10; spt++) {
-        const rad = spt % 2 === 0 ? hubR * 0.8 : hubR * 0.4;
+        const rad = spt % 2 === 0 ? hubR * 0.62 : hubR * 0.30;
         const a = ((spt * Math.PI) / 5) - Math.PI / 2;
         const x = Math.cos(a) * rad;
         const y = Math.sin(a) * rad;
@@ -379,80 +416,59 @@ export function Wheel3D({ prizes, onSpinStart, onSpinEnd, isSpinning = false, on
         else ctx.lineTo(x, y);
       }
       ctx.closePath();
-      ctx.strokeStyle = "rgba(255,255,255,0.7)";
+      ctx.strokeStyle = "rgba(255,255,255,0.85)";
       ctx.lineWidth = SIZE * 0.006;
       ctx.stroke();
-
-      // team/game logo in a small badge at the star's center (if provided)
-      const badgeR = hubR * 0.42;
+      // star top glint
       ctx.beginPath();
-      ctx.arc(0, 0, badgeR + SIZE * 0.008, 0, Math.PI * 2);
-      ctx.fillStyle = "#1B1233";
-      ctx.fill();
-      if (logoImage && logoImage.complete) {
-        ctx.save();
-        ctx.beginPath();
-        ctx.arc(0, 0, badgeR, 0, Math.PI * 2);
-        ctx.clip();
-        const scale = Math.min((badgeR * 2) / logoImage.width, (badgeR * 2) / logoImage.height);
-        ctx.drawImage(
-          logoImage,
-          -logoImage.width * scale / 2,
-          -logoImage.height * scale / 2,
-          logoImage.width * scale,
-          logoImage.height * scale
-        );
-        ctx.restore();
-      }
-      ctx.beginPath();
-      ctx.arc(0, -badgeR * 0.4, badgeR * 0.7, 0, Math.PI * 2);
-      const badgeShine = ctx.createRadialGradient(0, -badgeR * 0.4, 0, 0, -badgeR * 0.4, badgeR * 0.7);
-      badgeShine.addColorStop(0, "rgba(255,255,255,0.25)");
-      badgeShine.addColorStop(1, "rgba(255,255,255,0)");
-      ctx.fillStyle = badgeShine;
+      ctx.arc(-hubR * 0.18, -hubR * 0.3, hubR * 0.16, 0, Math.PI * 2);
+      const glint = ctx.createRadialGradient(-hubR * 0.18, -hubR * 0.3, 0, -hubR * 0.18, -hubR * 0.3, hubR * 0.16);
+      glint.addColorStop(0, "rgba(255,255,255,0.65)");
+      glint.addColorStop(1, "rgba(255,255,255,0)");
+      ctx.fillStyle = glint;
       ctx.fill();
 
       ctx.restore();
 
-      // (9) stable lighting overlays — do NOT rotate with the wheel
+      // (8) stable lighting overlays — do NOT rotate with the wheel
       ctx.save();
       ctx.beginPath();
-      ctx.arc(CENTER * 2, CENTER * 2, OUTER_RADIUS * 2 + SIZE * 0.05, 0, Math.PI * 2);
+      ctx.arc(CENTER * 2, CENTER * 2, R + SIZE * 0.045, 0, Math.PI * 2);
       ctx.clip();
-      const sheen = ctx.createLinearGradient(0, CENTER * 2 - OUTER_RADIUS * 2, 0, CENTER * 2);
-      sheen.addColorStop(0, "rgba(255,255,255,0.22)");
-      sheen.addColorStop(0.42, "rgba(255,255,255,0.04)");
+      const sheen = ctx.createLinearGradient(0, CENTER * 2 - R, 0, CENTER * 2);
+      sheen.addColorStop(0, "rgba(255,255,255,0.16)");
+      sheen.addColorStop(0.4, "rgba(255,255,255,0.02)");
       sheen.addColorStop(1, "rgba(255,255,255,0)");
       ctx.fillStyle = sheen;
       ctx.fillRect(0, 0, SIZE * 2, SIZE * 2);
-      const curv = ctx.createRadialGradient(CENTER * 2, CENTER * 2, OUTER_RADIUS * 2 * 0.58, CENTER * 2, CENTER * 2, OUTER_RADIUS * 2 + SIZE * 0.04);
+      const curv = ctx.createRadialGradient(CENTER * 2, CENTER * 2, R * 0.72, CENTER * 2, CENTER * 2, R + SIZE * 0.03);
       curv.addColorStop(0, "rgba(0,0,0,0)");
-      curv.addColorStop(1, "rgba(0,0,0,0.35)");
+      curv.addColorStop(1, "rgba(0,0,0,0.28)");
       ctx.fillStyle = curv;
       ctx.fillRect(0, 0, SIZE * 2, SIZE * 2);
       ctx.restore();
 
-      // (10) visible SIDE THICKNESS — dark cylinder edge at the wheel bottom
-      const sideDepth = SIZE * 0.045;
+      // (9) SIDE THICKNESS — visible extruded body at the bottom
+      const sideDepth = SIZE * 0.05;
       ctx.save();
       ctx.beginPath();
-      ctx.arc(CENTER * 2, CENTER * 2 - sideDepth * 0.45, OUTER_RADIUS * 2 + SIZE * 0.028, Math.PI * 0.18, Math.PI * 0.82);
-      const sideGrad = ctx.createLinearGradient(0, CENTER * 2, 0, CENTER * 2 + sideDepth * 2);
-      sideGrad.addColorStop(0, "#6B4A0E");
-      sideGrad.addColorStop(0.5, "#3B2707");
-      sideGrad.addColorStop(1, "#1B1207");
+      ctx.arc(CENTER * 2, CENTER * 2 - sideDepth * 0.42, R + SIZE * 0.045, Math.PI * 0.16, Math.PI * 0.84);
+      const sideGrad = ctx.createLinearGradient(0, CENTER * 2, 0, CENTER * 2 + sideDepth * 2.4);
+      sideGrad.addColorStop(0, "#D89A1E");
+      sideGrad.addColorStop(0.35, "#8A5A0B");
+      sideGrad.addColorStop(1, "#241404");
       ctx.strokeStyle = sideGrad;
-      ctx.lineWidth = sideDepth * 1.9;
+      ctx.lineWidth = sideDepth * 2.2;
       ctx.lineCap = "butt";
       ctx.stroke();
       ctx.restore();
     });
   }, [rotation, displayPrizes, segmentAngle, logoImage]);
 
-  // ── Spin engine: accelerate → coast → ease-out → overshoot settle ──
+  // ── Spin engine (unchanged math; premium timing) ──
   useEffect(() => {
     if (isSpinning && !isAnimating) {
-      const DURATION = 5600; // premium spins: 5–7s
+      const DURATION = 5600;
       const OVERSHOOT = 6;
       const startTime = Date.now();
       const startRotation = currentRotationRef.current;
@@ -467,7 +483,6 @@ export function Wheel3D({ prizes, onSpinStart, onSpinEnd, isSpinning = false, on
         currentTargetIdx = 0;
       }
 
-      // EXACT alignment: segment center beneath the 12-o'clock pointer
       const segMid = currentTargetIdx * segmentAngle + segmentAngle / 2;
       const targetRot = 360 - segMid;
 
@@ -498,7 +513,6 @@ export function Wheel3D({ prizes, onSpinStart, onSpinEnd, isSpinning = false, on
           if (p < 1) {
             rafRef.current = requestAnimationFrame(settle);
           } else {
-            // final exact correction — zero accumulated drift across spins
             setRotation(restRot);
             currentRotationRef.current = restRot;
             setIsAnimating(false);
@@ -525,7 +539,6 @@ export function Wheel3D({ prizes, onSpinStart, onSpinEnd, isSpinning = false, on
         const eased = 1 - Math.pow(1 - progress, 4);
         const newRotation = anim.startRotation + anim.totalRotation * eased;
 
-        // divider crossed the fixed pointer? → pin bounce + tick
         const crossing = Math.floor(newRotation / segmentAngle);
         if (crossing !== dividerCountRef.current) {
           dividerCountRef.current = crossing;
@@ -547,13 +560,12 @@ export function Wheel3D({ prizes, onSpinStart, onSpinEnd, isSpinning = false, on
     }
   }, [isSpinning, isAnimating, displayPrizes, segmentAngle, onSpinEnd, onSpinStart, tick]);
 
-  // Cancel any in-flight spin animation on unmount
   useEffect(() => () => {
     if (rafRef.current !== null) cancelAnimationFrame(rafRef.current);
   }, []);
 
   const BULB_COUNT = 22;
-  const BULB_RADIUS = OUTER_RADIUS + SIZE * 0.085;
+  const BULB_RADIUS = OUTER_RADIUS + SIZE * 0.095;
   const BULB_COLORS = ["#fbbf24", "#f472b6", "#a78bfa", "#34d399", "#fb923c", "#60a5fa"];
   const BULB_SIZE = Math.max(7, SIZE * 0.028);
 
@@ -575,8 +587,7 @@ export function Wheel3D({ prizes, onSpinStart, onSpinEnd, isSpinning = false, on
   const reducedMotion = typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   return (
-    <div className="relative flex items-center justify-center" ref={containerRef} tabIndex={0} style={{ width: SIZE + 70, height: SIZE + 130 }}>
-      {/* mute control — sound effects are optional per player */}
+    <div className="relative flex items-center justify-center" ref={containerRef} tabIndex={0} style={{ width: SIZE + 70, height: SIZE + 150 }}>
       <button
         type="button"
         onClick={() => {
@@ -595,9 +606,9 @@ export function Wheel3D({ prizes, onSpinStart, onSpinEnd, isSpinning = false, on
       <div
         className="absolute rounded-full"
         style={{
-          width: SIZE + 60,
-          height: SIZE + 60,
-          background: "radial-gradient(circle, rgba(251,191,36,0.18) 0%, rgba(236,72,153,0.10) 45%, transparent 68%)",
+          width: SIZE + 64,
+          height: SIZE + 64,
+          background: "radial-gradient(circle, rgba(251,191,36,0.2) 0%, rgba(236,72,153,0.10) 45%, transparent 68%)",
           filter: "blur(14px)",
           zIndex: 0,
         }}
@@ -635,32 +646,36 @@ export function Wheel3D({ prizes, onSpinStart, onSpinEnd, isSpinning = false, on
           transition: "transform 220ms cubic-bezier(0.34, 1.56, 0.64, 1)",
         }}
       >
-        {/* Premium 3D pedestal beneath the wheel */}
-        <div aria-hidden className="absolute left-1/2 -translate-x-1/2" style={{ bottom: -SIZE * 0.02, width: SIZE * 0.34, height: SIZE * 0.075 }}>
+        {/* Premium 3D pedestal with the game's logo plaque */}
+        <div aria-hidden className="absolute left-1/2 -translate-x-1/2" style={{ bottom: -SIZE * 0.055, width: SIZE * 0.42, height: SIZE * 0.115 }}>
           <div
+            className="absolute inset-0"
             style={{
-              width: "100%",
-              height: "100%",
-              clipPath: "polygon(18% 0, 82% 0, 100% 100%, 0 100%)",
-              background: "linear-gradient(180deg, #3B2707 0%, #6B4A0E 8%, #2B1B06 90%)",
-              boxShadow: "inset 0 2px 6px rgba(255,215,130,0.25)",
+              clipPath: "polygon(20% 0, 80% 0, 100% 100%, 0 100%)",
+              background: "linear-gradient(180deg, #43280B 0%, #7A4F0F 10%, #2B1B06 88%, #120A02 100%)",
+              boxShadow: "inset 0 3px 8px rgba(255,215,130,0.3)",
             }}
           />
-          <div
-            className="absolute left-1/2 -translate-x-1/2"
-            style={{ bottom: -6, width: "118%", height: 10, borderRadius: 999, background: "linear-gradient(180deg, #8A5A0B, #3B2707)" }}
-          />
+          {logoImage ? (
+            <img
+              src={wheelLogoUrl ?? ""}
+              alt=""
+              className="absolute left-1/2 top-[6%] h-[58%] -translate-x-1/2 object-contain"
+            />
+          ) : (
+            <span className="absolute left-1/2 top-[22%] -translate-x-1/2 text-[10px] font-black tracking-widest text-amber-200/80">{brandFallback()}</span>
+          )}
         </div>
         {/* floor shadow */}
         <div
           aria-hidden
           className="absolute left-1/2 -translate-x-1/2"
           style={{
-            bottom: -SIZE * 0.075,
-            width: SIZE * 0.82,
-            height: SIZE * 0.1,
+            bottom: -SIZE * 0.105,
+            width: SIZE * 0.86,
+            height: SIZE * 0.11,
             borderRadius: "50%",
-            background: "radial-gradient(ellipse, rgba(0,0,0,0.55) 0%, transparent 70%)",
+            background: "radial-gradient(ellipse, rgba(0,0,0,0.6) 0%, transparent 70%)",
             filter: "blur(10px)",
           }}
         />
@@ -673,12 +688,12 @@ export function Wheel3D({ prizes, onSpinStart, onSpinEnd, isSpinning = false, on
           style={{
             width: SIZE,
             height: SIZE,
-            filter: "drop-shadow(0 20px 42px rgba(0,0,0,0.55))",
+            filter: "drop-shadow(0 22px 46px rgba(0,0,0,0.6))",
           }}
         />
       </div>
 
-      {/* Fixed pointer — red & gold, kicks on divider crossings */}
+      {/* Fixed pointer — red & gold */}
       <div
         className="absolute z-20"
         style={{
@@ -714,7 +729,6 @@ export function Wheel3D({ prizes, onSpinStart, onSpinEnd, isSpinning = false, on
         />
       </div>
 
-      {/* golden sparkles on a win */}
       {showSparkles && !reducedMotion && (
         <div aria-hidden className="pointer-events-none absolute left-1/2 top-1/2 z-30" style={{ width: 0, height: 0 }}>
           {Array.from({ length: 14 }).map((_, i) => {
@@ -758,4 +772,8 @@ export function Wheel3D({ prizes, onSpinStart, onSpinEnd, isSpinning = false, on
       `}</style>
     </div>
   );
+}
+
+function brandFallback(): string {
+  return "SPIN";
 }
