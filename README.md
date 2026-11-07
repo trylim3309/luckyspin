@@ -1,5 +1,8 @@
 # Lucky Spin
 
+> 📁 **Folder map & team guide:** see [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
+
+
 A production-ready Lucky Spin wheel game with Telegram authentication, admin dashboard, and secure spin result generation.
 
 ## Features

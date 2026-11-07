@@ -158,6 +158,7 @@ model SpinResult {
 
 enum GameType {
   WHEEL
+  SLOT
 }
 
 model CampaignSetting {

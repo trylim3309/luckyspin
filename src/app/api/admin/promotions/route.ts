@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { isReservedSlug } from "@/lib/reserved-slugs";
 
 function getAdminFromSession(req: NextRequest) {
   const adminSession = req.cookies.get("admin_session");
@@ -84,6 +85,10 @@ export async function POST(req: NextRequest) {
 
     if (!body.title || !body.startDate || !body.endDate) {
       return NextResponse.json({ error: "Title, start date, and end date are required" }, { status: 400 });
+    }
+
+    if (body.gameType && body.slug && isReservedSlug(body.slug)) {
+      return NextResponse.json({ error: "That URL is reserved by the app — pick a different name" }, { status: 400 });
     }
 
     const promotion = await prisma.promotion.create({
@@ -178,6 +183,9 @@ export async function PUT(req: NextRequest) {
     if (body.gameType !== undefined) updateData.gameType = body.gameType || null;
     if (body.gameType)
       updateData.slug = body.slug ? body.slug : undefined; // keep existing slug unless provided
+    if (body.gameType && body.slug && isReservedSlug(body.slug)) {
+      return NextResponse.json({ error: "That URL is reserved by the app — pick a different name" }, { status: 400 });
+    }
     if (body.spinConditionId !== undefined) updateData.spinConditionId = body.spinConditionId || null;
     if (body.team !== undefined) updateData.team = body.team;
     if (body.startDate) updateData.startDate = new Date(body.startDate);

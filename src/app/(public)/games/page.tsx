@@ -18,6 +18,7 @@ interface Promotion {
 
 const GAME_META: Record<string, { label: string; icon: string; gradient: string }> = {
   WHEEL: { label: "Lucky Wheel", icon: "🎰", gradient: "linear-gradient(135deg, #7C4DF1, #A78BF4)" },
+  SLOT: { label: "Lucky Slot", icon: "🍒", gradient: "linear-gradient(135deg, #E11D48, #FB7185)" },
 };
 
 export default function GamesPage() {
@@ -108,7 +109,7 @@ export default function GamesPage() {
             return (
               <Link
                 key={promo.id}
-                href={`/promo/${promo.slug}`}
+                href={`/${promo.slug}`}
                 className="group relative rounded-3xl border border-white/15 bg-white/5 backdrop-blur-sm p-5 overflow-hidden transition-all hover:border-yellow-400/50 hover:bg-white/10 hover:-translate-y-1"
               >
                 {/* Game art */}

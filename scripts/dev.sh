@@ -14,4 +14,4 @@ fi
 nohup npm run dev > /tmp/luckyspin-dev.log 2>&1 &
 echo "Started. Log: /tmp/luckyspin-dev.log   (next runs detached; browser tabs will use it)"
 echo "Stop with:  bash scripts/dev-stop.sh"
-echo "Status:     scripts/diag-resources.sh"
+echo "Status:     scripts/diag/diag-resources.sh"
