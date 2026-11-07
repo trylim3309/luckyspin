@@ -77,6 +77,7 @@ export default function GamesAdminPage() {
   const [formData, setFormData] = useState({
     title: "",
     slug: "" as string,
+    imageUrl: "" as string,
     description: "",
     gameType: "WHEEL",
     team: "KING88",
@@ -88,20 +89,33 @@ export default function GamesAdminPage() {
 
   const filteredGames = filterTeam === "all" ? games : games.filter(g => g.team === filterTeam);
 
-  const handleOpenDialog = (game?: GamePromotion) => {
+  const handleOpenDialog = async (game?: GamePromotion) => {
     setSaveError(null);
     if (game) {
       setEditingGame(game);
+      // The list response omits the multi-MB base64 image; fetch the full row
+      // so (a) the logo preview shows and (b) saving doesn't wipe it.
+      let full = game;
+      try {
+        const res = await fetch(`/api/admin/promotions?id=${game.id}`, { credentials: "include" });
+        if (res.ok) {
+          const data = await res.json();
+          if (data.promotions?.[0]) full = data.promotions[0];
+        }
+      } catch (error) {
+        console.error("Failed to load full game:", error);
+      }
       setFormData({
-        title: game.title,
-        slug: game.slug || "",
-        description: game.description || "",
-        gameType: game.gameType || "WHEEL",
-        team: game.team,
-        spinConditionId: game.spinConditionId || "",
-        startDate: game.startDate.split("T")[0],
-        endDate: game.endDate.split("T")[0],
-        isActive: game.isActive,
+        title: full.title,
+        slug: full.slug || "",
+        imageUrl: full.imageUrl || "",
+        description: full.description || "",
+        gameType: full.gameType || "WHEEL",
+        team: full.team,
+        spinConditionId: full.spinConditionId || "",
+        startDate: full.startDate.split("T")[0],
+        endDate: full.endDate.split("T")[0],
+        isActive: full.isActive,
       });
     } else {
       setEditingGame(null);
@@ -110,6 +124,7 @@ export default function GamesAdminPage() {
       setFormData({
         title: "",
         slug: "",
+        imageUrl: "",
         description: "",
         gameType: "WHEEL",
         team: filterTeam !== "all" ? filterTeam : "KING88",
@@ -133,6 +148,7 @@ export default function GamesAdminPage() {
       const payload = {
         title: formData.title,
         slug: formData.slug.trim() || undefined,
+        imageUrl: formData.imageUrl,
         description: formData.description,
         gameType: formData.gameType,
         spinConditionId: formData.spinConditionId || null,
@@ -261,7 +277,7 @@ export default function GamesAdminPage() {
           </div>
           <p className="text-[14px] font-semibold text-[#495057]">No games for {filterTeam === "all" ? "any team" : filterTeam} yet</p>
           <p className="text-[12.5px] text-[#8A8FA3] mt-1">
-            Create a lucky game, assign it to a team, and that team's players will get it in their hub
+            Create a lucky game, assign it to a team, and that team&apos;s players will get it in their hub
           </p>
           <Button
             onClick={() => handleOpenDialog()}
@@ -417,7 +433,7 @@ export default function GamesAdminPage() {
           <DialogHeader>
             <DialogTitle>{editingGame ? "Edit Game" : "Create New Game"}</DialogTitle>
             <p className="text-[12px] text-[#8A8FA3] mt-0.5">
-              A lucky game assigned to one team — that team's players get it in their hub
+              A lucky game assigned to one team — that team&apos;s players get it in their hub
             </p>
           </DialogHeader>
 
@@ -450,6 +466,66 @@ export default function GamesAdminPage() {
               <p className="text-[11px] text-[#6B7280]">
                 Share link: <span className="font-mono">/{formData.slug || "…"}</span> — empty = auto from title.
               </p>
+            </div>
+
+            {/* Game logo — shows in player-facing tiles, wheel center and slot header */}
+            <div className="space-y-2">
+              <label className="text-sm font-medium">Game Logo</label>
+              <div className="flex items-center gap-3">
+                <div className="w-24 h-16 shrink-0 rounded-lg border border-[#D8DAE3] bg-white/60 overflow-hidden grid place-items-center">
+                  {formData.imageUrl ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={formData.imageUrl} alt="Game logo preview" className="w-full h-full object-contain" />
+                  ) : (
+                    <div className="text-[10px] text-[#B9BDCB] text-center px-1">
+                      {GAME_TYPES.find(t => t.value === formData.gameType)?.icon || "🎲"}
+                    </div>
+                  )}
+                </div>
+                <div className="flex flex-col gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => document.getElementById("game-logo-upload")?.click()}
+                    className="px-3 py-1.5 rounded-full text-[12px] font-semibold border border-[#6D41D7]/40 text-[#6D41D7] hover:bg-[#6D41D7]/[0.06] transition-colors"
+                  >
+                    Upload logo
+                  </button>
+                  {formData.imageUrl && (
+                    <button
+                      type="button"
+                      onClick={() => setFormData({ ...formData, imageUrl: "" })}
+                      className="px-3 py-1.5 rounded-full text-[12px] font-semibold border border-red-300 text-red-500 hover:bg-red-50 transition-colors"
+                    >
+                      Remove
+                    </button>
+                  )}
+                  <p className="text-[10.5px] text-[#9CA3AF]">PNG/JPG · ≤5 MB</p>
+                </div>
+              </div>
+              <input
+                id="game-logo-upload"
+                type="file"
+                accept="image/*"
+                className="hidden"
+                onChange={(e) => {
+                  const file = e.target.files?.[0];
+                  if (!file) return;
+                  if (file.size > 5 * 1024 * 1024) {
+                    alert("Image too large. Please use a file under 5 MB.");
+                    e.target.value = "";
+                    return;
+                  }
+                  const reader = new FileReader();
+                  reader.onload = (ev) => {
+                    if (typeof ev.target?.result === "string") {
+                      setFormData({ ...formData, imageUrl: ev.target.result });
+                    }
+                  };
+                  reader.onerror = () => alert("Failed to read image file. Please try another file.");
+                  reader.readAsDataURL(file);
+                  e.target.value = "";
+                }}
+              />
             </div>
 
             {/* Game type picker */}

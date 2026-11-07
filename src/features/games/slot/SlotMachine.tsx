@@ -20,6 +20,8 @@ interface SlotMachineProps {
   targetPrizeId: string | undefined;
   isWin: boolean;
   onSpinEnd: () => void;
+  /** Per-game logo (the promotion's own image); text marquee when absent */
+  logoUrl?: string | null;
 }
 
 const SYMBOL_PX = 72; // one cell
@@ -34,7 +36,7 @@ const DURATIONS = [1.6, 2.1, 2.6]; // reel stop times (s), left to right
  * Win  → the prize's symbol lands on the center payline of all three reels.
  * Loss → random symbols that do not form a triple.
  */
-export function SlotMachine({ prizes, isSpinning, targetPrizeId, isWin, onSpinEnd }: SlotMachineProps) {
+export function SlotMachine({ prizes, isSpinning, targetPrizeId, isWin, onSpinEnd, logoUrl }: SlotMachineProps) {
   // Each reel shows the symbol pool cyclically, offset by the reel index for variety
   const strips = useMemo<string[][]>(() => {
     if (prizes.length === 0) return [0, 1, 2].map(() => [...ALL_SLOT_SYMBOLS]);
@@ -98,13 +100,20 @@ export function SlotMachine({ prizes, isSpinning, targetPrizeId, isWin, onSpinEn
           boxShadow: "0 0 40px rgba(251,191,36,0.25), inset 0 2px 12px rgba(255,255,255,0.08)",
         }}
       >
-        {/* Marquee */}
+        {/* Marquee — the game's own logo when set, fallback wordmark otherwise */}
         <div className="flex items-center justify-center gap-2 mb-2 sm:mb-3">
-          <span className="text-lg sm:text-xl">✦</span>
-          <span className="text-[11px] sm:text-sm font-bold tracking-[0.3em] text-amber-300">
-            LUCKY SLOT
-          </span>
-          <span className="text-lg sm:text-xl">✦</span>
+          {logoUrl ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={logoUrl} alt="Game logo" className="h-10 sm:h-12 max-w-[240px] object-contain" />
+          ) : (
+            <>
+              <span className="text-lg sm:text-xl">✦</span>
+              <span className="text-[11px] sm:text-sm font-bold tracking-[0.3em] text-amber-300">
+                LUCKY SLOT
+              </span>
+              <span className="text-lg sm:text-xl">✦</span>
+            </>
+          )}
         </div>
 
         {/* Reels */}
