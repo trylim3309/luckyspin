@@ -26,49 +26,72 @@ export default function SlotLogin({
   ];
 
   return (
-    <div className="min-h-dvh overflow-hidden text-white" style={{ background: "#100823" }}>
-      {/* ── Arcade stage backdrop ─────────────────────────────────────── */}
-      {/* Ray wheel behind the cabinet — slow, cinematic spin */}
+    <div className="min-h-dvh overflow-hidden text-white" style={{ background: "linear-gradient(180deg, #1B0F38 0%, #150A2E 55%, #0B0518 100%)" }}>
+      {/* ── Arcade backdrop ──────────────────────────────────────────── */}
+      {/* Aurora glows behind everything */}
       <div
         aria-hidden
-        className="pointer-events-none absolute left-1/2 top-1/2 h-[160vmax] w-[160vmax] -translate-x-1/2 -translate-y-1/2 opacity-35"
+        className="pointer-events-none absolute -top-32 left-1/2 h-96 w-[42rem] -translate-x-1/2 rounded-full blur-3xl"
+        style={{ background: "radial-gradient(ellipse, rgba(250,204,21,0.30) 0%, rgba(236,72,153,0.14) 55%, transparent 75%)" }}
+      />
+      <div
+        aria-hidden
+        className="pointer-events-none absolute right-[-6rem] top-[30%] h-80 w-80 rounded-full blur-3xl"
+        style={{ background: "radial-gradient(circle, rgba(139,92,246,0.35) 0%, transparent 65%)" }}
+      />
+      <div
+        aria-hidden
+        className="pointer-events-none absolute left-[-6rem] top-[42%] h-72 w-72 rounded-full blur-3xl"
+        style={{ background: "radial-gradient(circle, rgba(236,72,153,0.28) 0%, transparent 65%)" }}
+      />
+      {/* Dotted casino texture across the whole page */}
+      <div
+        aria-hidden
+        className="pointer-events-none absolute inset-0"
         style={{
-          background:
-            "conic-gradient(from 0deg, transparent 0deg 6deg, rgba(250,204,21,0.16) 6deg 12deg, transparent 12deg 24deg, rgba(236,72,153,0.09) 24deg 30deg, transparent 30deg 48deg, rgba(139,92,246,0.13) 48deg 54deg, transparent 54deg 72deg, rgba(250,204,21,0.16) 72deg 78deg, transparent 78deg 96deg, rgba(236,72,153,0.09) 96deg 102deg, transparent 102deg 120deg, rgba(250,204,21,0.16) 120deg 126deg, transparent 126deg 144deg, rgba(139,92,246,0.13) 144deg 150deg, transparent 150deg 168deg, rgba(250,204,21,0.16) 168deg 174deg, transparent 174deg 192deg, rgba(236,72,153,0.09) 192deg 198deg, transparent 198deg 216deg, rgba(139,92,246,0.13) 216deg 222deg, transparent 222deg 240deg, rgba(250,204,21,0.16) 240deg 246deg, transparent 246deg 264deg, rgba(236,72,153,0.09) 264deg 270deg, transparent 270deg 288deg, rgba(250,204,21,0.16) 288deg 294deg, transparent 294deg 312deg, rgba(139,92,246,0.13) 312deg 318deg, transparent 318deg 336deg, rgba(250,204,21,0.16) 336deg 342deg, transparent 342deg 360deg)",
-          maskImage: "radial-gradient(circle at center, black 0%, transparent 62%)",
-          WebkitMaskImage: "radial-gradient(circle at center, black 0%, transparent 62%)",
-          animation: "raywheel 90s linear infinite",
+          backgroundImage: "radial-gradient(rgba(255,255,255,0.07) 1px, transparent 1.5px)",
+          backgroundSize: "26px 26px",
+          maskImage: "radial-gradient(ellipse at center, black 35%, transparent 85%)",
+          WebkitMaskImage: "radial-gradient(ellipse at center, black 35%, transparent 85%)",
         }}
       />
-      {/* Spotlight behind the cabinet */}
+      {/* Glowing coin bokeh — warm orbs of varied size */}
+      <span
+        aria-hidden
+        className="pointer-events-none absolute rounded-full"
+        style={{ left: "9%", top: "22%", width: 46, height: 46, background: "radial-gradient(circle at 32% 30%, #FDE047 0%, #D97706 55%, transparent 78%)", opacity: 0.5, filter: "blur(5px)", animation: "bokeh 6s ease-in-out infinite" }}
+      />
+      <span
+        aria-hidden
+        className="pointer-events-none absolute rounded-full"
+        style={{ right: "10%", top: "14%", width: 30, height: 30, background: "radial-gradient(circle at 32% 30%, #FDBA74 0%, #C2410C 55%, transparent 78%)", opacity: 0.45, filter: "blur(4px)", animation: "bokeh 7s 0.8s ease-in-out infinite" }}
+      />
+      <span
+        aria-hidden
+        className="pointer-events-none absolute rounded-full"
+        style={{ left: "20%", bottom: "16%", width: 24, height: 24, background: "radial-gradient(circle at 32% 30%, #FBCFE8 0%, #DB2777 55%, transparent 78%)", opacity: 0.4, filter: "blur(4px)", animation: "bokeh 8s 1.6s ease-in-out infinite" }}
+      />
+      <span
+        aria-hidden
+        className="pointer-events-none absolute rounded-full"
+        style={{ right: "22%", bottom: "9%", width: 40, height: 40, background: "radial-gradient(circle at 32% 30%, #C4B5FD 0%, #7C3AED 55%, transparent 78%)", opacity: 0.42, filter: "blur(5px)", animation: "bokeh 6.5s 2.2s ease-in-out infinite" }}
+      />
+      <span
+        aria-hidden
+        className="pointer-events-none absolute rounded-full"
+        style={{ left: "42%", top: "8%", width: 18, height: 18, background: "radial-gradient(circle at 32% 30%, #FDE047 0%, #F59E0B 55%, transparent 78%)", opacity: 0.5, filter: "blur(3px)", animation: "bokeh 7.5s 1.1s ease-in-out infinite" }}
+      />
+      {/* Stage-floor light under the cabinet */}
       <div
         aria-hidden
-        className="pointer-events-none absolute left-1/2 top-[52%] h-[46rem] w-[36rem] -translate-x-1/2 -translate-y-1/2 rounded-full blur-3xl opacity-40"
-        style={{ background: "radial-gradient(ellipse, rgba(250,204,21,0.28) 0%, rgba(124,58,237,0.18) 45%, transparent 70%)" }}
+        className="pointer-events-none absolute bottom-[-14rem] left-1/2 h-80 w-[46rem] -translate-x-1/2 rounded-full blur-3xl"
+        style={{ background: "radial-gradient(ellipse, rgba(250,204,21,0.22) 0%, rgba(236,72,153,0.10) 55%, transparent 75%)" }}
       />
-      {/* Soft colored corner glows */}
-      <div
-        aria-hidden
-        className="pointer-events-none absolute -right-24 -top-24 h-96 w-96 rounded-full blur-3xl opacity-50"
-        style={{ background: "radial-gradient(circle, rgba(236,72,153,0.22) 0%, transparent 65%)" }}
-      />
-      <div
-        aria-hidden
-        className="pointer-events-none absolute -left-24 bottom-0 h-96 w-96 rounded-full blur-3xl opacity-50"
-        style={{ background: "radial-gradient(circle, rgba(124,58,237,0.28) 0%, transparent 65%)" }}
-      />
-      {/* Sparkle dust — clean dots, drifting */}
-      <span aria-hidden className="absolute rounded-full bg-amber-200" style={{ left: "12%", top: "18%", width: 4, height: 4, opacity: 0.8, animation: "twinkle 2.6s ease-in-out infinite" }} />
-      <span aria-hidden className="absolute rounded-full bg-fuchsia-200" style={{ left: "86%", top: "24%", width: 3, height: 3, opacity: 0.7, animation: "twinkle 3.4s 0.6s ease-in-out infinite" }} />
-      <span aria-hidden className="absolute rounded-full bg-violet-200" style={{ left: "78%", bottom: "18%", width: 4, height: 4, opacity: 0.7, animation: "twinkle 3s 1.2s ease-in-out infinite" }} />
-      <span aria-hidden className="absolute rounded-full bg-amber-100" style={{ left: "20%", bottom: "26%", width: 3, height: 3, opacity: 0.6, animation: "twinkle 3.8s 0.3s ease-in-out infinite" }} />
-      <span aria-hidden className="absolute rounded-full bg-white" style={{ left: "64%", top: "10%", width: 2, height: 2, opacity: 0.6, animation: "twinkle 2.2s 0.9s ease-in-out infinite" }} />
-      <span aria-hidden className="absolute rounded-full bg-white" style={{ left: "5%", top: "58%", width: 2, height: 2, opacity: 0.5, animation: "twinkle 2.9s 1.5s ease-in-out infinite" }} />
       {/* Vignette */}
       <div
         aria-hidden
         className="pointer-events-none absolute inset-0"
-        style={{ background: "radial-gradient(ellipse at center, transparent 45%, rgba(5,2,12,0.75) 100%)" }}
+        style={{ background: "radial-gradient(ellipse at center, transparent 40%, rgba(4,1,10,0.8) 100%)" }}
       />
 
       <div className="relative z-10 mx-auto flex min-h-dvh max-w-md flex-col items-center justify-center px-4 py-10">
@@ -224,16 +247,12 @@ export default function SlotLogin({
           from { opacity: 0.25; }
           to   { opacity: 1; }
         }
-        @keyframes raywheel {
-          from { transform: translate(-50%, -50%) rotate(0deg); }
-          to   { transform: translate(-50%, -50%) rotate(360deg); }
-        }
-        @keyframes twinkle {
-          0%, 100% { opacity: 0.15; transform: scale(0.8); }
-          50%      { opacity: 0.9; transform: scale(1.15); }
+        @keyframes bokeh {
+          0%, 100% { opacity: 0.22; transform: scale(0.9) translateY(0); }
+          50%      { opacity: 0.55; transform: scale(1.08) translateY(-8px); }
         }
         @media (prefers-reduced-motion: reduce) {
-          [style*="reelspin"], [style*="bulb"], [style*="raywheel"], [style*="twinkle"] { animation: none !important; }
+          [style*="reelspin"], [style*="bulb"], [style*="bokeh"] { animation: none !important; }
         }
       `}</style>
     </div>
