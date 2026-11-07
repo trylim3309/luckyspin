@@ -2,12 +2,14 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import Image from "next/image";
+import { ArrowRight, Eye, EyeOff, Lock, User as UserIcon, ShieldCheck, Zap, Users } from "lucide-react";
 import type { TeamBrand } from "@/lib/team-brand";
 
 /**
- * The single login form, styled per team via CSS variables.
- * Rendered by: /login (generic) and /login/<team-slug> (branded).
+ * The single login form — split-screen design.
+ * Left: brand hero (game logo, tagline, glow) · Right: the form.
+ * Mobile: hero stacks above the form. Themed per team brand (no global CSS needed).
+ * Rendered by: /login (generic) and /login/<team-slug> (branded, with game logo).
  */
 export default function LoginCard({
   brand,
@@ -16,7 +18,6 @@ export default function LoginCard({
   brand: TeamBrand;
   fallbackLogo?: string;
 }) {
-  const logoSrc = brand.logo || fallbackLogo;
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [rememberMe, setRememberMe] = useState(false);
@@ -24,6 +25,8 @@ export default function LoginCard({
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const router = useRouter();
+
+  const logoSrc = brand.logo || fallbackLogo;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -61,150 +64,193 @@ export default function LoginCard({
   };
 
   return (
-    <div
-      className="spin-login-container"
-      style={{
-        // TypeScript needs coercion for custom properties
-        ["--brand-accent" as string]: brand.accent,
-        ["--brand-accent2" as string]: brand.accent2,
-        ["--brand-glow-a" as string]: brand.glowA,
-        ["--brand-glow-b" as string]: brand.glowB,
-      } as React.CSSProperties}
-    >
-      <div className="spin-bg">
-        <div className="spin-bg-gradient"></div>
-        <div className="spin-wheel-effect"></div>
-        <div className="spin-particles">
-          <div className="spin-particle"></div>
-          <div className="spin-particle"></div>
-          <div className="spin-particle"></div>
-          <div className="spin-particle"></div>
-          <div className="spin-particle"></div>
-          <div className="spin-particle"></div>
-          <div className="spin-particle"></div>
-          <div className="spin-particle"></div>
-        </div>
-      </div>
+    <div className="flex min-h-dvh flex-col bg-[#0B0714] text-white lg:grid lg:grid-cols-[1.05fr_1fr]">
+      {/* ── Brand hero ─────────────────────────────────────────────── */}
+      <section
+        className="relative flex flex-col items-center justify-center overflow-hidden border-b border-white/10 px-6 py-10 lg:min-h-dvh lg:border-b-0 lg:border-r lg:border-white/10 lg:py-0"
+        aria-label={`${brand.name}`}
+      >
+        {/* Ambient glows in the team's accent */}
+        <div
+          aria-hidden
+          className="pointer-events-none absolute -top-32 left-1/2 h-[26rem] w-[26rem] -translate-x-1/2 rounded-full blur-3xl lg:opacity-30"
+          style={{ background: `radial-gradient(circle, ${brand.glowA} 0%, transparent 65%)` }}
+        />
+        <div
+          aria-hidden
+          className="pointer-events-none absolute bottom-0 left-10 h-80 w-80 rounded-full blur-3xl lg:opacity-25"
+          style={{ background: `radial-gradient(circle, ${brand.glowB} 0%, transparent 65%)` }}
+        />
+        {/* Sparkle dust */}
+        <span aria-hidden className="absolute left-8 top-10 text-lg opacity-40">✦</span>
+        <span aria-hidden className="absolute right-10 top-1/3 text-sm opacity-30">✧</span>
+        <span aria-hidden className="absolute bottom-1/4 right-6 text-xl opacity-25">✦</span>
 
-      <div className="spin-card">
-        <div className="spin-logo">
-          <Image
+        {/* Logo (data URIs come from the team's live game, so use a plain img) */}
+        <div className="relative z-10 h-24 w-52 sm:h-28 sm:w-64 lg:h-40 lg:w-96">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
             src={logoSrc}
             alt={brand.name}
-            fill
-            priority
-            sizes="300px"
-            style={{ objectFit: 'contain' }}
+            className="h-full w-full object-contain drop-shadow-[0_10px_35px_rgba(0,0,0,0.55)]"
           />
         </div>
-        <p className="spin-tagline">{brand.tagline}</p>
 
-        {error && (
-          <div className="spin-error">
-            <svg width="18" height="18" fill="currentColor" viewBox="0 0 20 20">
-              <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM8.707 7.293a1 1 0 00-1.414 1.414L8.586 10l-1.293 1.293a1 1 0 101.414 1.414L10 11.414l1.293 1.293a1 1 0 001.414-1.414L11.414 10l1.293-1.293a1 1 0 00-1.414-1.414L10 8.586 8.707 7.293z" clipRule="evenodd" />
-            </svg>
-            <span>{error}</span>
-          </div>
-        )}
-
-        <form onSubmit={handleSubmit} className="spin-form">
-          <div className="spin-field">
-            <label className="spin-label">Username</label>
-            <div className="spin-input-wrap">
-              <span className="spin-input-icon">
-                <svg width="20" height="20" fill="currentColor" viewBox="0 0 24 24">
-                  <path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/>
-                </svg>
-              </span>
-              <input
-                type="text"
-                placeholder="Enter your username"
-                value={username}
-                onChange={(e) => setUsername(e.target.value)}
-                required
-                autoComplete="username"
-                className="spin-input"
-              />
-            </div>
-          </div>
-
-          <div className="spin-field">
-            <label className="spin-label">Password</label>
-            <div className="spin-input-wrap">
-              <span className="spin-input-icon">
-                <svg width="20" height="20" fill="currentColor" viewBox="0 0 24 24">
-                  <path d="M18 8h-1V6c0-2.76-2.24-5-5-5S7 3.24 7 6v2H6c-1.1 0-2 .9-2 2v10c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V10c0-1.1-.9-2-2-2zm-6 9c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2zm3.1-9H8.9V6c0-1.71 1.39-3.1 3.1-3.1 1.71 0 3.1 1.39 3.1 3.1v2z"/>
-                </svg>
-              </span>
-              <input
-                type={showPassword ? "text" : "password"}
-                placeholder="Enter your password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                required
-                autoComplete="current-password"
-                className="spin-input"
-              />
-              <button
-                type="button"
-                className="spin-toggle-password"
-                onClick={() => setShowPassword(!showPassword)}
-                aria-label={showPassword ? "Hide password" : "Show password"}
-              >
-                {showPassword ? (
-                  <svg width="20" height="20" fill="currentColor" viewBox="0 0 24 24">
-                    <path d="M12 4.5C7 4.5 2.73 7.61 1 12c1.73 4.39 6 7.5 11 7.5s9.27-3.11 11-7.5c-1.73-4.39-6-7.5-11-7.5zM12 17c-2.76 0-5-2.24-5-5s2.24-5 5-5 5 2.24 5 5-2.24 5-5 5zm0-8c-1.66 0-3 1.34-3 3s1.34 3 3 3 3-1.34 3-3-1.34-3-3-3z"/>
-                  </svg>
-                ) : (
-                  <svg width="20" height="20" fill="currentColor" viewBox="0 0 24 24">
-                    <path d="M12 7c2.76 0 5 2.24 5 5 0 .65-.13 1.26-.36 1.83l2.92 2.92c1.51-1.26 2.7-2.89 3.43-4.75-1.73-4.39-6-7.5-11-7.5-1.4 0-2.74.25-3.98.7l2.16 2.16C10.74 7.13 11.35 7 12 7zM2 4.27l2.28 2.28.46.46C3.08 8.3 1.78 10.02 1 12c1.73 4.39 6 7.5 11 7.5 1.55 0 3.03-.3 4.38-.84l.42.42L19.73 22 21 20.73 3.27 3 2 4.27zM7.53 9.8l1.55 1.55c-.05.21-.08.43-.08.65 0 1.66 1.34 3 3 3 .22 0 .44-.03.65-.08l1.55 1.55c-.67.33-1.41.53-2.2.53-2.76 0-5-2.24-5-5 0-.79.2-1.53.53-2.2zm4.31.78l3.15 3.15.02-.16c0-1.66-1.34-3-3-3l-.17.01z"/>
-                  </svg>
-                )}
-              </button>
-            </div>
-          </div>
-
-          <div className="spin-options">
-            <label className="spin-checkbox-label">
-              <input
-                type="checkbox"
-                checked={rememberMe}
-                onChange={(e) => setRememberMe(e.target.checked)}
-                className="spin-checkbox-input"
-              />
-              <span className="spin-checkbox-custom">
-                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3">
-                  <polyline points="20 6 9 17 4 12"></polyline>
-                </svg>
-              </span>
-              <span>Remember me</span>
-            </label>
-            <a href="#" className="spin-forgot">Forgot password?</a>
-          </div>
-
-          <button type="submit" className="spin-submit" disabled={isLoading}>
-            {isLoading ? (
-              <span className="spin-loading">
-                <span className="spin-spinner"></span>
-                Signing in...
-              </span>
-            ) : (
-              <>
-                <span>Sign In</span>
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                  <line x1="5" y1="12" x2="19" y2="12"></line>
-                  <polyline points="12 5 19 12 12 19"></polyline>
-                </svg>
-              </>
-            )}
-          </button>
-        </form>
-
-        <p className="spin-signup">
-          New here? <a href={brand.signupUrl} target="_blank" rel="noopener noreferrer">Create an account</a>
+        <p
+          className="relative z-10 mt-6 text-[11px] sm:text-xs font-bold tracking-[0.3em] lg:tracking-[0.42em]"
+          style={{ color: brand.accent }}
+        >
+          {brand.tagline}
         </p>
-      </div>
+        <p className="relative z-10 mt-3 max-w-xs text-center text-sm text-white/55 lg:text-[15px]">
+          Win real rewards — instant payouts, every single day.
+        </p>
+
+        <div className="relative z-10 mt-8 hidden flex-wrap items-center justify-center gap-2 lg:flex">
+          {[
+            { icon: Zap, label: "Instant payout" },
+            { icon: ShieldCheck, label: "Secure account" },
+            { icon: Users, label: "Thousands of winners" },
+          ].map(({ icon: Icon, label }) => (
+            <span
+              key={label}
+              className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.05] px-3 py-1.5 text-[11.5px] font-medium text-white/70 backdrop-blur-sm"
+            >
+              <Icon className="h-3.5 w-3.5" style={{ color: brand.accent }} />
+              {label}
+            </span>
+          ))}
+        </div>
+      </section>
+
+      {/* ── Form panel ─────────────────────────────────────────────── */}
+      <section
+        className="relative flex flex-1 items-center justify-center bg-[#FAFAFC] px-5 py-10 sm:px-8 lg:min-h-dvh lg:px-12"
+        aria-label="Sign in"
+      >
+        <div className="w-full max-w-sm">
+          <p className="text-[12px] font-bold uppercase tracking-[0.18em] text-[#9CA3AF]">
+            {brand.name}
+          </p>
+          <h1 className="mt-1.5 text-[26px] font-black tracking-tight text-[#1A1D27] sm:text-3xl">
+            Member sign in
+          </h1>
+          <p className="mt-1.5 text-[13.5px] text-[#6B7280]">
+            Sign in to enter today&apos;s game. Only {brand.slug ? brand.name : "team"} members can play.
+          </p>
+
+          {/* Error */}
+          {error && (
+            <div
+              role="alert"
+              className="mt-5 flex items-start gap-2.5 rounded-xl border border-red-200 bg-red-50 px-3.5 py-3 text-[12.5px] font-medium text-[#C43E3E]"
+            >
+              <span className="mt-0.5 grid h-4 w-4 shrink-0 place-items-center rounded-full bg-[#C43E3E] text-[10px] font-black text-white">
+                !
+              </span>
+              <span>{error}</span>
+            </div>
+          )}
+
+          <form onSubmit={handleSubmit} className="mt-6 space-y-4" noValidate={false}>
+            {/* Username */}
+            <div className="space-y-1.5">
+              <label htmlFor="login-username" className="text-[12.5px] font-semibold text-[#3A3F4E]">
+                Username
+              </label>
+              <div className="flex h-12 items-center gap-2.5 rounded-xl border border-[#E5E7EF] bg-white px-3.5 focus-within:border-[#1A1D27]/40 focus-within:ring-2 focus-within:ring-[#1A1D27]/10 transition-shadow">
+                <UserIcon className="h-5 w-5 text-[#B0B4C0]" aria-hidden />
+                <input
+                  id="login-username"
+                  type="text"
+                  value={username}
+                  onChange={(e) => setUsername(e.target.value)}
+                  required
+                  autoComplete="username"
+                  placeholder="Enter your username"
+                  className="h-full w-full border-0 bg-transparent text-[14px] font-medium text-[#1A1D27] outline-none placeholder:text-[#B0B4C0]"
+                />
+              </div>
+            </div>
+
+            {/* Password */}
+            <div className="space-y-1.5">
+              <label htmlFor="login-password" className="text-[12.5px] font-semibold text-[#3A3F4E]">
+                Password
+              </label>
+              <div className="flex h-12 items-center gap-2.5 rounded-xl border border-[#E5E7EF] bg-white px-3.5 focus-within:border-[#1A1D27]/40 focus-within:ring-2 focus-within:ring-[#1A1D27]/10 transition-shadow">
+                <Lock className="h-5 w-5 text-[#B0B4C0]" aria-hidden />
+                <input
+                  id="login-password"
+                  type={showPassword ? "text" : "password"}
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  required
+                  autoComplete="current-password"
+                  placeholder="Enter your password"
+                  className="h-full w-full min-w-0 border-0 bg-transparent text-[14px] font-medium text-[#1A1D27] outline-none placeholder:text-[#B0B4C0]"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword(!showPassword)}
+                  aria-label={showPassword ? "Hide password" : "Show password"}
+                  className="shrink-0 text-[#B0B4C0] transition-colors hover:text-[#6B7280]"
+                >
+                  {showPassword ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
+                </button>
+              </div>
+            </div>
+
+            {/* Options */}
+            <div className="flex items-center justify-between pt-0.5">
+              <label className="inline-flex cursor-pointer select-none items-center gap-2 text-[12.5px] font-medium text-[#6B7280]">
+                <input
+                  type="checkbox"
+                  checked={rememberMe}
+                  onChange={(e) => setRememberMe(e.target.checked)}
+                  className="h-4 w-4 rounded border-[#D1D5DB] accent-[#1A1D27]"
+                />
+                Remember me
+              </label>
+              <a href="#" className="text-[12.5px] font-semibold text-[#4B5563] underline-offset-2 hover:underline">
+                Forgot password?
+              </a>
+            </div>
+
+            {/* Submit */}
+            <button
+              type="submit"
+              disabled={isLoading}
+              className="mt-1 flex h-12 w-full items-center justify-center gap-2 rounded-xl text-[15px] font-extrabold text-slate-950 shadow-md transition-all hover:brightness-105 hover:shadow-lg active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60"
+              style={{ background: `linear-gradient(135deg, ${brand.accent} 0%, ${brand.accent2} 100%)` }}
+            >
+              {isLoading ? (
+                <>
+                  <span className="h-4 w-4 animate-spin rounded-full border-2 border-slate-900/30 border-t-slate-900" />
+                  Signing in…
+                </>
+              ) : (
+                <>
+                  Sign in
+                  <ArrowRight className="h-5 w-5" />
+                </>
+              )}
+            </button>
+          </form>
+
+          <p className="mt-6 text-center text-[12.5px] text-[#6B7280]">
+            New here?{" "}
+            <a
+              href={brand.signupUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="font-semibold text-[#1A1D27] underline-offset-2 hover:underline"
+            >
+              Create an account
+            </a>
+          </p>
+        </div>
+      </section>
     </div>
   );
 }
