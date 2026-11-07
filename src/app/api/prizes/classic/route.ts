@@ -44,7 +44,7 @@ export async function GET(req: NextRequest) {
         endDate: { gte: now },
       },
       orderBy: { createdAt: "asc" },
-      select: { id: true, slug: true, title: true },
+      select: { id: true, slug: true, title: true, imageUrl: true },
     });
 
     if (!classic) {
@@ -63,7 +63,7 @@ export async function GET(req: NextRequest) {
       select: PRIZE_SELECT,
     });
 
-    return NextResponse.json({ promotion: { id: classic.id, slug: classic.slug, title: classic.title }, prizes });
+    return NextResponse.json({ promotion: { id: classic.id, slug: classic.slug, title: classic.title, imageUrl: classic.imageUrl }, prizes });
   } catch (error) {
     console.error("Classic prizes error:", error);
     return NextResponse.json({ error: "Failed to fetch prizes" }, { status: 500 });

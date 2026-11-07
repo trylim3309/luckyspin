@@ -47,7 +47,6 @@ export default function PromotionGamePage({
   const [user, setUser] = useState<{ username?: string; firstName?: string } | null>(null);
   const [showPopup, setShowPopup] = useState(false);
   const [showConfetti, setShowConfetti] = useState(false);
-  const [wheelLogoUrl, setWheelLogoUrl] = useState<string | null>(null);
   const [lastResult, setLastResult] = useState<{
     prize: Prize | null;
     isWin: boolean;
@@ -103,10 +102,6 @@ export default function PromotionGamePage({
         setIsLoading(false);
       });
 
-    fetch("/api/settings")
-      .then((res) => res.json())
-      .then((data) => setWheelLogoUrl(data.wheelLogoUrl || null))
-      .catch(() => {});
   }, [slug, fetchRemaining]);
 
   const handleSpin = useCallback(async () => {
@@ -266,7 +261,7 @@ export default function PromotionGamePage({
             onSpinTrigger={handleSpin}
             targetSegment={targetSegment}
             targetPrizeId={targetPrizeId}
-            wheelLogoUrl={promotion.imageUrl || wheelLogoUrl}
+            wheelLogoUrl={promotion.imageUrl}
           />
         </div>
 

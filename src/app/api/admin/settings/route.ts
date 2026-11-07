@@ -77,12 +77,12 @@ export async function PUT(req: NextRequest) {
     }
 
     const body = await req.json();
-    const { id, wheelLogoUrl, adminLogoUrl, ...rest } = body;
+    const { id, adminLogoUrl, ...rest } = body;
 
     if (id) {
       const updated = await prisma.campaignSetting.update({
         where: { id },
-        data: { wheelLogoUrl, adminLogoUrl, ...rest },
+        data: { adminLogoUrl, ...rest },
       });
       invalidateSettingsCache();
       broadcast(REALTIME_EVENTS.SETTINGS_UPDATED, updated);
@@ -94,7 +94,7 @@ export async function PUT(req: NextRequest) {
     if (existing) {
       const updated = await prisma.campaignSetting.update({
         where: { id: existing.id },
-        data: { wheelLogoUrl, adminLogoUrl, isActive: true, ...rest },
+        data: { adminLogoUrl, isActive: true, ...rest },
       });
       invalidateSettingsCache();
       broadcast(REALTIME_EVENTS.SETTINGS_UPDATED, updated);
@@ -102,7 +102,7 @@ export async function PUT(req: NextRequest) {
     }
 
     const created = await prisma.campaignSetting.create({
-      data: { name: "default", isActive: true, wheelLogoUrl, adminLogoUrl, ...rest },
+      data: { name: "default", isActive: true, adminLogoUrl, ...rest },
     });
     invalidateSettingsCache();
     broadcast(REALTIME_EVENTS.SETTINGS_UPDATED, created);

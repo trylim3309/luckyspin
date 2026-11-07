@@ -26,7 +26,7 @@ export default function SpinPage() {
   const [user, setUser] = useState<{ username?: string; firstName?: string } | null>(null);
   const [showPopup, setShowPopup] = useState(false);
   const [showConfetti, setShowConfetti] = useState(false);
-  const [wheelLogoUrl, setWheelLogoUrl] = useState<string | null>(null);
+  const [wheelLogoUrl, setWheelLogoUrl] = useState<string | null>(null); // from the team's classic promotion
   const [lastResult, setLastResult] = useState<{
     prize: Prize | null;
     isWin: boolean;
@@ -52,6 +52,7 @@ export default function SpinPage() {
         if (data.prizes && data.prizes.length > 0) {
           setPrizes(data.prizes);
           setClassicSlug(data.promotion?.slug || null);
+          setWheelLogoUrl(data.promotion?.imageUrl || null);
         } else {
           // Fallback prizes if API returns empty
           setPrizes([
@@ -69,12 +70,6 @@ export default function SpinPage() {
       .catch(() => {
         setIsLoading(false);
       });
-
-    // Fetch campaign settings for wheel logo
-    fetch("/api/settings")
-      .then((res) => res.json())
-      .then((data) => setWheelLogoUrl(data.wheelLogoUrl || null))
-      .catch(() => {});
 
     // Fetch user data
     fetch("/api/auth/me")

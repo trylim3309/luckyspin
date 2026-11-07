@@ -9,7 +9,6 @@ interface CampaignSetting {
   title: string;
   subtitle: string | null;
   themeColor: string;
-  wheelLogoUrl: string | null;
   adminLogoUrl: string | null;
   isActive: boolean;
 }
@@ -69,9 +68,7 @@ export default function SettingsPage() {
   const [settings, setSettings] = useState<CampaignSetting | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
-  const [wheelPreview, setWheelPreview] = useState<string | null>(null);
   const [adminPreview, setAdminPreview] = useState<string | null>(null);
-  const wheelFileName = useRef<string>("");
   const adminFileName = useRef<string>("");
 
   useEffect(() => {
@@ -84,9 +81,6 @@ export default function SettingsPage() {
       if (response.ok) {
         const data = await response.json();
         setSettings(data.settings);
-        if (data.settings?.wheelLogoUrl) {
-          setWheelPreview(data.settings.wheelLogoUrl);
-        }
         if (data.settings?.adminLogoUrl) {
           setAdminPreview(data.settings.adminLogoUrl);
         }
@@ -100,7 +94,7 @@ export default function SettingsPage() {
 
   const handleFileChange = (
     e: React.ChangeEvent<HTMLInputElement>,
-    type: "wheel" | "admin"
+    type: "admin"
   ) => {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -110,14 +104,8 @@ export default function SettingsPage() {
     }
     const reader = new FileReader();
     reader.onload = (ev) => {
-      const result = ev.target?.result as string;
-      if (type === "wheel") {
-        setWheelPreview(result);
-        wheelFileName.current = file.name;
-      } else {
-        setAdminPreview(result);
-        adminFileName.current = file.name;
-      }
+      setAdminPreview(ev.target?.result as string);
+      adminFileName.current = file.name;
     };
     reader.readAsDataURL(file);
   };
@@ -135,7 +123,6 @@ export default function SettingsPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           id: settings.id,
-          wheelLogoUrl: wheelPreview || "",
           adminLogoUrl: adminPreview || "",
         }),
         credentials: "include",
@@ -156,14 +143,9 @@ export default function SettingsPage() {
     }
   };
 
-  const handleRemove = (type: "wheel" | "admin") => {
-    if (type === "wheel") {
-      setWheelPreview(null);
-      wheelFileName.current = "";
-    } else {
-      setAdminPreview(null);
-      adminFileName.current = "";
-    }
+  const handleRemove = (type: "admin") => {
+    setAdminPreview(null);
+    adminFileName.current = "";
   };
 
   if (isLoading) {
@@ -214,92 +196,6 @@ export default function SettingsPage() {
         }}
       >
         <div style={{ display: "flex", gap: "24px", flexWrap: "wrap" }}>
-          {/* Wheel Logo */}
-          <div style={{ flex: "1 1 260px", maxWidth: "600px" }}>
-            <div style={{ display: "flex", alignItems: "center", gap: "10px", marginBottom: "16px" }}>
-              <div
-                style={{
-                  width: "36px",
-                  height: "36px",
-                  borderRadius: "10px",
-                  background: "rgba(124, 77, 241, 0.06)",
-                  border: "1px solid rgba(124, 77, 241, 0.16)",
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                }}
-              >
-                <Atom style={{ width: 17, height: 17, color: "#7C4DF1" }} />
-              </div>
-              <div>
-                <p style={{ fontSize: "14px", fontWeight: 650, color: "#1A1D27", lineHeight: 1.3 }}>Wheel Logo</p>
-                <p style={{ fontSize: "11px", color: "#8A8FA3" }}>Center of the wheel</p>
-              </div>
-            </div>
-
-            <div style={{ marginBottom: "16px" }}>
-              <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
-                <UploadButton onChange={(e) => handleFileChange(e, "wheel")} />
-                {wheelPreview && (
-                  <span style={{ fontSize: "12.5px", color: "#10B981", fontWeight: 600, display: "inline-flex", alignItems: "center", gap: "4px" }}>
-                    ✓ Image selected
-                  </span>
-                )}
-              </div>
-              <p style={{ fontSize: "11.5px", color: "#8A8FA3", marginTop: "10px" }}>
-                PNG, JPG, or WebP. Recommended 200×200px. Max 2MB.
-              </p>
-            </div>
-
-            {wheelPreview && (
-              <div>
-                <div
-                  style={{
-                    width: "80px",
-                    height: "80px",
-                    borderRadius: "50%",
-                    border: "3px solid #7C4DF1",
-                    overflow: "hidden",
-                    background: "#F5F6FA",
-                    display: "flex",
-                    alignItems: "center",
-                    justifyContent: "center",
-                    marginBottom: "10px",
-                  }}
-                >
-                  <img
-                    src={wheelPreview}
-                    alt="Wheel Logo preview"
-                    style={{ width: "100%", height: "100%", objectFit: "contain" }}
-                    onError={() => setWheelPreview(null)}
-                  />
-                </div>
-                <button
-                  onClick={() => handleRemove("wheel")}
-                  style={{
-                    display: "inline-flex",
-                    alignItems: "center",
-                    gap: "6px",
-                    padding: "7px 13px",
-                    background: "transparent",
-                    color: "#DC2626",
-                    border: "1px solid #FDD9D9",
-                    borderRadius: "8px",
-                    fontSize: "12.5px",
-                    fontWeight: 600,
-                    cursor: "pointer",
-                    transition: "all 0.2s ease",
-                  }}
-                  onMouseEnter={(e) => { e.currentTarget.style.background = "#FEF2F2"; }}
-                  onMouseLeave={(e) => { e.currentTarget.style.background = "transparent"; }}
-                >
-                  <X style={{ width: 13, height: 13 }} />
-                  Remove Logo
-                </button>
-              </div>
-            )}
-          </div>
-
           {/* Admin Panel Logo */}
           <div style={{ flex: "1 1 260px", maxWidth: "600px" }}>
             <div style={{ display: "flex", alignItems: "center", gap: "10px", marginBottom: "16px" }}>
