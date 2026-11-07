@@ -266,16 +266,6 @@ export default function PromotionGamePage({
         </div>
       </header>
 
-      {/* Promotion banner */}
-      <div className="relative z-10 px-4 pt-1 pb-2 text-center">
-        <h1 className="text-lg sm:text-2xl font-black text-transparent bg-clip-text bg-gradient-to-r from-yellow-400 via-amber-300 to-yellow-500 drop-shadow-[0_2px_12px_rgba(250,204,21,0.35)]">
-          🎉 {promotion.title}
-        </h1>
-        {promotion.description && (
-          <p className="mt-1 text-xs sm:text-sm text-white/60 max-w-md mx-auto">{promotion.description}</p>
-        )}
-      </div>
-
       {/* Main Wheel Area */}
       <main className="relative z-10 flex-1 flex flex-col items-center justify-center px-4 py-6">
         {/* Glow ring behind the wheel */}
