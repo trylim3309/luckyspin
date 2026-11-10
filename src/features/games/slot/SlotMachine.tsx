@@ -29,7 +29,7 @@ interface SlotMachineProps {
 }
 
 const ROWS = 3;
-const COLS = 5;
+const COLS = 3;
 const PAYLINE_ROW = 1; // middle row wins
 
 export function SlotMachine({ prizes, isSpinning, targetPrizeId, isWin, onSpinEnd, logoUrl, spinsLeft, onSpinTrigger }: SlotMachineProps) {
@@ -38,7 +38,7 @@ export function SlotMachine({ prizes, isSpinning, targetPrizeId, isWin, onSpinEn
     const update = () => {
       const vw = window.innerWidth;
       const vh = window.innerHeight;
-      const max = Math.min(vw - 20, vh * 0.74, 600);
+      const max = Math.min(vw - 20, vh * 0.62, 470);
       setMachineW(Math.max(300, max));
     };
     update();
@@ -257,7 +257,7 @@ export function SlotMachine({ prizes, isSpinning, targetPrizeId, isWin, onSpinEn
               aria-hidden
               className="absolute z-10"
               style={{
-                left: `calc(10px + ${(i + 1) * cellW + i * 4}px - 2px)`,
+                left: `calc(10px + ${(i + 1) * (cellW + 10)}px - 2px)`,
                 top: 6,
                 width: Math.max(6, cellW * 0.09),
                 height: `calc(100% - 12px)`,
