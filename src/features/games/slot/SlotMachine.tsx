@@ -44,7 +44,6 @@ export function SlotMachine({ prizes, isSpinning, targetPrizeId, isWin, onSpinEn
   // offset = index of the TOP cell in the rendered strip; payline = offset + 1
   const [offsets, setOffsets] = useState<[number, number, number]>([0, 0, 0]);
   const [landed, setLanded] = useState<[boolean, boolean, boolean]>([false, false, false]);
-  const [paylineFlash, setPaylineFlash] = useState(false);
   const spinToken = useRef(0);
   const spinCount = useRef(0);
   const audioRef = useRef<AudioContext | null>(null);
@@ -117,11 +116,8 @@ export function SlotMachine({ prizes, isSpinning, targetPrizeId, isWin, onSpinEn
             return next;
           });
           tick(320 + reel * 120, 0.07, 0.09);
-          if (reel === 2) {
-            // final reel — celebrate on the payline
-            if (isWin) winJingle();
-            setPaylineFlash(true);
-            window.setTimeout(() => setPaylineFlash(false), 900);
+          if (reel === 2 && isWin) {
+            winJingle();
           }
         }, DURATIONS[reel] * 1000),
       );
@@ -184,22 +180,6 @@ export function SlotMachine({ prizes, isSpinning, targetPrizeId, isWin, onSpinEn
               landedAnim={landed[reel] && spinCount.current > 0}
             />
           ))}
-        </div>
-
-        {/* Payline — flashes when the final reel lands */}
-        <div
-          className="mt-2 sm:mt-3 w-full rounded-full border py-2 text-center transition-colors duration-300"
-          style={{
-            borderColor: paylineFlash ? "#FDE68A" : "#8A4A0B",
-            background: paylineFlash
-              ? "rgba(253,224,71,0.45)"
-              : "linear-gradient(180deg, #FFF3B0 0%, #F5B719 100%)",
-            boxShadow: paylineFlash ? "0 0 30px rgba(253,224,71,0.8)" : "inset 0 2px 5px rgba(255,244,205,0.7)",
-          }}
-        >
-          <span className="text-[11px] sm:text-xs font-black tracking-widest" style={{ color: paylineFlash ? "#FFF7D6" : "#5A2B04" }}>
-            <span className="text-emerald-400">◀</span> {paylineFlash ? "JACKPOT LINE!" : "PAYLINE"} <span className="text-emerald-400">▶</span>
-          </span>
         </div>
       </div>
     </div>
