@@ -279,52 +279,21 @@ export function Wheel3D({ prizes, onSpinStart, onSpinEnd, isSpinning = false, on
         ctx.stroke();
       });
 
-      // (4) PRIZE ART — shown as itself: upright rounded card on each slice
-      // (no circle crop, no fade bubble)
+      // (4) PRIZE ART — drawn as-is: no card, no background, no border,
+      // no shadow — the image exactly as uploaded, centered on the slice
       displayPrizes.forEach((prize, i) => {
         const midAngle = ((i * segmentAngle) - 90 + segmentAngle / 2) * (Math.PI / 180);
         const bx = Math.cos(midAngle) * R * 0.65;
         const by = Math.sin(midAngle) * R * 0.65;
-        const box = R * 0.38;      // card edge
-        const corner = box * 0.22; // rounded corners → ticket look
+        const box = R * 0.4; // max fit box
 
-        if (prize.imgEl && prize.imgEl.complete) {
+        if (prize.imgEl && ((prize.imgEl as HTMLImageElement).complete ?? true)) {
           const img = prize.imgEl;
-          const cardPath = () => {
-            ctx.beginPath();
-            ctx.moveTo(bx - box / 2 + corner, by - box / 2);
-            ctx.arcTo(bx + box / 2, by - box / 2, bx + box / 2, by + box / 2, corner);
-            ctx.arcTo(bx + box / 2, by + box / 2, bx - box / 2, by + box / 2, corner);
-            ctx.arcTo(bx - box / 2, by + box / 2, bx - box / 2, by - box / 2, corner);
-            ctx.arcTo(bx - box / 2, by - box / 2, bx + box / 2, by - box / 2, corner);
-            ctx.closePath();
-          };
-
-          // drop shadow under the card
-          ctx.save();
-          cardPath();
-          ctx.shadowColor = "rgba(0,0,0,0.35)";
-          ctx.shadowBlur = 10;
-          ctx.shadowOffsetY = 5;
-          ctx.fillStyle = "#fff";
-          ctx.fill();
-          ctx.restore();
-
-          // art cover-fills the card
-          ctx.save();
-          cardPath();
-          ctx.clip();
-          const scale = Math.max(box / img.width, box / img.height);
+          // contain-fit: the whole image, never cropped
+          const scale = Math.min(box / img.width, box / img.height);
           const w = img.width * scale;
           const h = img.height * scale;
           ctx.drawImage(img, bx - w / 2, by - h / 2, w, h);
-          ctx.restore();
-
-          // thin gold trim
-          cardPath();
-          ctx.strokeStyle = "rgba(246,199,87,0.8)";
-          ctx.lineWidth = Math.max(2, SIZE * 0.007);
-          ctx.stroke();
         } else {
           ctx.font = `${SIZE * 0.115}px sans-serif`;
           ctx.textAlign = "center";
