@@ -72,6 +72,7 @@ export function Wheel3D({ prizes, onSpinStart, onSpinEnd, isSpinning = false, on
   const [pointerKick, setPointerKick] = useState(0);
   const [muted, setMuted] = useState(false);
   const [wheelSize, setWheelSize] = useState(480);
+  const [logoImage, setLogoImage] = useState<HTMLImageElement | null>(null);
   const currentRotationRef = useRef<number>(0);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const targetSegmentRef = useRef<number | undefined>(targetSegment);
@@ -108,6 +109,19 @@ export function Wheel3D({ prizes, onSpinStart, onSpinEnd, isSpinning = false, on
     targetSegmentRef.current = targetSegment;
     targetPrizeIdRef.current = targetPrizeId;
   }, [targetSegment, targetPrizeId]);
+
+  // Load the wheel-center logo
+  useEffect(() => {
+    const url = wheelLogoUrl;
+    if (!url) { setLogoImage(null); return; }
+    let alive = true;
+    const img = new Image();
+    img.crossOrigin = "anonymous";
+    img.onload = () => { if (alive) setLogoImage(img); };
+    img.onerror = () => { if (alive) setLogoImage(null); };
+    img.src = url;
+    return () => { alive = false; };
+  }, [wheelLogoUrl]);
 
   // Exactly seven segments — the Lucky Spin pool holds seven active prizes
   // (admin contract); extras never render so pointer↔prize math stays exact.
@@ -373,34 +387,23 @@ export function Wheel3D({ prizes, onSpinStart, onSpinEnd, isSpinning = false, on
       ctx.lineWidth = SIZE * 0.008;
       ctx.stroke();
 
-      const spikes = 5;
-      const starOuter = hubR * 0.6;
-      const starInner = starOuter * 0.5;
-      const pts = [];
-      for (let k = 0; k < spikes * 2; k++) {
-        const rad = k % 2 === 0 ? starOuter : starInner;
-        const a = ((k * Math.PI) / spikes) - Math.PI / 2;
-        pts.push([Math.cos(a) * rad, Math.sin(a) * rad]);
+      if (logoImage && logoImage.complete && logoImage.naturalWidth > 0) {
+        const lr = hubR * 0.72;
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(0, 0, lr, 0, Math.PI * 2);
+        ctx.clip();
+        const scale = Math.max((lr * 2) / logoImage.naturalWidth, (lr * 2) / logoImage.naturalHeight);
+        const w = logoImage.naturalWidth * scale;
+        const h = logoImage.naturalHeight * scale;
+        ctx.drawImage(logoImage, -w / 2, -h / 2, w, h);
+        ctx.restore();
+        ctx.beginPath();
+        ctx.arc(0, 0, lr, 0, Math.PI * 2);
+        ctx.strokeStyle = "rgba(255,244,205,0.55)";
+        ctx.lineWidth = SIZE * 0.005;
+        ctx.stroke();
       }
-      ctx.beginPath();
-      pts.forEach(([x, y], idx) => {
-        const X = x + 3, Y = y + 5;
-        if (idx === 0) ctx.moveTo(X, Y); else ctx.lineTo(X, Y);
-      });
-      ctx.closePath();
-      ctx.fillStyle = "rgba(122,66,6,0.85)";
-      ctx.fill();
-      ctx.beginPath();
-      pts.forEach(([x, y], idx) => {
-        if (idx === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
-      });
-      ctx.closePath();
-      const emboss = ctx.createLinearGradient(0, -starOuter, 0, starOuter);
-      emboss.addColorStop(0, "#FFF3B0");
-      emboss.addColorStop(0.45, "#F3B719");
-      emboss.addColorStop(1, "#9A5E06");
-      ctx.fillStyle = emboss;
-      ctx.fill();
       ctx.strokeStyle = "rgba(255,244,205,0.9)";
       ctx.lineWidth = SIZE * 0.006;
       ctx.stroke();
@@ -433,7 +436,7 @@ export function Wheel3D({ prizes, onSpinStart, onSpinEnd, isSpinning = false, on
       ctx.restore();
 
     });
-  }, [rotation, displayPrizes, segmentAngle]);
+  }, [rotation, displayPrizes, segmentAngle, logoImage]);
 
   // ── Spin engine (unchanged math; premium timing) ──
   useEffect(() => {
