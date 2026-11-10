@@ -204,7 +204,32 @@ export default function SlotPromotionPage({
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-purple-950 via-indigo-950 to-slate-900 relative overflow-hidden flex flex-col">
+    <div className="min-h-screen relative overflow-hidden flex flex-col text-white" style={{ background: "linear-gradient(180deg, #241606 0%, #4A2E08 34%, #6B3A08 58%, #2A1804 100%)" }}>
+      <style>{`
+        @keyframes rayspin { from { transform: translate(-50%, -50%) rotate(0deg); } to { transform: translate(-50%, -50%) rotate(360deg); } }
+        @keyframes bokeh { 0%,100% { opacity: 0.25; transform: scale(0.9) translateY(0); } 50% { opacity: 0.55; transform: scale(1.08) translateY(-8px); } }
+        @keyframes tw { 0%,100% { opacity: 0.15; transform: scale(0.8); } 50% { opacity: 0.9; transform: scale(1.15); } }
+        @media (prefers-reduced-motion: reduce) { [style*="rayspin"], [style*="bokeh"], [style*="tw"] { animation: none !important; } }
+      `}</style>
+      {/* Golden casino stage */}
+      <div aria-hidden className="pointer-events-none absolute left-1/2 top-[30%] h-[60vh] w-[100vw] -translate-x-1/2 rounded-full blur-3xl"
+        style={{ background: "radial-gradient(ellipse, rgba(255,208,100,0.4) 0%, rgba(245,194,66,0.18) 45%, transparent 70%)" }} />
+      <div aria-hidden className="pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full"
+        style={{ width: "150vmax", height: "150vmax", border: "3px solid rgba(255,244,205,0.3)", borderColor: "rgba(255,244,205,0.35) transparent transparent rgba(255,244,205,0.2)", transform: "translate(-50%, -50%) rotate(20deg)", animation: "rayspin 100s linear infinite reverse", WebkitMaskImage: "radial-gradient(circle, black 28%, transparent 58%)", maskImage: "radial-gradient(circle, black 28%, transparent 58%)" }} />
+      <div aria-hidden className="pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full"
+        style={{ width: "115vmax", height: "115vmax", border: "2px solid rgba(253,224,71,0.3)", borderColor: "transparent rgba(253,224,71,0.35) transparent transparent", transform: "translate(-50%, -50%) rotate(130deg)", animation: "rayspin 130s linear infinite", WebkitMaskImage: "radial-gradient(circle, black 25%, transparent 55%)", maskImage: "radial-gradient(circle, black 25%, transparent 55%)" }} />
+      <span aria-hidden className="pointer-events-none absolute rounded-full" style={{ left: "10%", top: "20%", width: 42, height: 42, background: "radial-gradient(circle at 32% 30%, #FFE9A8 0%, #B45309 60%, transparent 80%)", opacity: 0.5, filter: "blur(4px)", animation: "bokeh 6s ease-in-out infinite" }} />
+      <span aria-hidden className="pointer-events-none absolute rounded-full" style={{ right: "9%", top: "28%", width: 30, height: 30, background: "radial-gradient(circle at 32% 30%, #FFF3B0 0%, #D89A1E 60%, transparent 80%)", opacity: 0.45, filter: "blur(4px)", animation: "bokeh 7s 0.7s ease-in-out infinite" }} />
+      <span aria-hidden className="pointer-events-none absolute rounded-full" style={{ left: "18%", bottom: "14%", width: 28, height: 28, background: "radial-gradient(circle at 32% 30%, #FFD87A 0%, #C2410C 60%, transparent 80%)", opacity: 0.45, filter: "blur(4px)", animation: "bokeh 7.5s 1.3s ease-in-out infinite" }} />
+      <span aria-hidden className="pointer-events-none absolute rounded-full" style={{ right: "17%", bottom: "8%", width: 36, height: 36, background: "radial-gradient(circle at 32% 30%, #FFE9A8 0%, #F59E0B 60%, transparent 80%)", opacity: 0.42, filter: "blur(5px)", animation: "bokeh 6.8s 2s ease-in-out infinite" }} />
+      <span aria-hidden className="absolute rounded-full bg-amber-100" style={{ left: "6%", top: "58%", width: 3, height: 3, opacity: 0.8, animation: "tw 2.8s ease-in-out infinite" }} />
+      <span aria-hidden className="absolute rounded-full bg-amber-200" style={{ right: "6%", top: "14%", width: 3, height: 3, opacity: 0.7, animation: "tw 3.3s 0.5s ease-in-out infinite" }} />
+      <span aria-hidden className="absolute rounded-full bg-white" style={{ right: "25%", bottom: "32%", width: 2, height: 2, opacity: 0.6, animation: "tw 3s 1s ease-in-out infinite" }} />
+      <span aria-hidden className="absolute rounded-full bg-amber-50" style={{ left: "34%", top: "5%", width: 2, height: 2, opacity: 0.6, animation: "tw 2.4s 1.4s ease-in-out infinite" }} />
+      <div aria-hidden className="pointer-events-none absolute left-1/2 bottom-[4%] h-44 w-[130vw] max-w-none -translate-x-1/2 rounded-full blur-3xl"
+        style={{ background: "radial-gradient(ellipse, rgba(253,224,71,0.3) 0%, rgba(196,30,60,0.12) 48%, transparent 72%)" }} />
+      <div aria-hidden className="pointer-events-none absolute inset-0" style={{ background: "radial-gradient(ellipse at center, transparent 40%, rgba(24,12,2,0.82) 100%)" }} />
+
       {/* Header — Games button left, player pill right */}
       <header className="relative z-50 py-2.5 px-3 sm:py-3 sm:px-4">
         <div className="mx-auto flex max-w-lg items-center justify-between gap-2">
