@@ -175,7 +175,7 @@ export default function UsersPage() {
   const askLogout = (user: User) => {
     toast.info(`Log out ${user.firstName}?`, {
       description: "The player will be signed out on their next click in the game.",
-      duration: 6000,
+      duration: 5000,
       action: { label: "Confirm", onClick: () => void handleLogout(user) },
     });
   };
