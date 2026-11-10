@@ -686,19 +686,17 @@ export function Wheel3D({ prizes, onSpinStart, onSpinEnd, isSpinning = false, on
             filter: "drop-shadow(0 22px 46px rgba(0,0,0,0.6))",
           }}
         />
-      </div>
-
-      {/* Fixed pointer — red shield inside gold rim, single nested group */}
-      <div
-        className="absolute z-30"
-        style={{
-          top: -6,
-          left: "50%",
-          width: 50,
-          height: 58,
-          transform: "translateX(-50%)",
-        }}
-      >
+        {/* Fixed pointer — rides on the wheel's top edge, scales with it */}
+        <div
+          className="absolute z-30"
+          style={{
+            top: 16,
+            left: "50%",
+            width: 50,
+            height: 58,
+            transform: "translateX(-50%)",
+          }}
+        >
         <div
           key={pointerKick}
           style={{
@@ -743,6 +741,8 @@ export function Wheel3D({ prizes, onSpinStart, onSpinEnd, isSpinning = false, on
             }}
           />
         </div>
+      </div>
+
       </div>
 
       {showSparkles && !reducedMotion && (
