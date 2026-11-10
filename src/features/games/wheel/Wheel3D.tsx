@@ -690,7 +690,7 @@ export function Wheel3D({ prizes, onSpinStart, onSpinEnd, isSpinning = false, on
         <div
           className="absolute z-30"
           style={{
-            top: 16,
+            top: 30,
             left: "50%",
             width: 50,
             height: 58,
