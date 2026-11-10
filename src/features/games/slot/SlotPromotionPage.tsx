@@ -129,6 +129,8 @@ export default function SlotPromotionPage({
 
       if (data.error || !data.success) {
         if (data.error === "Not authenticated") window.location.href = loginPath;
+        else if (data.error.includes("another team"))
+          setLastResult({ prize: null, isWin: false, message: "🎮 This game belongs to another team — check the Games hub for yours." });
         else alert(data.error || "Spin failed. Please try again.");
         return;
       }
