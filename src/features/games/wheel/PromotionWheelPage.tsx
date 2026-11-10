@@ -200,14 +200,10 @@ export default function PromotionGamePage({
         @keyframes bokeh    { 0%,100% { opacity: 0.25; transform: scale(0.92); } 50% { opacity: 0.6; transform: scale(1.08); } }
         @keyframes tw       { 0%,100% { opacity: 0.15; transform: scale(0.8); } 50% { opacity: 0.95; transform: scale(1.2); } }
         @keyframes btnglow  { 0%,100% { box-shadow: 0 6px 0 #05317E, 0 0 22px rgba(15,92,236,0.5); } 50% { box-shadow: 0 6px 0 #05317E, 0 0 46px rgba(77,148,255,0.85), 0 0 100px rgba(15,92,236,0.3); } }
-        @keyframes btnidle  { 0%,100% { transform: translateY(0) scale(1); } 50% { transform: translateY(-4px) scale(1.04); } }
-        @keyframes btnroll  { 0%,100% { transform: scale(0.985); } 50% { transform: scale(1.02); } }
-        @keyframes iconspin { to { transform: rotate(360deg); } }
-        @keyframes iconwiggle { 0%,100% { transform: rotate(-7deg) scale(1); } 50% { transform: rotate(7deg) scale(1.16); } }
-        @keyframes orbitspin { to { transform: rotate(360deg); } }
+        @keyframes btnroll  { 0%,100% { transform: scale(0.99); } 50% { transform: scale(1.012); } }
         @keyframes shimmer  { 0% { transform: translateX(-130%); } 55%,100% { transform: translateX(360%); } }
         @keyframes popin    { 0% { transform: scale(0.6); opacity: 0; } 70% { transform: scale(1.08); } 100% { transform: scale(1); opacity: 1; } }
-        @media (prefers-reduced-motion: reduce) { [style*="rayspin"], [style*="bokeh"], [style*="tw"], [style*="btnglow"], [style*="shimmer"], [style*="btnidle"], [style*="btnroll"], [style*="iconspin"], [style*="iconwiggle"], [style*="orbitspin"] { animation: none !important; } }
+        @media (prefers-reduced-motion: reduce) { [style*="rayspin"], [style*="bokeh"], [style*="tw"], [style*="btnglow"], [style*="shimmer"], [style*="btnroll"] { animation: none !important; } }
       `}</style>
 
       {/* ── Royal-blue casino stage (reference style) ────────────────── */}
@@ -331,48 +327,22 @@ export default function PromotionGamePage({
         </div>
 
         <div className="relative mt-2 sm:mt-3">
-          {/* orbiting sparkles */}
-          {!isSpinning && remainingSpins !== 0 && (
-            <span aria-hidden className="pointer-events-none absolute -inset-3 z-10" style={{ animation: "orbitspin 2.8s linear infinite" }}>
-              <span className="absolute left-1/2 -top-2 text-base drop-shadow">✨</span>
-              <span className="absolute left-1/2 -bottom-2 text-sm drop-shadow">🌟</span>
-            </span>
-          )}
-
         <button
           className="relative overflow-hidden px-12 sm:px-24 py-3.5 sm:py-5 text-white text-xl sm:text-2xl font-black rounded-full transition-all duration-200 hover:scale-[1.06] active:scale-[0.92] disabled:opacity-50 disabled:hover:scale-100 disabled:cursor-not-allowed tracking-wide"
           style={{
             background: "linear-gradient(135deg, #4D94FF 0%, #0f5cec 52%, #0842A8 100%)",
             boxShadow: "0 6px 0 #05317E, 0 14px 34px -6px rgba(15,92,236,0.6)",
-            animation:
-              isSpinning
-                ? "btnroll 0.5s ease-in-out infinite"
-                : remainingSpins === 0
-                  ? undefined
-                  : "btnidle 2.2s ease-in-out infinite, btnglow 2.4s ease-in-out infinite",
+            animation: isSpinning ? "btnroll 0.6s ease-in-out infinite" : remainingSpins === 0 ? undefined : "btnglow 2.6s ease-in-out infinite",
           }}
           onClick={handleSpin}
           disabled={isSpinning || remainingSpins === 0}
         >
-          {remainingSpins !== 0 && !isSpinning && (
-            <span
-              aria-hidden
-              className="pointer-events-none absolute inset-y-0 -left-1/3 w-1/4 bg-gradient-to-r from-transparent via-white/60 to-transparent"
-              style={{ animation: "shimmer 3s ease-in-out infinite" }}
-            />
-          )}
           {isSpinning ? (
-            <span className="flex items-center gap-3">
-              <span className="inline-block text-2xl" style={{ animation: "iconspin 0.7s linear infinite" }}>🎰</span>
-              SPINNING…
-            </span>
+            "SPINNING…"
           ) : remainingSpins === 0 ? (
             "NO SPINS LEFT 😢"
           ) : (
-            <span className="flex items-center gap-2.5">
-              <span className="inline-block text-2xl" style={{ animation: "iconwiggle 1.1s ease-in-out infinite" }}>🎰</span>
-              SPIN NOW!
-            </span>
+            "SPIN NOW!"
           )}
         </button>
         </div>
