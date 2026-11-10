@@ -1,19 +1,25 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { readPlayerSession, verifyEpoch } from "@/lib/player-session";
 import { readAnyPlayerId, readPlayerIdForTeam } from "@/lib/player-session";
 
 export async function GET(req: NextRequest) {
   try {
     const promotionSlug = req.nextUrl.searchParams.get("promotion");
     let userId: string | null = null;
+    let tokenEpoch: number | null = null;
     if (promotionSlug) {
       const promoTeam = await prisma.promotion.findUnique({
         where: { slug: promotionSlug },
         select: { team: true },
       });
-      userId = readPlayerIdForTeam(req.cookies, promoTeam?.team);
+      const scoped = readPlayerSession(req.cookies, promoTeam?.team);
+      if (scoped) { userId = scoped.userId; tokenEpoch = scoped.tokenEpoch; }
     }
-    if (!userId) userId = readAnyPlayerId(req.cookies);
+    if (!userId) {
+      const any = readPlayerSession(req.cookies, null);
+      if (any) { userId = any.userId; tokenEpoch = any.tokenEpoch; }
+    }
     if (!userId) {
       return NextResponse.json({ error: "Not authenticated" }, { status: 401 });
     }
@@ -46,10 +52,15 @@ export async function GET(req: NextRequest) {
         : Promise.resolve(null),
       prisma.user.findUnique({
         where: { id: userId },
-        select: { totalSpins: true },
+        select: { totalSpins: true, sessionEpoch: true },
       }),
       prisma.spinResult.count({ where: { userId } }),
     ]);
+
+    // stale session (admin logout / newer login) → not authenticated
+    if (user && !verifyEpoch(tokenEpoch, user.sessionEpoch)) {
+      return NextResponse.json({ error: "Not authenticated" }, { status: 401 });
+    }
 
     const condition = promoCondition || legacyCondition;
 

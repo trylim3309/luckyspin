@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { readAnyPlayerId, readPlayerIdForTeam } from "@/lib/player-session";
+import { readPlayerSession, readAnyPlayerId, verifyEpoch } from "@/lib/player-session";
 import { calculateSpinResult } from "@/lib/spin-algorithm";
 import { broadcast, REALTIME_EVENTS } from "@/lib/realtime";
 
@@ -9,16 +9,28 @@ export async function POST(req: NextRequest) {
     const body = await req.json().catch(() => ({}));
     const promotionSlug: string | undefined = typeof body?.promotionSlug === "string" ? body.promotionSlug : undefined;
 
-    // Multi-session: prefer the target promotion's team session
+    // Multi-session: prefer the target promotion's team session and verify
+    // its epoch (admin logouts / newer logins anywhere invalidate old cookies)
     let userId: string | null = null;
+    let tokenEpoch: number | null = null;
     if (promotionSlug) {
       const promoTeam = await prisma.promotion.findUnique({
         where: { slug: promotionSlug },
         select: { team: true },
       });
-      userId = readPlayerIdForTeam(req.cookies, promoTeam?.team);
+      const scoped = readPlayerSession(req.cookies, promoTeam?.team);
+      if (scoped) {
+        userId = scoped.userId;
+        tokenEpoch = scoped.tokenEpoch;
+      }
     }
-    if (!userId) userId = readAnyPlayerId(req.cookies);
+    if (!userId) {
+      const any = readPlayerSession(req.cookies, null);
+      if (any) {
+        userId = any.userId;
+        tokenEpoch = any.tokenEpoch;
+      }
+    }
     if (!userId) {
       return NextResponse.json({ error: "Not authenticated" }, { status: 401 });
     }
@@ -29,9 +41,11 @@ export async function POST(req: NextRequest) {
     if (!user) {
       return NextResponse.json({ error: "User not found" }, { status: 404 });
     }
-
     if (user.isBlocked) {
       return NextResponse.json({ error: "User blocked" }, { status: 403 });
+    }
+    if (!verifyEpoch(tokenEpoch, user.sessionEpoch)) {
+      return NextResponse.json({ error: "Session expired — please log in again" }, { status: 401 });
     }
 
     // Resolve the promotion being played (team games are per-team)

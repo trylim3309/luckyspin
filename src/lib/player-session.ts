@@ -1,10 +1,13 @@
 import type { NextResponse } from "next/server";
 
 /**
- * Per-team player sessions: every team's game is effectively its own site
- * with its own session cookies, so one browser can hold several team
- * accounts at once (e.g. agents testing all three games, or a player
- * belonging to several teams' outreach lists).
+ * Per-team player sessions with SERVER-SIDE invalidation:
+ * every team's game is effectively its own site with its own session
+ * cookies, so one browser can hold several team accounts at once.
+ *
+ * Session tokens carry an EPOCH suffix ("uuid:epoch"). Each login bumps the
+ * user's sessionEpoch, and admin "logout user" bumps it too — a cookie whose
+ * epoch no longer matches the DB is dead on the player's next request.
  *
  * Names: spin_user_id_<team> / spin_session_token_<team> (lowercase team).
  * The original spin_user_id / spin_session_tokens remain as LEGACY fallbacks:
@@ -29,56 +32,93 @@ const COOKIE_OPTS = {
 export const playerIdCookie = (team: string) => `spin_user_id_${team.toLowerCase()}`;
 export const sessionTokenCookie = (team: string) => `spin_session_token_${team.toLowerCase()}`;
 
+/** "<uuid>:<epoch>" → epoch (null = a pre-epoch session cookie). */
+export function parseSessionTokenEpoch(value: string | undefined | null): number | null {
+  if (!value) return null;
+  const sep = value.lastIndexOf(":");
+  if (sep === -1) return null; // pre-epoch cookie
+  const epoch = Number(value.slice(sep + 1));
+  return Number.isNaN(epoch) ? null : epoch;
+}
+
+/** A cookie epoch matches when equal; pre-epoch cookies only match epoch 0. */
+export function verifyEpoch(tokenEpoch: number | null, userEpoch: number | null): boolean {
+  const expected = userEpoch ?? 0;
+  return tokenEpoch === null ? expected === 0 : tokenEpoch === expected;
+}
+
+interface CookieSource {
+  get: (name: string) => { value: string } | undefined;
+}
+
+/** Read the player id + token epoch for ONE team (team cookie, legacy fallback). */
+export function readPlayerSession(
+  source: CookieSource,
+  team: string | null | undefined,
+): { userId: string; tokenEpoch: number | null; teamFromCookie: string | null } | null {
+  const scopes: Array<[string, string, string]> = [];
+  if (team) scopes.push([playerIdCookie(team), sessionTokenCookie(team), team]);
+  scopes.push([LEGACY_ID, LEGACY_TOKEN, ""]);
+  for (const [idName, tokName, teamFromCookie] of scopes) {
+    const id = source.get(idName)?.value;
+    if (id) {
+      return {
+        userId: id,
+        tokenEpoch: parseSessionTokenEpoch(source.get(tokName)?.value),
+        teamFromCookie: teamFromCookie || null,
+      };
+    }
+  }
+  return null;
+}
+
 /** Read the player id for ONE team (team cookie first, legacy fallback). */
 export function readPlayerIdForTeam(
-  source: { get: (name: string) => { value: string } | undefined },
+  source: CookieSource,
   team: string | null | undefined,
 ): string | null {
-  if (team) {
-    const scoped = source.get(playerIdCookie(team))?.value;
-    if (scoped) return scoped;
-  }
-  return source.get(LEGACY_ID)?.value ?? null;
+  return readPlayerSession(source, team)?.userId ?? null;
 }
 
 /** First player session found across every team scope (+ legacy). */
-export function readAnyPlayerId(
-  source: { get: (name: string) => { value: string } | undefined },
-): string | null {
-  for (const team of PLAYER_TEAMS) {
-    const scoped = source.get(playerIdCookie(team))?.value;
-    if (scoped) return scoped;
-  }
-  return source.get(LEGACY_ID)?.value ?? null;
+export function readAnyPlayerId(source: CookieSource): string | null {
+  return readPlayerSession(source, null)?.userId ?? null;
 }
 
 /** All distinct player ids currently signed in (one per team scope). */
 export function readAllPlayerIds(
-  source: { get: (name: string) => { value: string } | undefined },
-): string[] {
-  const ids: string[] = [];
+  source: CookieSource,
+): Array<{ userId: string; tokenEpoch: number | null }> {
+  const out: Array<{ userId: string; tokenEpoch: number | null }> = [];
   for (const team of PLAYER_TEAMS) {
     const id = source.get(playerIdCookie(team))?.value;
-    if (id && !ids.includes(id)) ids.push(id);
+    if (id) {
+      const tokenEpoch = parseSessionTokenEpoch(source.get(sessionTokenCookie(team))?.value);
+      if (!out.some((x) => x.userId === id)) out.push({ userId: id, tokenEpoch });
+    }
   }
-  const legacy = source.get(LEGACY_ID)?.value;
-  if (legacy && !ids.includes(legacy)) ids.push(legacy);
-  return ids;
+  const legacyId = source.get(LEGACY_ID)?.value;
+  if (legacyId && !out.some((x) => x.userId === legacyId)) {
+    out.push({ userId: legacyId, tokenEpoch: parseSessionTokenEpoch(source.get(LEGACY_TOKEN)?.value) });
+  }
+  return out;
 }
 
 /**
- * Write this team's session without touching other teams' sessions —
- * plus the legacy pair so older readers keep working.
+ * Write this team's session (token carries the epoch) without touching other
+ * teams' sessions — plus the legacy pair so older readers keep working.
  */
 export function setPlayerSessionCookies(
   response: NextResponse,
   team: string,
   userId: string,
   token: string,
+  epoch: number,
 ): void {
-  response.cookies.set(sessionTokenCookie(team), token, COOKIE_OPTS);
+  const scopedToken = `${token}:${epoch}`;
+  response.cookies.set(sessionTokenCookie(team), scopedToken, { ...COOKIE_OPTS });
   response.cookies.set(playerIdCookie(team), userId, { ...COOKIE_OPTS });
-  response.cookies.set(LEGACY_TOKEN, token, { ...COOKIE_OPTS });
+  response.cookies.set(LEGACY_TOKEN, scopedToken, { ...COOKIE_OPTS });
   response.cookies.set(LEGACY_ID, userId, { ...COOKIE_OPTS });
 }
 

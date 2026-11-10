@@ -41,13 +41,14 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // Create session token
+    // Create session token; bump the epoch so any older cookie (including
+    // other devices) is dead on their next request
     const sessionToken = crypto.randomUUID();
-    const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000); // 7 days
 
-    await prisma.user.update({
+    const updated = await prisma.user.update({
       where: { id: user.id },
-      data: { updatedAt: new Date(), isOnline: true },
+      data: { updatedAt: new Date(), isOnline: true, sessionEpoch: { increment: 1 } },
+      select: { sessionEpoch: true },
     });
 
     // Land the player straight on their team's live game (SKY24 → the
@@ -79,7 +80,7 @@ export async function POST(request: NextRequest) {
       },
     });
 
-    setPlayerSessionCookies(response, user.team, user.id, sessionToken);
+    setPlayerSessionCookies(response, user.team, user.id, sessionToken, updated.sessionEpoch);
 
     return response;
   } catch (error) {

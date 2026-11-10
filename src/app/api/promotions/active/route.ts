@@ -1,19 +1,28 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { readAllPlayerIds } from "@/lib/player-session";
+import { readAllPlayerIds, verifyEpoch } from "@/lib/player-session";
 
 // Active lucky-game promotions for the logged-in player's team.
 export async function GET(req: NextRequest) {
   try {
-    const ids = readAllPlayerIds(req.cookies);
-    if (ids.length === 0) {
+    const scopes = readAllPlayerIds(req.cookies);
+    if (scopes.length === 0) {
       return NextResponse.json({ error: "Not authenticated" }, { status: 401 });
     }
 
     const users = await prisma.user.findMany({
-      where: { id: { in: ids }, isBlocked: false },
-      select: { id: true, team: true, username: true, firstName: true },
-    });
+      where: { id: { in: scopes.map((s) => s.userId) }, isBlocked: false },
+      select: { id: true, team: true, username: true, firstName: true, sessionEpoch: true },
+    })
+      // stale sessions (admin logouts / newer logins elsewhere) removed
+      .then((rows) =>
+        rows.filter((u) =>
+          verifyEpoch(
+            scopes.find((sc) => sc.userId === u.id)?.tokenEpoch ?? null,
+            u.sessionEpoch,
+          ),
+        ),
+      );
     if (users.length === 0) {
       return NextResponse.json({ error: "User not found" }, { status: 404 });
     }

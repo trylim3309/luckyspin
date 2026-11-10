@@ -52,7 +52,7 @@ export async function POST(request: NextRequest) {
     });
 
     // Set session cookies (scoped to this user's team)
-    setPlayerSessionCookies(response, user.team, user.id, crypto.randomUUID());
+    setPlayerSessionCookies(response, user.team, user.id, crypto.randomUUID(), user.sessionEpoch ?? 0);
 
     return response;
   } catch (error) {

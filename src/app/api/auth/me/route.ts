@@ -1,11 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { readAllPlayerIds, readAnyPlayerId } from "@/lib/player-session";
+import { readPlayerSession, verifyEpoch } from "@/lib/player-session";
 
 export async function GET(request: NextRequest) {
   try {
-    const userId = readAnyPlayerId(request.cookies);
-
+    const session = readPlayerSession(request.cookies, null);
+    const userId = session?.userId ?? null;
     if (!userId) {
       return NextResponse.json({ error: "Not authenticated" }, { status: 401 });
     }
@@ -23,11 +23,15 @@ export async function GET(request: NextRequest) {
         isBlocked: true,
         isOnline: true,
         team: true,
+        sessionEpoch: true,
       },
     });
 
     if (!user) {
       return NextResponse.json({ error: "User not found" }, { status: 404 });
+    }
+    if (!verifyEpoch(session?.tokenEpoch ?? null, user.sessionEpoch)) {
+      return NextResponse.json({ error: "Session expired — please log in again" }, { status: 401 });
     }
 
     if (user.isBlocked) {

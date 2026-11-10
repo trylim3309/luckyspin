@@ -46,7 +46,11 @@ export async function POST(req: NextRequest) {
 
     const user = await prisma.user.update({
       where: { id: userId },
-      data: { isOnline: false, updatedAt: new Date() },
+      data: {
+        isOnline: false,
+        sessionEpoch: { increment: 1 },
+        updatedAt: new Date(),
+      },
       select: { id: true, firstName: true, isOnline: true, team: true },
     });
 

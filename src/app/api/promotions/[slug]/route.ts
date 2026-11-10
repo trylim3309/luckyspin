@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { readPlayerIdForTeam } from "@/lib/player-session";
+import { readPlayerSession, verifyEpoch } from "@/lib/player-session";
 
 // Public game data for a lucky-game promotion: meta + its prize pool.
 // Access is checked against the logged-in player's team.
@@ -45,19 +45,26 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ slug
     }
 
     // Multi-session: the player identity is THIS promotion's team session
-    const userId = readPlayerIdForTeam(req.cookies, promotion.team);
+    const session = readPlayerSession(req.cookies, promotion.team);
+    const userId = session?.userId ?? null;
     const user = userId
       ? await prisma.user.findUnique({
           where: { id: userId },
-          select: { team: true, isBlocked: true, username: true, firstName: true, balance: true, totalSpins: true, totalWins: true },
+          select: { team: true, isBlocked: true, username: true, firstName: true, balance: true, totalSpins: true, totalWins: true, sessionEpoch: true },
         })
       : null;
 
     const now = new Date();
     const running = promotion.isActive && !promotion.isClosed && promotion.startDate <= now && promotion.endDate >= now;
+    const sessionValid =
+      !!user &&
+      !user.isBlocked &&
+      user.team === promotion.team &&
+      running &&
+      verifyEpoch(session?.tokenEpoch ?? null, user.sessionEpoch);
 
     // OWN-team session → full data + the session user
-    if (user && !user.isBlocked && user.team === promotion.team && running) {
+    if (sessionValid) {
       return NextResponse.json({
         promotion,
         user: {

@@ -32,6 +32,9 @@ model User {
   balance          Float            @default(0)
   isBlocked        Boolean          @default(false)
   isOnline         Boolean          @default(false)
+  // bumped by admin "logout user" and by each login: any older session
+  // cookie (epoch mismatch) is rejected on the player's next request
+  sessionEpoch     Int              @default(0)
   totalSpins       Int              @default(0)
   totalWins        Int              @default(0)
   createdAt        DateTime         @default(now())
