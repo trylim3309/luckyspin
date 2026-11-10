@@ -72,7 +72,6 @@ export function Wheel3D({ prizes, onSpinStart, onSpinEnd, isSpinning = false, on
   const [pointerKick, setPointerKick] = useState(0);
   const [muted, setMuted] = useState(false);
   const [wheelSize, setWheelSize] = useState(480);
-  const [logoImage, setLogoImage] = useState<HTMLImageElement | null>(null);
   const currentRotationRef = useRef<number>(0);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const targetSegmentRef = useRef<number | undefined>(targetSegment);
@@ -109,18 +108,6 @@ export function Wheel3D({ prizes, onSpinStart, onSpinEnd, isSpinning = false, on
     targetSegmentRef.current = targetSegment;
     targetPrizeIdRef.current = targetPrizeId;
   }, [targetSegment, targetPrizeId]);
-
-  useEffect(() => {
-    if (!wheelLogoUrl) {
-      setLogoImage(null);
-      return;
-    }
-    const img = new Image();
-    img.crossOrigin = "anonymous";
-    img.onload = () => setLogoImage(img);
-    img.onerror = () => setLogoImage(null);
-    img.src = wheelLogoUrl;
-  }, [wheelLogoUrl]);
 
   // Exactly seven segments — the Lucky Spin pool holds seven active prizes
   // (admin contract); extras never render so pointer↔prize math stays exact.
@@ -465,7 +452,7 @@ export function Wheel3D({ prizes, onSpinStart, onSpinEnd, isSpinning = false, on
       ctx.restore();
 
     });
-  }, [rotation, displayPrizes, segmentAngle, logoImage]);
+  }, [rotation, displayPrizes, segmentAngle]);
 
   // ── Spin engine (unchanged math; premium timing) ──
   useEffect(() => {
@@ -648,32 +635,6 @@ export function Wheel3D({ prizes, onSpinStart, onSpinEnd, isSpinning = false, on
           transition: "transform 220ms cubic-bezier(0.34, 1.56, 0.64, 1)",
         }}
       >
-        {/* Premium 3D pedestal — fork legs, ringed round base, glowing floor */}
-        <div aria-hidden className="absolute left-1/2 -translate-x-1/2" style={{ bottom: -SIZE * 0.06, width: SIZE * 0.7, height: SIZE * 0.19 }}>
-          <div style={{ position: "absolute", left: "16%", top: "-10%", width: "15%", height: "106%", borderRadius: 999, transform: "rotate(-8deg)", background: "linear-gradient(90deg, #7F1D1D 0%, #DC2626 45%, #F5C242 100%)", boxShadow: "inset 0 2px 4px rgba(255,220,140,0.35)" }} />
-          <div style={{ position: "absolute", left: "13.5%", top: "-14%", width: "20%", height: "12%", borderRadius: "50%", background: "radial-gradient(circle at 50% 40%, #F5C242 0%, #B45309 100%)" }} />
-          <div style={{ position: "absolute", right: "16%", top: "-10%", width: "15%", height: "106%", borderRadius: 999, transform: "rotate(8deg)", background: "linear-gradient(90deg, #F5C242 0%, #DC2626 55%, #7F1D1D 100%)", boxShadow: "inset 0 2px 4px rgba(255,220,140,0.35)" }} />
-          <div style={{ position: "absolute", right: "13.5%", top: "-14%", width: "20%", height: "12%", borderRadius: "50%", background: "radial-gradient(circle at 50% 40%, #F5C242 0%, #B45309 100%)" }} />
-          <div style={{ position: "absolute", left: "50%", bottom: 0, transform: "translateX(-50%)", width: "100%", height: "52%", borderRadius: "50%", background: "radial-gradient(ellipse at 50% 18%, #F59E0B 0%, #B91C1C 48%, #450A0A 100%)", boxShadow: "0 10px 24px rgba(0,0,0,0.5)" }} />
-          <div style={{ position: "absolute", left: "50%", bottom: "26%", transform: "translateX(-50%)", width: "66%", height: "30%", borderRadius: "50%", background: "linear-gradient(180deg, #F5C242 0%, #B45309 100%)", border: "3px solid rgba(255,230,150,0.65)" }} />
-          <div style={{ position: "absolute", left: "50%", bottom: "-10%", transform: "translateX(-50%)", width: "132%", height: "36%", borderRadius: "50%", background: "radial-gradient(ellipse, rgba(253,224,71,0.6) 0%, rgba(253,224,71,0.2) 52%, transparent 75%)", filter: "blur(2px)" }} />
-          {logoImage && (
-            <img src={wheelLogoUrl ?? ""} alt="" className="absolute left-1/2 top-[8%] h-[46%] -translate-x-1/2 object-contain" />
-          )}
-        </div>
-        {/* floor shadow */}
-        <div
-          aria-hidden
-          className="absolute left-1/2 -translate-x-1/2"
-          style={{
-            bottom: -SIZE * 0.105,
-            width: SIZE * 0.86,
-            height: SIZE * 0.11,
-            borderRadius: "50%",
-            background: "radial-gradient(ellipse, rgba(0,0,0,0.6) 0%, transparent 70%)",
-            filter: "blur(10px)",
-          }}
-        />
         <canvas
           ref={canvasRef}
           width={HALFW * 2}
