@@ -571,7 +571,7 @@ export function Wheel3D({ prizes, onSpinStart, onSpinEnd, isSpinning = false, on
           });
         }}
         aria-label={muted ? "Turn sound on" : "Mute sound"}
-        className="absolute right-0 top-1 z-30 grid h-9 w-9 place-items-center rounded-full border border-white/15 bg-black/30 text-base backdrop-blur-md transition hover:bg-black/50"
+        className="absolute bottom-2 right-5 z-30 grid h-9 w-9 place-items-center rounded-full border border-white/15 bg-black/30 text-base backdrop-blur-md transition hover:bg-black/50"
       >
         {muted ? "🔇" : "🔊"}
       </button>
