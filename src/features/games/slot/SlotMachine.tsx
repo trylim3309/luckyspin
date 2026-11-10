@@ -411,7 +411,7 @@ export function SlotMachine({ prizes, isSpinning, targetPrizeId, isWin, onSpinEn
               textShadow: "0 1px 3px rgba(0,0,0,0.6)",
             }}
           >
-            {isSpinning ? "SPINNING…" : spinsLeft === 0 ? "NO SPINS" : "PRESS TO SPIN"}
+            {isSpinning ? "SPINNING…" : spinsLeft === 0 ? "NO SPINS" : ""}
           </span>
         </div>
 
