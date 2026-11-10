@@ -8,6 +8,7 @@ import { DataTable } from "@/features/admin/DataTable";
 import { Ban, Trash2, Plus, Edit, LogOut, Users } from "lucide-react";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import Link from "next/link";
+import { toast } from "sonner";
 import useSWR from "swr";
 import { useLanguage } from "@/i18n/LanguageProvider";
 
@@ -152,7 +153,7 @@ export default function UsersPage() {
     const confirmed = window.confirm(`Are you sure you want to logout ${user.firstName}?`);
     if (!confirmed) return;
     try {
-      const response = await fetch("/api/auth/logout", {
+      const response = await fetch("/api/admin/users/logout-user", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ userId: user.id }),
@@ -160,14 +161,14 @@ export default function UsersPage() {
       });
       const data = await response.json();
       if (response.ok) {
-        window.alert(`${user.firstName} has been logged out successfully.`);
+        toast.success(`${user.firstName} logged out`);
         fetchUsers();
       } else {
-        window.alert(data.error || "Failed to logout user");
+        toast.error(data.error || "Failed to log out user");
       }
     } catch (error) {
       console.error("Logout error:", error);
-      window.alert("Failed to logout user");
+      toast.error("Failed to log out user");
     }
   };
 
