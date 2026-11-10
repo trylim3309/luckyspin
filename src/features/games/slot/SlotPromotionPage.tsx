@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useCallback, useRef } from "react";
 import Link from "next/link";
+import { teamToBrandSlug } from "@/lib/team-brand";
 import { SlotMachine } from "@/features/games/slot/SlotMachine";
 import { PrizePopup } from "@/features/games/shared/PrizePopup";
 import { Confetti } from "@/features/games/shared/Confetti";
@@ -130,7 +131,7 @@ export default function SlotPromotionPage({
       if (data.error || !data.success) {
         if (data.error === "Not authenticated") window.location.href = loginPath;
         else if (data.error.includes("another team"))
-          setLastResult({ prize: null, isWin: false, message: "🎮 This game belongs to another team — check the Games hub for yours." });
+          setLastResult({ prize: null, isWin: false, message: `🎮 This game is for ${promotion?.team} members — log in at /login/${teamToBrandSlug(promotion?.team ?? "")} to play.` });
         else alert(data.error || "Spin failed. Please try again.");
         return;
       }

@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useCallback, useRef } from "react";
 import { useParams } from "next/navigation";
+import { teamToBrandSlug } from "@/lib/team-brand";
 import Link from "next/link";
 import { Wheel3D } from "@/features/games/wheel/Wheel3D";
 import { PrizePopup } from "@/features/games/shared/PrizePopup";
@@ -131,7 +132,7 @@ export default function PromotionGamePage({
         setIsSpinning(false);
         if (data.error === "Not authenticated") window.location.href = loginPath;
         else if (data.error.includes("another team"))
-          setLastResult({ prize: null, isWin: false, message: "🎮 This game belongs to another team — check the Games hub for yours." });
+          setLastResult({ prize: null, isWin: false, message: `🎮 This game is for ${promotion?.team} members — log in at /login/${teamToBrandSlug(promotion?.team ?? "")} to play.` });
         else alert(data.error || "Spin failed. Please try again.");
         return;
       }
