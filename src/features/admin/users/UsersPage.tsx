@@ -150,8 +150,6 @@ export default function UsersPage() {
   };
 
   const handleLogout = async (user: User) => {
-    const confirmed = window.confirm(`Are you sure you want to logout ${user.firstName}?`);
-    if (!confirmed) return;
     try {
       const response = await fetch("/api/admin/users/logout-user", {
         method: "POST",
@@ -170,6 +168,16 @@ export default function UsersPage() {
       console.error("Logout error:", error);
       toast.error("Failed to log out user");
     }
+  };
+
+  /** First click asks via toast; clicking the toast's Confirm executes.
+   *  (Replaces the browser-native confirm, which Safari can silently suppress.) */
+  const askLogout = (user: User) => {
+    toast.info(`Log out ${user.firstName}?`, {
+      description: "The player will be signed out on their next click in the game.",
+      duration: 6000,
+      action: { label: "Confirm", onClick: () => void handleLogout(user) },
+    });
   };
 
   const handleAddSpins = (user: User) => {
@@ -322,7 +330,7 @@ export default function UsersPage() {
         <button onClick={() => { setDeletingUser(user); setIsDeleteDialogOpen(true); }} className="p-1.5 hover:bg-[#FFF0F0] rounded-lg transition-colors" title="Delete">
           <Trash2 className="w-4 h-4 text-red-500" />
         </button>
-        <button onClick={() => handleLogout(user)} className="p-1.5 hover:bg-[#FFF7ED] rounded-lg transition-colors" title="Logout User">
+        <button onClick={() => askLogout(user)} className="p-1.5 hover:bg-[#FFF7ED] rounded-lg transition-colors" title="Logout User">
           <LogOut className="w-4 h-4 text-orange-600" />
         </button>
       </div>
