@@ -46,40 +46,48 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ slug
 
     // Multi-session: the player identity is THIS promotion's team session
     const userId = readPlayerIdForTeam(req.cookies, promotion.team);
-    if (!userId) {
-      return NextResponse.json({ error: "Not authenticated" }, { status: 401 });
-    }
-    const user = await prisma.user.findUnique({
-      where: { id: userId },
-      select: { team: true, isBlocked: true, username: true, firstName: true, balance: true, totalSpins: true, totalWins: true },
-    });
-    if (!user) {
-      return NextResponse.json({ error: "User not found" }, { status: 404 });
-    }
-    if (user.isBlocked) {
-      return NextResponse.json({ error: "Account is blocked" }, { status: 403 });
-    }
+    const user = userId
+      ? await prisma.user.findUnique({
+          where: { id: userId },
+          select: { team: true, isBlocked: true, username: true, firstName: true, balance: true, totalSpins: true, totalWins: true },
+        })
+      : null;
 
     const now = new Date();
-    if (promotion.team !== user.team) {
-      return NextResponse.json({ error: "This promotion is not available for your team" }, { status: 403 });
-    }
-    if (!promotion.isActive || promotion.isClosed || promotion.startDate > now || promotion.endDate < now) {
-      return NextResponse.json({ error: "This promotion is not running right now" }, { status: 400 });
+    const running = promotion.isActive && !promotion.isClosed && promotion.startDate <= now && promotion.endDate >= now;
+
+    // OWN-team session → full data + the session user
+    if (user && !user.isBlocked && user.team === promotion.team && running) {
+      return NextResponse.json({
+        promotion,
+        user: {
+          id: userId,
+          username: user.username,
+          firstName: user.firstName,
+          team: user.team,
+          balance: user.balance,
+          totalSpins: user.totalSpins,
+          totalWins: user.totalWins,
+          isBlocked: user.isBlocked,
+        },
+      });
     }
 
+    // Everyone else (other team / no session / blocked) → PUBLIC BROWSING VIEW:
+    // meta + prize art only, no player data, no stock/probability leak
+    if (!running) {
+      return NextResponse.json({ promotion: null, error: "This promotion is not running right now" });
+    }
     return NextResponse.json({
-      promotion,
-      user: {
-        id: userId,
-        username: user.username,
-        firstName: user.firstName,
-        team: user.team,
-        balance: user.balance,
-        totalSpins: user.totalSpins,
-        totalWins: user.totalWins,
-        isBlocked: user.isBlocked,
+      promotion: {
+        ...promotion,
+        prizes: promotion.prizes.map((p) => ({
+          id: p.id, name: p.name, imageUrl: p.imageUrl, color: p.color,
+          value: p.value, type: p.type, displayOrder: p.displayOrder,
+        })),
       },
+      user: null,
+      crossTeam: true,
     });
   } catch (error) {
     console.error("Promotion fetch error:", error);
