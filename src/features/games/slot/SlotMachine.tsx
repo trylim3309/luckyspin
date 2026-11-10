@@ -498,7 +498,7 @@ function Reel({
         className="pointer-events-none absolute inset-0"
         style={{
           background:
-            "linear-gradient(180deg, rgba(120,72,10,0.3) 0%, rgba(255,255,255,0.08) 16%, transparent 34%, transparent 68%, rgba(255,255,255,0.1) 86%, rgba(120,72,10,0.34) 100%), radial-gradient(ellipse 65% 90% at 28% 50%, rgba(255,255,255,0.5) 0%, transparent 60%)",
+            "linear-gradient(180deg, rgba(110,64,8,0.34) 0%, rgba(255,255,255,0.1) 14%, transparent 32%, transparent 70%, rgba(255,255,255,0.12) 86%, rgba(110,64,8,0.38) 100%), radial-gradient(ellipse 60% 90% at 30% 50%, rgba(255,255,255,0.55) 0%, transparent 62%)",
         }}
       />
     </div>
