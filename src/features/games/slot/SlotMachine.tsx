@@ -29,13 +29,6 @@ const VISIBLE = 3;     // cells per reel window
 const SPIN_LOOPS = 5;  // extra pool loops per spin, per reel
 const DURATIONS = [1.6, 2.1, 2.6]; // reel stop times (s), left to right
 
-/**
- * Classic 3-reel, single-payline slot.
- * Driven by the same spin API as the wheel: the result is decided server-side
- * (prize pool weights + result control), then the reels animate to visualize it.
- * Win  → the prize's symbol lands on the center payline of all three reels.
- * Loss → random symbols that do not form a triple.
- */
 export function SlotMachine({ prizes, isSpinning, targetPrizeId, isWin, onSpinEnd, logoUrl }: SlotMachineProps) {
   // Each reel shows the symbol pool cyclically, offset by the reel index for variety
   const strips = useMemo<string[][]>(() => {
@@ -50,14 +43,43 @@ export function SlotMachine({ prizes, isSpinning, targetPrizeId, isWin, onSpinEn
 
   // offset = index of the TOP cell in the rendered strip; payline = offset + 1
   const [offsets, setOffsets] = useState<[number, number, number]>([0, 0, 0]);
+  const [landed, setLanded] = useState<[boolean, boolean, boolean]>([false, false, false]);
+  const [paylineFlash, setPaylineFlash] = useState(false);
   const spinToken = useRef(0);
   const spinCount = useRef(0);
+  const audioRef = useRef<AudioContext | null>(null);
+
+  // Synthesised sounds — shared mute preference with the wheel
+  const soundOn = () => {
+    try { return localStorage.getItem("wheel-muted") !== "1"; } catch { return true; }
+  };
+  const tick = (freq: number, vol = 0.05, dur = 0.07) => {
+    if (!soundOn()) return;
+    try {
+      if (!audioRef.current) audioRef.current = new AudioContext();
+      const actx = audioRef.current;
+      if (actx.state === "suspended") void actx.resume();
+      const osc = actx.createOscillator();
+      const gain = actx.createGain();
+      osc.type = "triangle";
+      osc.frequency.value = freq;
+      gain.gain.setValueAtTime(vol, actx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.0001, actx.currentTime + dur);
+      osc.connect(gain).connect(actx.destination);
+      osc.start();
+      osc.stop(actx.currentTime + dur + 0.01);
+    } catch { /* audio unavailable — stay silent */ }
+  };
+  const winJingle = () => {
+    if (!soundOn()) return;
+    [660, 880, 1320].forEach((f, k) => window.setTimeout(() => tick(f, 0.07, 0.12), k * 110));
+  };
 
   useEffect(() => {
     if (!isSpinning || targetPrizeId === undefined) return;
     const token = ++spinToken.current;
     spinCount.current += 1;
-
+    setLanded([false, false, false]);
     const pool = ALL_SLOT_SYMBOLS;
     const pick = () => pool[Math.floor(Math.random() * pool.length)];
 
@@ -83,10 +105,35 @@ export function SlotMachine({ prizes, isSpinning, targetPrizeId, isWin, onSpinEn
       }) as [number, number, number]
     );
 
-    const endTimer = setTimeout(() => {
+    // per-reel stop: bounce + tick
+    const timers: number[] = [];
+    [0, 1, 2].forEach((reel) => {
+      timers.push(
+        window.setTimeout(() => {
+          if (spinToken.current !== token) return;
+          setLanded((prev) => {
+            const next = [...prev] as [boolean, boolean, boolean];
+            next[reel] = true;
+            return next;
+          });
+          tick(320 + reel * 120, 0.07, 0.09);
+          if (reel === 2) {
+            // final reel — celebrate on the payline
+            if (isWin) winJingle();
+            setPaylineFlash(true);
+            window.setTimeout(() => setPaylineFlash(false), 900);
+          }
+        }, DURATIONS[reel] * 1000),
+      );
+    });
+
+    const endTimer = window.setTimeout(() => {
       if (spinToken.current === token) onSpinEnd();
     }, DURATIONS[2] * 1000 + 100);
-    return () => clearTimeout(endTimer);
+    return () => {
+      timers.forEach((t) => window.clearTimeout(t));
+      window.clearTimeout(endTimer);
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isSpinning, targetPrizeId]);
 
@@ -122,14 +169,28 @@ export function SlotMachine({ prizes, isSpinning, targetPrizeId, isWin, onSpinEn
           style={{ background: "linear-gradient(180deg, #000 0%, #1c1917 100%)" }}
         >
           {[0, 1, 2].map((reel) => (
-            <Reel key={reel} strip={strips[reel]} offset={offsets[reel]} duration={DURATIONS[reel]} />
+            <Reel
+              key={reel}
+              strip={strips[reel]}
+              offset={offsets[reel]}
+              duration={DURATIONS[reel]}
+              rolling={isSpinning && !landed[reel]}
+              landedAnim={landed[reel] && spinCount.current > 0}
+            />
           ))}
         </div>
 
-        {/* Payline */}
-        <div className="mt-2 sm:mt-3 w-full rounded-full bg-black/30 border border-amber-400/30 py-2 text-center">
+        {/* Payline — flashes when the final reel lands */}
+        <div
+          className="mt-2 sm:mt-3 w-full rounded-full border py-2 text-center transition-colors duration-300"
+          style={{
+            borderColor: paylineFlash ? "rgba(253,224,71,0.95)" : "rgba(251,191,36,0.3)",
+            background: paylineFlash ? "rgba(253,224,71,0.25)" : "rgba(0,0,0,0.3)",
+            boxShadow: paylineFlash ? "0 0 24px rgba(253,224,71,0.55)" : "none",
+          }}
+        >
           <span className="text-[10px] sm:text-xs font-bold tracking-widest text-amber-300">
-            <span className="text-emerald-400">◀</span> PAYLINE <span className="text-emerald-400">▶</span>
+            <span className="text-emerald-400">◀</span> {paylineFlash ? "JACKPOT LINE!" : "PAYLINE"} <span className="text-emerald-400">▶</span>
           </span>
         </div>
       </div>
@@ -137,7 +198,19 @@ export function SlotMachine({ prizes, isSpinning, targetPrizeId, isWin, onSpinEn
   );
 }
 
-function Reel({ strip, offset, duration }: { strip: string[]; offset: number; duration: number }) {
+function Reel({
+  strip,
+  offset,
+  duration,
+  rolling,
+  landedAnim,
+}: {
+  strip: string[];
+  offset: number;
+  duration: number;
+  rolling: boolean;
+  landedAnim: boolean;
+}) {
   const rendered = useMemo(() => {
     const repeats = Math.ceil((offset + VISIBLE + 1) / strip.length);
     const out: string[] = [];
@@ -147,14 +220,18 @@ function Reel({ strip, offset, duration }: { strip: string[]; offset: number; du
 
   return (
     <div
-      className="overflow-hidden rounded-xl border border-white/10 bg-white/5"
-      style={{ height: SYMBOL_PX * VISIBLE }}
+      className={`overflow-hidden rounded-xl border bg-white/5 ${landedAnim ? "reel-land" : ""}`}
+      style={{
+        height: SYMBOL_PX * VISIBLE,
+        borderColor: rolling ? "rgba(253,224,71,0.5)" : "rgba(255,255,255,0.1)",
+      }}
     >
       <div
         className="will-change-transform"
         style={{
           transform: `translateY(-${offset * SYMBOL_PX}px)`,
-          transition: `transform ${duration}s cubic-bezier(0.12, 0.58, 0.14, 1)`,
+          transition: `transform ${duration}s cubic-bezier(0.12, 0.58, 0.14, 1), filter 0.18s linear`,
+          filter: rolling ? "blur(1.6px)" : "none",
         }}
       >
         {rendered.map((sym, i) => (
