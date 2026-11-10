@@ -205,54 +205,35 @@ export default function SlotPromotionPage({
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-purple-950 via-indigo-950 to-slate-900 relative overflow-hidden flex flex-col">
-      {/* Header */}
-      <header className="relative z-50 py-2 px-3 sm:py-4 sm:px-4">
-        <div className="flex items-center justify-between">
-          <div className="flex-1 min-w-0">
-            <div className="flex items-center justify-between px-3 py-1.5 sm:px-4 sm:py-2 rounded-full bg-white/10 backdrop-blur-sm border border-white/20 max-w-md">
-              <div className="flex items-center gap-2 sm:gap-3 min-w-0">
-                <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-gradient-to-br from-yellow-400 to-amber-500 flex items-center justify-center flex-shrink-0">
-                  <span className="text-xs sm:text-sm font-bold text-slate-900">
-                    {user?.username?.[0]?.toUpperCase() || "U"}
-                  </span>
-                </div>
-                <div className="flex flex-col min-w-0">
-                  <span className="text-[10px] sm:text-xs text-yellow-400 font-medium truncate">
-                    {promotion.team} • {lastResultDate || "Welcome back"}
-                  </span>
-                  <span className="text-sm sm:text-base font-bold text-white truncate">
-                    {user?.username || promotion.title}
-                  </span>
-                </div>
-              </div>
-              <div className="flex items-center gap-1 sm:gap-2 px-2 sm:px-3 py-1 rounded-full bg-black/20 flex-shrink-0">
-                <span className="text-[10px] sm:text-xs text-white/60">
-                  {spinType === "DAILY" ? "នេះថ្ងៃ" : "នៅសល់"}
-                </span>
-                <span className="text-base sm:text-lg font-bold text-yellow-400">
-                  {remainingSpins === null ? "..." : remainingSpins}
-                </span>
-              </div>
-            </div>
-          </div>
+      {/* Header — Games button left, player pill right */}
+      <header className="relative z-50 py-2.5 px-3 sm:py-3 sm:px-4">
+        <div className="mx-auto flex max-w-lg items-center justify-between gap-2">
           <Link
             href="/games"
-            className="ml-2 flex-shrink-0 px-3 sm:px-4 py-2 rounded-full bg-white/10 backdrop-blur-sm border border-white/20 text-xs sm:text-sm font-semibold text-white hover:bg-white/20 transition-colors"
+            className="group flex shrink-0 items-center gap-1.5 rounded-full border border-white/15 bg-white/10 px-3.5 sm:px-4 py-2 text-xs sm:text-sm font-semibold text-white backdrop-blur-md transition-all hover:gap-2.5 hover:bg-white/20"
           >
-            ← Games
+            <span className="transition-transform group-hover:-translate-x-0.5">←</span>
+            Games
           </Link>
+          <div className="flex min-w-0 items-center gap-2.5 rounded-full border border-white/20 bg-black/25 px-2 py-1.5 sm:px-3 sm:py-2 backdrop-blur-md">
+            <div className="grid h-7 w-7 sm:h-8 sm:w-8 place-items-center rounded-full flex-shrink-0 text-xs sm:text-sm font-black text-white"
+              style={{ background: "linear-gradient(135deg, #4D94FF, #0f5cec)", boxShadow: "0 2px 8px rgba(15,92,236,0.5)" }}>
+              {(user?.username?.[0] || "U").toUpperCase()}
+            </div>
+            <span className="min-w-0 truncate text-xs sm:text-sm font-bold text-white">
+              {user?.username || promotion.title}
+            </span>
+            <div className="flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5" style={{ background: "rgba(15,92,236,0.35)" }}>
+              <span className="text-[9px] sm:text-[10px] text-white/70">
+                {spinType === "DAILY" ? "នេះថ្ងៃ" : "នៅសល់"}
+              </span>
+              <span className="text-sm sm:text-base font-black" style={{ color: "#8FB8FF" }}>
+                {remainingSpins === null ? "…" : remainingSpins}
+              </span>
+            </div>
+          </div>
         </div>
       </header>
-
-      {/* Promotion banner */}
-      <div className="relative z-10 px-4 pt-1 pb-2 text-center">
-        <h1 className="text-lg sm:text-2xl font-black text-transparent bg-clip-text bg-gradient-to-r from-yellow-400 via-amber-300 to-yellow-500">
-          {promotion.title}
-        </h1>
-        {promotion.description && (
-          <p className="mt-1 text-xs sm:text-sm text-white/60 max-w-md mx-auto">{promotion.description}</p>
-        )}
-      </div>
 
       {/* Main Slot Area */}
       <main className="flex-1 flex flex-col items-center justify-center px-4 py-6">
