@@ -75,6 +75,18 @@ export default function SlotPromotionPage({
   }, [slug]);
 
   useEffect(() => {
+    const id = window.setInterval(fetchRemaining, 20000);
+    const onVisible = () => { if (!document.hidden) fetchRemaining(); };
+    window.addEventListener("focus", onVisible);
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      window.clearInterval(id);
+      window.removeEventListener("focus", onVisible);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
+  }, [fetchRemaining, slug]);
+
+  useEffect(() => {
     if (!slug) return;
 
     fetch("/api/auth/me")

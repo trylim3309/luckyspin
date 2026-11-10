@@ -71,6 +71,19 @@ export default function PromotionGamePage({
       })
       .catch(() => {});
   }, [slug]);
+  // poll the spin counter: admin-granted spins appear without a refresh
+
+  useEffect(() => {
+    const id = window.setInterval(fetchRemaining, 20000);
+    const onVisible = () => { if (!document.hidden) fetchRemaining(); };
+    window.addEventListener("focus", onVisible);
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      window.clearInterval(id);
+      window.removeEventListener("focus", onVisible);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
+  }, [fetchRemaining]);
 
   useEffect(() => {
     if (!slug) return;
