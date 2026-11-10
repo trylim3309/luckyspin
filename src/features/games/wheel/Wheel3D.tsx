@@ -308,11 +308,7 @@ export function Wheel3D({ prizes, onSpinStart, onSpinEnd, isSpinning = false, on
           ctx.ellipse(bx, by + artR * 0.86, artR * 0.8, artR * 0.24, 0, 0, Math.PI * 2);
           ctx.fillStyle = "rgba(0,0,0,0.3)";
           ctx.fill();
-          // contact shadow under the art
-          ctx.beginPath();
-          ctx.ellipse(bx, by + artR * 0.9, artR * 0.7, artR * 0.19, 0, 0, Math.PI * 2);
-          ctx.fillStyle = "rgba(0,0,0,0.25)";
-          ctx.fill();
+
         } else {
           ctx.font = `${SIZE * 0.115}px sans-serif`;
           ctx.textAlign = "center";
