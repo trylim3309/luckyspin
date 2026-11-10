@@ -64,6 +64,8 @@ export default function PromotionGamePage({
   const fetchRemaining = useCallback(() => {
     fetch(`/api/spin/remaining?promotion=${encodeURIComponent(slug || "")}`, { credentials: "include" })
       .then((res) => res.json())
+      .then((data) => { if (data?.error === "Not authenticated") { window.location.href = loginPath; }
+        return data; })
       .then((data) => {
         if (data.remaining !== undefined) {
           setRemainingSpins(typeof data.remaining === "number" ? data.remaining : null);
