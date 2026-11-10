@@ -41,3 +41,17 @@ export async function POST(request: NextRequest) {
 
   return response;
 }
+
+/** GET variant so a plain browser link can sign out of everything. */
+export async function GET(request: NextRequest) {
+  const response = NextResponse.redirect(new URL("/", request.url));
+  response.cookies.set("admin_session", "", {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === "production",
+    sameSite: "lax",
+    maxAge: 0,
+    path: "/",
+  });
+  clearPlayerSessionCookies(response);
+  return response;
+}
