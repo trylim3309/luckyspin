@@ -467,3 +467,18 @@ html[data-locale="kh"] *::before,
 html[data-locale="kh"] *::after {
   font-family: inherit !important;
 }
+/* Prize popup entrance + micro-animations */
+@keyframes pop-card { 0% { transform: scale(0.55) translateY(30px); opacity: 0; } 60% { transform: scale(1.06) translateY(-6px); } 100% { transform: scale(1) translateY(0); opacity: 1; } }
+@keyframes medal-in { 0% { transform: scale(0) rotate(-30deg); opacity: 0; } 70% { transform: scale(1.18) rotate(6deg); opacity: 1; } 100% { transform: scale(1) rotate(0); } }
+@keyframes medal-img-in { 0% { transform: scale(0.2) translateY(14px); opacity: 0; } 100% { transform: scale(1) translateY(0); opacity: 1; } }
+@keyframes burst-float { 0% { transform: translateY(6px) scale(0.6); opacity: 0; } 100% { transform: translateY(-4px) scale(1.1); opacity: 0.9; } }
+@keyframes burst-float2 { 0% { transform: translateY(4px) scale(0.5); opacity: 0; } 100% { transform: translateY(-6px) scale(1.05); opacity: 0.85; } }
+@keyframes medalbob { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-6px); } }
+.anim-pop { animation: pop-card 0.55s cubic-bezier(0.34, 1.56, 0.64, 1) both; }
+.anim-medal { animation: medal-in 0.6s cubic-bezier(0.34, 1.56, 0.64, 1) 0.15s both; }
+.anim-medal-img { animation: medal-img-in 0.45s cubic-bezier(0.34, 1.56, 0.64, 1) 0.3s both; }
+.anim-burst { animation: burst-float 0.5s ease-out 0.35s both; }
+.anim-burst2 { animation: burst-float2 0.55s ease-out 0.45s both; }
+@media (prefers-reduced-motion: reduce) {
+  .anim-pop, .anim-medal, .anim-medal-img, .anim-burst, .anim-burst2, [style*="medalbob"] { animation: none !important; }
+}
