@@ -260,7 +260,7 @@ export function SlotMachine({ prizes, isSpinning, targetPrizeId, isWin, onSpinEn
                 aria-hidden
                 className="absolute z-10 rounded-full"
                 style={{
-                  left: 10 + (i + 1) * (cellW + gap) + (gap - pw) / 2,
+                  left: 10 + (i + 1) * cellW + i * gap + (gap - pw) / 2,
                   top: 6,
                   width: pw,
                   height: `calc(100% - 12px)`,
