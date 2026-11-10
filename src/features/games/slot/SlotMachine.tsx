@@ -149,21 +149,6 @@ export function SlotMachine({ prizes, isSpinning, targetPrizeId, isWin, onSpinEn
             "0 0 60px -8px rgba(245,194,66,0.65), 0 24px 60px -20px rgba(0,0,0,0.6), inset 0 3px 10px rgba(255,240,180,0.55), inset 0 -4px 12px rgba(90,45,4,0.5)",
         }}
       >
-        {/* marquee bulbs across the top */}
-        <div className="mb-3 flex items-center justify-between px-2" aria-hidden>
-          {Array.from({ length: 9 }).map((_, i) => (
-            <span
-              key={i}
-              className="h-2.5 w-2.5 rounded-full"
-              style={{
-                background: "#FFF7D6",
-                boxShadow: "0 0 10px 2px rgba(255,245,190,0.95)",
-                animation: `reelbulb 1.3s ${(i % 3) * 0.33}s ease-in-out infinite alternate`,
-              }}
-            />
-          ))}
-        </div>
-
         {/* Marquee — the game's own logo when set, fallback wordmark otherwise */}
         <div className="flex items-center justify-center gap-2 mb-2 sm:mb-3">
           {logoUrl ? (
