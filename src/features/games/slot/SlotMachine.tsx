@@ -46,7 +46,7 @@ export function SlotMachine({ prizes, isSpinning, targetPrizeId, isWin, onSpinEn
     return () => window.removeEventListener("resize", update);
   }, []);
 
-  const cellW = Math.floor((machineW - 120) / COLS); // inner width for 5 columns
+  const cellW = Math.floor((machineW - 76) / COLS); // cells + 2 gaps fill the window exactly
   const cellH = Math.floor(cellW * 0.95);
 
   const strips = useMemo<string[][]>(() => {
@@ -251,21 +251,25 @@ export function SlotMachine({ prizes, isSpinning, targetPrizeId, isWin, onSpinEn
           }}
         >
           {/* gold pillars between reels */}
-          {Array.from({ length: COLS - 1 }, (_v, i) => (
-            <div
-              key={i}
-              aria-hidden
-              className="absolute z-10"
-              style={{
-                left: `calc(10px + ${(i + 1) * (cellW + 10)}px - 2px)`,
-                top: 6,
-                width: Math.max(6, cellW * 0.09),
-                height: `calc(100% - 12px)`,
-                background: "linear-gradient(90deg, #8A4A0B 0%, #F5C242 22%, #FFF3C4 48%, #B45309 78%, #6B3A08 100%)",
-                boxShadow: "2px 0 6px rgba(0,0,0,0.4), -2px 0 6px rgba(0,0,0,0.4)",
-              }}
-            />
-          ))}
+          {(() => {
+            const gap = 10;
+            const pw = Math.max(7, Math.round(cellW * 0.085));
+            return Array.from({ length: COLS - 1 }, (_v, i) => (
+              <div
+                key={i}
+                aria-hidden
+                className="absolute z-10 rounded-full"
+                style={{
+                  left: 10 + (i + 1) * (cellW + gap) + (gap - pw) / 2,
+                  top: 6,
+                  width: pw,
+                  height: `calc(100% - 12px)`,
+                  background: "linear-gradient(90deg, #8A4A0B 0%, #F5C242 22%, #FFF3C4 48%, #B45309 78%, #6B3A08 100%)",
+                  boxShadow: "1px 0 5px rgba(0,0,0,0.45), -1px 0 5px rgba(0,0,0,0.45)",
+                }}
+              />
+            ));
+          })()}
           {/* payline highlight (row 2) */}
           <div
             aria-hidden
@@ -274,7 +278,7 @@ export function SlotMachine({ prizes, isSpinning, targetPrizeId, isWin, onSpinEn
               position: "absolute",
               left: 8,
               top: 10 + PAYLINE_ROW * cellH + 2,
-              width: machineW - 60,
+              width: `calc(100% - 16px)`,
               height: cellH - 4,
               border: "2px solid rgba(245,194,66,0.6)",
               boxShadow: "0 0 14px rgba(245,194,66,0.35), inset 0 0 12px rgba(245,194,66,0.15)",
@@ -461,7 +465,15 @@ function Reel({
   }, [strip, offset]);
 
   return (
-    <div className={`bg-transparent overflow-hidden ${landedAnim ? "reel-land" : ""}`} style={{ height: cellH * ROWS }}>
+    <div
+      className={`relative overflow-hidden rounded-2xl ${landedAnim ? "reel-land" : ""}`}
+      style={{
+        height: cellH * ROWS,
+        background: "linear-gradient(180deg, #FFFDF6 0%, #F8F1E0 55%, #F1E4CB 100%)",
+        boxShadow:
+          "inset 0 12px 22px rgba(120,72,10,0.22), inset 0 -12px 22px rgba(120,72,10,0.26), inset 0 0 0 1px rgba(200,160,80,0.35)",
+      }}
+    >
       <div
         className="will-change-transform"
         style={{
@@ -480,6 +492,15 @@ function Reel({
           </div>
         ))}
       </div>
+      {/* cylinder glass: curved shading + centre highlight */}
+      <div
+        aria-hidden
+        className="pointer-events-none absolute inset-0"
+        style={{
+          background:
+            "linear-gradient(180deg, rgba(120,72,10,0.3) 0%, rgba(255,255,255,0.08) 16%, transparent 34%, transparent 68%, rgba(255,255,255,0.1) 86%, rgba(120,72,10,0.34) 100%), radial-gradient(ellipse 65% 90% at 28% 50%, rgba(255,255,255,0.5) 0%, transparent 60%)",
+        }}
+      />
     </div>
   );
 }
