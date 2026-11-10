@@ -305,7 +305,7 @@ export default function PromotionGamePage({
       </header>
 
       {/* Main Wheel Area */}
-      <main className="relative z-10 flex-1 flex flex-col items-center justify-center px-4 py-6">
+      <main className="relative z-10 flex-1 flex flex-col items-center justify-center px-4 pt-2 pb-5">
         {/* Glow ring behind the wheel */}
         <div className="relative py-2">
           <div
