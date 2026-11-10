@@ -342,7 +342,7 @@ export default function PromotionGamePage({
           ) : remainingSpins === 0 ? (
             "NO SPINS LEFT 😢"
           ) : (
-            "SPIN NOW!"
+            "បង្វិល"
           )}
         </button>
         </div>
