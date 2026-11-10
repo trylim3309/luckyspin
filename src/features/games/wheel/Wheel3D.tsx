@@ -279,35 +279,52 @@ export function Wheel3D({ prizes, onSpinStart, onSpinEnd, isSpinning = false, on
         ctx.stroke();
       });
 
-      // (4) PRIZE ART — blended into the wedge with a soft circular fade,
-      // centered, scaled to fit; can never collide with the seams
+      // (4) PRIZE ART — shown as itself: upright rounded card on each slice
+      // (no circle crop, no fade bubble)
       displayPrizes.forEach((prize, i) => {
         const midAngle = ((i * segmentAngle) - 90 + segmentAngle / 2) * (Math.PI / 180);
-        const bx = Math.cos(midAngle) * R * 0.64;
-        const by = Math.sin(midAngle) * R * 0.64;
-        const artR = R * 0.185;
+        const bx = Math.cos(midAngle) * R * 0.63;
+        const by = Math.sin(midAngle) * R * 0.63;
+        const box = R * 0.31;      // card edge
+        const corner = box * 0.22; // rounded corners → ticket look
 
         if (prize.imgEl && prize.imgEl.complete) {
           const img = prize.imgEl;
+          const cardPath = () => {
+            ctx.beginPath();
+            ctx.moveTo(bx - box / 2 + corner, by - box / 2);
+            ctx.arcTo(bx + box / 2, by - box / 2, bx + box / 2, by + box / 2, corner);
+            ctx.arcTo(bx + box / 2, by + box / 2, bx - box / 2, by + box / 2, corner);
+            ctx.arcTo(bx - box / 2, by + box / 2, bx - box / 2, by - box / 2, corner);
+            ctx.arcTo(bx - box / 2, by - box / 2, bx + box / 2, by - box / 2, corner);
+            ctx.closePath();
+          };
+
+          // drop shadow under the card
           ctx.save();
-          ctx.beginPath();
-          ctx.arc(bx, by, artR, 0, Math.PI * 2);
+          cardPath();
+          ctx.shadowColor = "rgba(0,0,0,0.35)";
+          ctx.shadowBlur = 10;
+          ctx.shadowOffsetY = 5;
+          ctx.fillStyle = "#fff";
+          ctx.fill();
+          ctx.restore();
+
+          // art cover-fills the card
+          ctx.save();
+          cardPath();
           ctx.clip();
-          const scale = Math.max((artR * 2.2) / img.width, (artR * 2.2) / img.height);
+          const scale = Math.max(box / img.width, box / img.height);
           const w = img.width * scale;
           const h = img.height * scale;
           ctx.drawImage(img, bx - w / 2, by - h / 2, w, h);
-          const fade = ctx.createRadialGradient(bx, by, artR * 0.86, bx, by, artR);
-          fade.addColorStop(0, "rgba(0,0,0,0)");
-          fade.addColorStop(1, wedgeColor(prize, i));
-          ctx.fillStyle = fade;
-          ctx.fillRect(bx - artR, by - artR, artR * 2, artR * 2);
           ctx.restore();
-          ctx.beginPath();
-          ctx.ellipse(bx, by + artR * 0.86, artR * 0.8, artR * 0.24, 0, 0, Math.PI * 2);
-          ctx.fillStyle = "rgba(0,0,0,0.3)";
-          ctx.fill();
 
+          // thin gold trim
+          cardPath();
+          ctx.strokeStyle = "rgba(246,199,87,0.8)";
+          ctx.lineWidth = Math.max(2, SIZE * 0.007);
+          ctx.stroke();
         } else {
           ctx.font = `${SIZE * 0.115}px sans-serif`;
           ctx.textAlign = "center";
