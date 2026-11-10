@@ -326,7 +326,7 @@ export default function PromotionGamePage({
         </div>
 
         <button
-          className="relative mt-5 sm:mt-8 overflow-hidden px-12 sm:px-24 py-3.5 sm:py-5 text-white text-xl sm:text-2xl font-black rounded-full transition-all duration-200 hover:scale-[1.04] active:scale-95 disabled:opacity-50 disabled:hover:scale-100 disabled:cursor-not-allowed tracking-wide"
+          className="relative mt-2 sm:mt-3 overflow-hidden px-12 sm:px-24 py-3.5 sm:py-5 text-white text-xl sm:text-2xl font-black rounded-full transition-all duration-200 hover:scale-[1.04] active:scale-95 disabled:opacity-50 disabled:hover:scale-100 disabled:cursor-not-allowed tracking-wide"
           style={{
             background: "linear-gradient(135deg, #FDE047 0%, #F59E0B 55%, #EC4899 135%)",
             boxShadow: "0 6px 0 #92400E, 0 14px 34px -6px rgba(245,158,11,0.55)",
