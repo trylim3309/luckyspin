@@ -1,6 +1,7 @@
 import { notFound, redirect } from "next/navigation";
 import { cookies } from "next/headers";
 import { prisma } from "@/lib/prisma";
+import { readPlayerIdForTeam } from "@/lib/player-session";
 import { teamToBrandSlug } from "@/lib/team-brand";
 import PromotionWheelPage from "@/features/games/wheel/PromotionWheelPage";
 import SlotPromotionPage from "@/features/games/slot/SlotPromotionPage";
@@ -49,7 +50,7 @@ export default async function GameDispatcher({ slug }: { slug: string }) {
   // ── Friendly cross-team redirect ───────────────────────────────────
   // Only for signed-in players whose team doesn't own THIS promotion.
   try {
-    const userId = (await cookies()).get("spin_user_id")?.value;
+    const userId = readPlayerIdForTeam(await cookies(), team);
     if (userId && team) {
       const player = await prisma.user.findUnique({
         where: { id: userId },

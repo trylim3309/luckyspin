@@ -1,9 +1,19 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { readAnyPlayerId, readPlayerIdForTeam } from "@/lib/player-session";
 
 export async function GET(req: NextRequest) {
   try {
-    const userId = req.cookies.get("spin_user_id")?.value;
+    const promotionSlug = req.nextUrl.searchParams.get("promotion");
+    let userId: string | null = null;
+    if (promotionSlug) {
+      const promoTeam = await prisma.promotion.findUnique({
+        where: { slug: promotionSlug },
+        select: { team: true },
+      });
+      userId = readPlayerIdForTeam(req.cookies, promoTeam?.team);
+    }
+    if (!userId) userId = readAnyPlayerId(req.cookies);
     if (!userId) {
       return NextResponse.json({ error: "Not authenticated" }, { status: 401 });
     }
@@ -13,7 +23,6 @@ export async function GET(req: NextRequest) {
 
     // Budget source: explicit ?promotion= param (team game), else the
     // global active condition.
-    const promotionSlug = req.nextUrl.searchParams.get("promotion");
     let promotionConditionId: string | null | undefined;
     if (promotionSlug) {
       const promo = await prisma.promotion.findUnique({

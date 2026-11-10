@@ -88,26 +88,21 @@ export default function PromotionGamePage({
   useEffect(() => {
     if (!slug) return;
 
-    fetch("/api/auth/me")
-      .then((res) => res.json())
-      .then((data) => {
-        if (data.user) {
-          setUser(data.user);
-        } else {
-          window.location.href = loginPath;
-          return Promise.reject("unauthenticated");
-        }
-      })
-      .then(() => fetch(`/api/promotions/${encodeURIComponent(slug)}`, { credentials: "include" }))
+    fetch(`/api/promotions/${encodeURIComponent(slug)}`, { credentials: "include" })
       .then((res) => res.json())
       .then((data) => {
         if (data.error) {
+          if (data.error === "Not authenticated") {
+            window.location.href = loginPath;
+            return Promise.reject("unauthenticated");
+          }
           setPageError(data.error);
           setIsLoading(false);
           return;
         }
         setPromotion(data.promotion);
         setPrizes(data.promotion.prizes || []);
+        setUser(data.user || null);
         setIsLoading(false);
         fetchRemaining();
       })

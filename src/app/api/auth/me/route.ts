@@ -1,9 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { readAllPlayerIds, readAnyPlayerId } from "@/lib/player-session";
 
 export async function GET(request: NextRequest) {
   try {
-    const userId = request.cookies.get("spin_user_id")?.value;
+    const userId = readAnyPlayerId(request.cookies);
 
     if (!userId) {
       return NextResponse.json({ error: "Not authenticated" }, { status: 401 });

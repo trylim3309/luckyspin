@@ -1,17 +1,27 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { readAnyPlayerId, readPlayerIdForTeam } from "@/lib/player-session";
 import { calculateSpinResult } from "@/lib/spin-algorithm";
 import { broadcast, REALTIME_EVENTS } from "@/lib/realtime";
 
 export async function POST(req: NextRequest) {
   try {
-    const userId = req.cookies.get("spin_user_id")?.value;
+    const body = await req.json().catch(() => ({}));
+    const promotionSlug: string | undefined = typeof body?.promotionSlug === "string" ? body.promotionSlug : undefined;
+
+    // Multi-session: prefer the target promotion's team session
+    let userId: string | null = null;
+    if (promotionSlug) {
+      const promoTeam = await prisma.promotion.findUnique({
+        where: { slug: promotionSlug },
+        select: { team: true },
+      });
+      userId = readPlayerIdForTeam(req.cookies, promoTeam?.team);
+    }
+    if (!userId) userId = readAnyPlayerId(req.cookies);
     if (!userId) {
       return NextResponse.json({ error: "Not authenticated" }, { status: 401 });
     }
-
-    const body = await req.json().catch(() => ({}));
-    const promotionSlug: string | undefined = typeof body?.promotionSlug === "string" ? body.promotionSlug : undefined;
 
     // Fetch user
     const user = await prisma.user.findUnique({ where: { id: userId } });

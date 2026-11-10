@@ -20,7 +20,7 @@ export default async function VanityGamePage({ params }: { params: Promise<{ slu
 
   const brand = TEAM_BRANDS[slug.toLowerCase()];
   if (brand) {
-    const hasPlayerSession = Boolean((await cookies()).get("spin_session_token")?.value);
+    const hasPlayerSession = Boolean((await cookies()).get(`spin_session_token_${slug.toLowerCase()}`)?.value);
     redirect(hasPlayerSession ? "/games" : `/login/${brand.slug}`);
   }
 

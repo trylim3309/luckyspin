@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import bcrypt from "bcryptjs";
 import { prisma } from "@/lib/prisma";
+import { setPlayerSessionCookies } from "@/lib/player-session";
 
 export async function POST(request: NextRequest) {
   try {
@@ -78,21 +79,7 @@ export async function POST(request: NextRequest) {
       },
     });
 
-    response.cookies.set("spin_session_token", sessionToken, {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === "production",
-      sameSite: "lax",
-      maxAge: 7 * 24 * 60 * 60, // 7 days in seconds
-      path: "/",
-    });
-
-    response.cookies.set("spin_user_id", user.id, {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === "production",
-      sameSite: "lax",
-      maxAge: 7 * 24 * 60 * 60,
-      path: "/",
-    });
+    setPlayerSessionCookies(response, user.team, user.id, sessionToken);
 
     return response;
   } catch (error) {

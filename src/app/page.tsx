@@ -1,12 +1,13 @@
 import { redirect } from "next/navigation";
 import { cookies } from "next/headers";
+import { readAnyPlayerId } from "@/lib/player-session";
 import { prisma } from "@/lib/prisma";
 
 // resolve the signed-in player's team -> live game
 export const dynamic = "force-dynamic";
 
 export default async function HomePage() {
-  const userId = (await cookies()).get("spin_user_id")?.value;
+  const userId = readAnyPlayerId(await cookies());
   if (userId) {
     const user = await prisma.user.findUnique({
       where: { id: userId },
