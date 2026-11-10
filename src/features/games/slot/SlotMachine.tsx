@@ -198,10 +198,8 @@ export function SlotMachine({ prizes, isSpinning, targetPrizeId, isWin, onSpinEn
             width: "88%",
             borderRadius: machineW * 0.09,
             background: "linear-gradient(180deg, #E14B4B 0%, #B91C1C 38%, #7F100F 82%, #5C000F 100%)",
-            border: `3px solid`,
-            borderImage: "linear-gradient(160deg, #FFF3C4, #B45309 45%, #FFF3C4 75%, #8A4A0B) 1",
             boxShadow:
-              "0 12px 30px -8px rgba(0,0,0,0.65), inset 0 4px 14px rgba(255,180,150,0.5), inset 0 -6px 14px rgba(40,0,8,0.7)",
+              "0 0 0 3px #B45309, 0 0 0 6px #F5C242, 0 12px 30px -8px rgba(0,0,0,0.65), inset 0 0 0 2px rgba(255,244,205,0.7), inset 0 4px 14px rgba(255,180,150,0.5), inset 0 -6px 14px rgba(40,0,8,0.7)",
           }}
         >
           {/* marquee bulbs down both sides + around the plaque */}
@@ -248,9 +246,8 @@ export function SlotMachine({ prizes, isSpinning, targetPrizeId, isWin, onSpinEn
             marginTop: machineW * 0.035,
             padding: 10,
             background: "linear-gradient(180deg, #FFFDF5 0%, #F3E7CB 55%, #E2D2AE 100%)",
-            border: "4px solid transparent",
-            borderImage: "linear-gradient(160deg, #FFF3C4, #B45309 40%, #F5C242 75%, #8A4A0B) 1",
-            boxShadow: "inset 0 8px 22px rgba(90,45,4,0.4), 0 6px 18px -6px rgba(0,0,0,0.5)",
+            boxShadow:
+              "0 0 0 3px #B45309, 0 0 0 6px #F5C242, inset 0 8px 22px rgba(90,45,4,0.4), 0 6px 18px -6px rgba(0,0,0,0.5)",
           }}
         >
           {/* gold pillars between reels */}
@@ -318,9 +315,8 @@ export function SlotMachine({ prizes, isSpinning, targetPrizeId, isWin, onSpinEn
             borderRadius: machineW * 0.05,
             padding: `${machineW * 0.03}px ${machineW * 0.04}px`,
             background: "linear-gradient(180deg, #B91C1C 0%, #7F100F 55%, #4A0210 100%)",
-            border: "3px solid transparent",
-            borderImage: "linear-gradient(160deg, #FFF3C4, #B45309 50%, #F5C242) 1",
-            boxShadow: "inset 0 4px 14px rgba(255,180,140,0.35), inset 0 -6px 16px rgba(30,0,8,0.7)",
+            boxShadow:
+              "0 0 0 3px #B45309, 0 0 0 6px #F5C242, inset 0 4px 14px rgba(255,180,140,0.35), inset 0 -6px 16px rgba(30,0,8,0.7)",
           }}
         >
           {/* decorative gold buttons, like the reference deck */}
@@ -371,10 +367,8 @@ export function SlotMachine({ prizes, isSpinning, targetPrizeId, isWin, onSpinEn
               height: machineW * 0.17,
               width: machineW * 0.185,
               background: "radial-gradient(circle at 36% 30%, #FF8A8A 0%, #E23B3B 38%, #B91C1C 68%, #7F100F 100%)",
-              border: "6px solid",
-              borderImage: "linear-gradient(160deg, #FFF3C4, #B45309 50%, #F5C242) 1",
               boxShadow:
-                "0 0 0 3px rgba(253,230,160,0.9), 0 14px 34px -6px rgba(220,38,38,0.8), inset 0 6px 16px rgba(255,230,220,0.55), inset 0 -10px 20px rgba(90,0,10,0.8)",
+                "0 0 0 5px #B45309, 0 0 0 8px #F5C242, 0 0 0 10px rgba(255,244,205,0.85), 0 14px 34px -6px rgba(220,38,38,0.8), inset 0 6px 16px rgba(255,230,220,0.55), inset 0 -10px 20px rgba(90,0,10,0.8)",
               cursor: canSpin ? "pointer" : "not-allowed",
               opacity: canSpin ? 1 : 0.5,
               transition: "transform 0.16s ease, opacity 0.3s ease, filter 0.2s ease",
