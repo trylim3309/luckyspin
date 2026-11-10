@@ -1,4 +1,5 @@
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
+import { cookies } from "next/headers";
 import { prisma } from "@/lib/prisma";
 import { teamToBrandSlug } from "@/lib/team-brand";
 import PromotionWheelPage from "@/features/games/wheel/PromotionWheelPage";
@@ -11,6 +12,9 @@ import SlotPromotionPage from "@/features/games/slot/SlotPromotionPage";
  * The promotion decides which game renders AND which team's branded login
  * unauthenticated visitors are redirected to. Adding a new game type =
  * a new enum value + a branch here.
+ *
+ * Friendly redirect: a signed-in player opening ANOTHER team's game URL is
+ * bounced straight to their own live game (old shared links never error).
  */
 export default async function GameDispatcher({ slug }: { slug: string }) {
   let gameType: string | null = null;
@@ -41,6 +45,38 @@ export default async function GameDispatcher({ slug }: { slug: string }) {
   if (!gameType || !isActive || !inWindow) notFound();
 
   const loginPath = (team ? teamToBrandSlug(team) : null) ?? undefined;
+
+  // ── Friendly cross-team redirect ───────────────────────────────────
+  // Only for signed-in players whose team doesn't own THIS promotion.
+  try {
+    const userId = (await cookies()).get("spin_user_id")?.value;
+    if (userId && team) {
+      const player = await prisma.user.findUnique({
+        where: { id: userId },
+        select: { team: true, isBlocked: true },
+      });
+      if (player && !player.isBlocked && player.team !== team) {
+        const now = new Date();
+        const ownGame = await prisma.promotion.findFirst({
+          where: {
+            gameType: { not: null },
+            team: player.team,
+            isActive: true,
+            isClosed: false,
+            startDate: { lte: now },
+            endDate: { gte: now },
+          },
+          orderBy: { createdAt: "desc" },
+          select: { slug: true },
+        });
+        redirect(ownGame ? `/${ownGame.slug}` : "/games");
+      }
+    }
+  } catch (e) {
+    if (e instanceof Error && (e as Error & { digest?: string }).digest?.includes("NEXT_REDIRECT")) throw e;
+    // DB hiccup → fall through and render the page; the spin API remains
+    // the final team-guard anyway.
+  }
 
   if (gameType === "SLOT") {
     return <SlotPromotionPage slug={slug} loginPath={loginPath} />;
