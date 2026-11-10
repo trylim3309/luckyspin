@@ -283,9 +283,9 @@ export function Wheel3D({ prizes, onSpinStart, onSpinEnd, isSpinning = false, on
       // (no circle crop, no fade bubble)
       displayPrizes.forEach((prize, i) => {
         const midAngle = ((i * segmentAngle) - 90 + segmentAngle / 2) * (Math.PI / 180);
-        const bx = Math.cos(midAngle) * R * 0.63;
-        const by = Math.sin(midAngle) * R * 0.63;
-        const box = R * 0.31;      // card edge
+        const bx = Math.cos(midAngle) * R * 0.65;
+        const by = Math.sin(midAngle) * R * 0.65;
+        const box = R * 0.38;      // card edge
         const corner = box * 0.22; // rounded corners → ticket look
 
         if (prize.imgEl && prize.imgEl.complete) {
