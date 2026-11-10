@@ -49,17 +49,18 @@ export function SlotMachine({ prizes, isSpinning, targetPrizeId, isWin, onSpinEn
   const cellW = Math.floor((machineW - 76) / COLS); // cells + 2 gaps fill the window exactly
   const cellH = Math.floor(cellW * 0.95);
 
-  const strips = useMemo<string[][]>(() => {
-    const pool = prizes.length ? prizes.map((p) => slotSymbolForPrize(p.id)) : [...ALL_SLOT_SYMBOLS];
+  const strips = useMemo<Prize[][]>(() => {
+    if (prizes.length === 0) return Array.from({ length: COLS }, () => []);
     return Array.from({ length: COLS }, (_v, reel) => {
-      const strip: string[] = [];
-      for (let i = 0; i < pool.length; i++) strip.push(pool[(reel * 3 + i) % pool.length]);
+      const strip: Prize[] = [];
+      for (let i = 0; i < prizes.length; i++) strip.push(prizes[(reel * 3 + i) % prizes.length]);
       return strip;
     });
   }, [prizes]);
 
   const [offsets, setOffsets] = useState<number[]>(Array(COLS).fill(0));
   const [landed, setLanded] = useState<boolean[]>(Array(COLS).fill(false));
+  const [arts, setArts] = useState<Record<string, HTMLImageElement>>({});
   const spinToken = useRef(0);
   const spinCount = useRef(0);
   const audioRef = useRef<AudioContext | null>(null);
@@ -96,50 +97,41 @@ export function SlotMachine({ prizes, isSpinning, targetPrizeId, isWin, onSpinEn
     const token = ++spinToken.current;
     spinCount.current += 1;
     setLanded(Array(COLS).fill(false));
-    const pool = ALL_SLOT_SYMBOLS;
-    const pick = () => pool[Math.floor(Math.random() * pool.length)];
+    const pool = prizes.length ? prizes : [];
 
-    let finalRow: string[] = Array(COLS).fill("🍒");
-    if (isWin && targetPrizeId) {
-      const sym = slotSymbolForPrize(targetPrizeId);
-      finalRow = Array(COLS).fill(sym);
-    } else {
-      do {
-        finalRow = Array.from({ length: COLS }, pick);
-      } while (finalRow.every((s) => s === finalRow[0]));
-    }
+    // The winning PRIZE lands on the payline of every reel
+    const targetIdx = Math.max(0, pool.findIndex((p) => p.id === targetPrizeId));
 
     setOffsets(
       Array.from({ length: COLS }, (_v, reel): number => {
         const strip = strips[reel];
-        const L = strip.length;
-        const target = strip.indexOf(finalRow[reel]);
-        const base = (target - PAYLINE_ROW + L) % L;
+        const L = Math.max(strip.length, 1);
+        const base = (targetIdx - PAYLINE_ROW + L) % L;
         const loops = 3 + reel * 2 + spinCount.current * 3;
         return loops * L + base;
       }),
     );
+    const stopTimes = [1.7, 2.2, 2.7];
 
-    const stopTimes = [1.7, 2.2, 2.7, 3.2, 3.7];
     const timers: number[] = [];
-    stopTimes.forEach((t, reel) => {
+    [0, 1, 2].forEach((reel) => {
       timers.push(
         window.setTimeout(() => {
           if (spinToken.current !== token) return;
           setLanded((prev) => {
-            const next = [...prev];
+            const next = [...prev] as [boolean, boolean, boolean];
             next[reel] = true;
             return next;
           });
           tick(300 + reel * 130, 0.07, 0.09);
-          if (reel === COLS - 1 && isWin) winJingle();
-        }, t * 1000),
+          if (reel === 2 && isWin) winJingle();
+        }, stopTimes[reel] * 1000),
       );
     });
 
     const endTimer = window.setTimeout(() => {
       if (spinToken.current === token) onSpinEnd();
-    }, stopTimes[COLS - 1] * 1000 + 100);
+    }, stopTimes[2] * 1000 + 100);
     return () => {
       timers.forEach((t) => window.clearTimeout(t));
       window.clearTimeout(endTimer);
@@ -295,6 +287,7 @@ export function SlotMachine({ prizes, isSpinning, targetPrizeId, isWin, onSpinEn
                 cellH={cellH}
                 rolling={isSpinning && !landed[reel]}
                 landedAnim={landed[reel] && spinCount.current > 0}
+                arts={arts}
               />
             ))}
           </div>
@@ -448,18 +441,20 @@ function Reel({
   cellH,
   rolling,
   landedAnim,
+  arts,
 }: {
-  strip: string[];
+  strip: Prize[];
   offset: number;
   duration: number;
   cellW: number;
   cellH: number;
   rolling: boolean;
   landedAnim: boolean;
+  arts: Record<string, HTMLImageElement>;
 }) {
   const rendered = useMemo(() => {
-    const repeats = Math.ceil((offset + ROWS + 1) / strip.length);
-    const out: string[] = [];
+    const repeats = Math.ceil((offset + ROWS + 1) / Math.max(strip.length, 1));
+    const out: Prize[] = [];
     for (let r = 0; r < repeats; r++) out.push(...strip);
     return out;
   }, [strip, offset]);
@@ -482,13 +477,35 @@ function Reel({
           filter: rolling ? "blur(1.6px)" : "none",
         }}
       >
-        {rendered.map((sym, i) => (
+        {rendered.map((prize, i) => (
           <div
-            key={i}
+            key={`${prize.id}-${i}`}
             className="grid select-none place-items-center"
-            style={{ height: cellH, fontSize: Math.floor(cellH * 0.58), lineHeight: 1 }}
+            style={{ height: cellH, lineHeight: 1 }}
           >
-            <span style={{ filter: "drop-shadow(0 3px 4px rgba(90,45,4,0.35))" }}>{sym}</span>
+            {arts[prize.id] ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                src={prize.imageUrl ?? ""}
+                alt={prize.name}
+                className="object-contain"
+                style={{
+                  width: "82%",
+                  height: "auto",
+                  maxHeight: "72%",
+                  filter: "drop-shadow(0 4px 6px rgba(90,45,4,0.4))",
+                }}
+              />
+            ) : (
+              <span
+                style={{
+                  fontSize: Math.floor(cellH * 0.55),
+                  filter: "drop-shadow(0 3px 4px rgba(90,45,4,0.35))",
+                }}
+              >
+                {slotSymbolForPrize(prize.id)}
+              </span>
+            )}
           </div>
         ))}
       </div>
