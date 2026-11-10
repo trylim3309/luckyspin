@@ -297,9 +297,8 @@ export function Wheel3D({ prizes, onSpinStart, onSpinEnd, isSpinning = false, on
           const w = img.width * scale;
           const h = img.height * scale;
           ctx.drawImage(img, bx - w / 2, by - h / 2, w, h);
-          const fade = ctx.createRadialGradient(bx, by, artR * 0.3, bx, by, artR);
+          const fade = ctx.createRadialGradient(bx, by, artR * 0.86, bx, by, artR);
           fade.addColorStop(0, "rgba(0,0,0,0)");
-          fade.addColorStop(0.7, "rgba(0,0,0,0.06)");
           fade.addColorStop(1, wedgeColor(prize, i));
           ctx.fillStyle = fade;
           ctx.fillRect(bx - artR, by - artR, artR * 2, artR * 2);
