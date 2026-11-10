@@ -244,31 +244,11 @@ export default function SlotPromotionPage({
           isWin={pending?.isWin ?? false}
           onSpinEnd={handleSpinEnd}
           logoUrl={promotion.imageUrl || null}
+          spinsLeft={remainingSpins}
+          onSpinTrigger={handleSpin}
         />
 
-        <button
-          className="mt-4 sm:mt-8 px-10 sm:px-20 py-3 sm:py-5 text-white text-lg sm:text-2xl font-bold rounded-full border-2 border-emerald-400/50 transition-all duration-200 hover:scale-105 active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed"
-          style={{
-            background: "linear-gradient(180deg, #10b981 0%, #059669 100%)",
-            boxShadow: `
-              0 4px 0 #065f46,
-              0 8px 25px rgba(16,185,129,0.35),
-              inset 0 -3px 10px rgba(0,0,0,0.2),
-              inset 0 3px 10px rgba(255,255,255,0.15)
-            `,
-          }}
-          onClick={handleSpin}
-          disabled={isSpinning || remainingSpins === 0}
-        >
-          {isSpinning ? (
-            <span className="flex items-center gap-3">
-              <span className="animate-spin text-2xl">🎰</span>
-              SPINNING...
-            </span>
-          ) : (
-            "បង្វិល"
-          )}
-        </button>
+
 
         {lastResult && !showPopup && !isSpinning && (
           <div
