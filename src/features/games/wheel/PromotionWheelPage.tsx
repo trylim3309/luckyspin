@@ -199,7 +199,7 @@ export default function PromotionGamePage({
         @keyframes rayspin  { from { transform: translate(-50%, -50%) rotate(0deg); } to { transform: translate(-50%, -50%) rotate(360deg); } }
         @keyframes bokeh    { 0%,100% { opacity: 0.25; transform: scale(0.92); } 50% { opacity: 0.6; transform: scale(1.08); } }
         @keyframes tw       { 0%,100% { opacity: 0.15; transform: scale(0.8); } 50% { opacity: 0.95; transform: scale(1.2); } }
-        @keyframes btnglow  { 0%,100% { box-shadow: 0 6px 0 #92400E, 0 0 22px rgba(250,204,21,0.45); } 50% { box-shadow: 0 6px 0 #92400E, 0 0 46px rgba(250,204,21,0.85), 0 0 100px rgba(236,72,153,0.28); } }
+        @keyframes btnglow  { 0%,100% { box-shadow: 0 6px 0 #05317E, 0 0 22px rgba(15,92,236,0.5); } 50% { box-shadow: 0 6px 0 #05317E, 0 0 46px rgba(77,148,255,0.85), 0 0 100px rgba(15,92,236,0.3); } }
         @keyframes shimmer  { 0% { transform: translateX(-130%); } 55%,100% { transform: translateX(360%); } }
         @keyframes popin    { 0% { transform: scale(0.6); opacity: 0; } 70% { transform: scale(1.08); } 100% { transform: scale(1); opacity: 1; } }
         @media (prefers-reduced-motion: reduce) { [style*="rayspin"], [style*="bokeh"], [style*="tw"], [style*="btnglow"], [style*="shimmer"] { animation: none !important; } }
@@ -210,13 +210,13 @@ export default function PromotionGamePage({
       <div
         aria-hidden
         className="pointer-events-none absolute inset-0"
-        style={{ background: "linear-gradient(180deg, #0A3060 0%, #0A4A73 38%, #061C33 75%, #03101D 100%)" }}
+        style={{ background: "linear-gradient(180deg, #0a3ab0 0%, #0f5cec 32%, #072f86 58%, #041650 80%, #020A24 100%)" }}
       />
       {/* bright spotlight cone behind the wheel */}
       <div
         aria-hidden
         className="pointer-events-none absolute left-1/2 top-[8%] h-[70vh] w-[92vw] -translate-x-1/2 rounded-full blur-3xl"
-        style={{ background: "radial-gradient(ellipse, rgba(125,211,252,0.35) 0%, rgba(56,189,248,0.16) 45%, transparent 70%)" }}
+        style={{ background: "radial-gradient(ellipse, rgba(15,92,236,0.55) 0%, rgba(78,138,255,0.2) 45%, transparent 70%)" }}
       />
       {/* radiating light arcs (reference's glowing curved beams) */}
       <div
@@ -237,8 +237,8 @@ export default function PromotionGamePage({
         className="pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full"
         style={{
           width: "120vmax", height: "120vmax",
-          border: "2px solid rgba(147,197,253,0.28)",
-          borderColor: "transparent rgba(190,227,255,0.4) transparent transparent",
+          border: "2px solid rgba(120,160,255,0.35)",
+          borderColor: "transparent rgba(160,195,255,0.5) transparent transparent",
           transform: "translate(-50%, -50%) rotate(140deg)",
           animation: "rayspin 120s linear infinite",
           WebkitMaskImage: "radial-gradient(circle, black 25%, transparent 55%)",
@@ -259,7 +259,7 @@ export default function PromotionGamePage({
       <div
         aria-hidden
         className="pointer-events-none absolute left-1/2 bottom-[6%] h-40 w-[130vw] max-w-none -translate-x-1/2 rounded-full blur-3xl"
-        style={{ background: "radial-gradient(ellipse, rgba(125,211,252,0.22) 0%, rgba(253,224,71,0.1) 45%, transparent 72%)" }}
+        style={{ background: "radial-gradient(ellipse, rgba(15,92,236,0.38) 0%, rgba(253,224,71,0.12) 45%, transparent 72%)" }}
       />
       {/* vignette */}
       <div aria-hidden className="pointer-events-none absolute inset-0" style={{ background: "radial-gradient(ellipse at center, transparent 38%, rgba(2,8,18,0.82) 100%)" }} />
@@ -328,8 +328,8 @@ export default function PromotionGamePage({
         <button
           className="relative mt-2 sm:mt-3 overflow-hidden px-12 sm:px-24 py-3.5 sm:py-5 text-white text-xl sm:text-2xl font-black rounded-full transition-all duration-200 hover:scale-[1.04] active:scale-95 disabled:opacity-50 disabled:hover:scale-100 disabled:cursor-not-allowed tracking-wide"
           style={{
-            background: "linear-gradient(135deg, #FDE047 0%, #F59E0B 55%, #EC4899 135%)",
-            boxShadow: "0 6px 0 #92400E, 0 14px 34px -6px rgba(245,158,11,0.55)",
+            background: "linear-gradient(135deg, #4D94FF 0%, #0f5cec 52%, #0842A8 100%)",
+            boxShadow: "0 6px 0 #05317E, 0 14px 34px -6px rgba(15,92,236,0.6)",
             animation: isSpinning || remainingSpins === 0 ? undefined : "btnglow 2.4s ease-in-out infinite",
           }}
           onClick={handleSpin}
