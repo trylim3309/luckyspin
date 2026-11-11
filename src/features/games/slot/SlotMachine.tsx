@@ -224,7 +224,7 @@ export function SlotMachine({ prizes, isSpinning, targetPrizeId, isWin, onSpinEn
               src={logoUrl}
               alt="Game logo"
               className="relative z-10 object-contain"
-              style={{ height: "64%", maxWidth: "70%", filter: "drop-shadow(0 4px 10px rgba(0,0,0,0.55))" }}
+              style={{ height: "92%", maxWidth: "88%", filter: "drop-shadow(0 5px 14px rgba(0,0,0,0.6))" }}
             />
           ) : (
             <span className="relative z-10 text-sm font-black tracking-[0.25em] text-amber-200">WIN SLOT</span>
