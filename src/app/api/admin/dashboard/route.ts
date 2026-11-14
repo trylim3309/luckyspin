@@ -43,6 +43,10 @@ export async function GET(req: NextRequest) {
 
     const today = new Date(Date.UTC(cambodiaYear, cambodiaMonth - 1, cambodiaDay, 0, 0, 0));
 
+    // Yesterday window (same convention as `today`; Date.UTC rolls day 0 back to previous month)
+    const yesterday = new Date(Date.UTC(cambodiaYear, cambodiaMonth - 1, cambodiaDay - 1, 0, 0, 0));
+    const yesterdayEnd = new Date(Date.UTC(cambodiaYear, cambodiaMonth - 1, cambodiaDay - 1, 23, 59, 59, 999));
+
     // This week = start of current week in Cambodia timezone (Monday 00:00 ICT = Sunday 17:00 UTC)
     let cambodiaDateWeek = new Date(now.getTime() + 7 * 60 * 60 * 1000);
     const cmYearWeek = cambodiaDateWeek.getUTCFullYear();
@@ -104,7 +108,7 @@ export async function GET(req: NextRequest) {
     // All downstream aggregates depend only on teamAgentIds — run them in
     // parallel so total latency is 2 DB round-trips instead of 6 sequential
     // ones (each round-trip costs the full network latency to the DB host).
-    const [customerStats, teamTotals, monthCustomers, todayCustomers, weekCustomers, lastMonthCustomers] = await Promise.all([
+    const [customerStats, teamTotals, monthCustomers, todayCustomers, weekCustomers, lastMonthCustomers, lastMonthAgentStats, todayAgentStats, lifetimeAgentStats, yesterdayAgentStats] = await Promise.all([
       prisma.customer.groupBy({
         by: ["agentId"],
         where: baseCondition,
@@ -125,22 +129,63 @@ export async function GET(req: NextRequest) {
       prisma.customer.count({
         where: { agentId: { in: teamAgentIds }, ...depositCondition, createdAt: { gte: lastMonthStart, lte: lastMonthEnd } },
       }),
+      prisma.customer.groupBy({
+        by: ["agentId"],
+        where: { agentId: { in: teamAgentIds }, ...depositCondition, createdAt: { gte: lastMonthStart, lte: lastMonthEnd } },
+        _count: true,
+      }),
+      prisma.customer.groupBy({
+        by: ["agentId"],
+        where: { agentId: { in: teamAgentIds }, ...depositCondition, createdAt: { gte: today } },
+        _count: true,
+      }),
+      // all-time totals per agent (Today tab shows each agent's running total)
+      prisma.customer.groupBy({
+        by: ["agentId"],
+        where: { agentId: { in: teamAgentIds }, ...depositCondition },
+        _count: true,
+      }),
+      prisma.customer.groupBy({
+        by: ["agentId"],
+        where: { agentId: { in: teamAgentIds }, ...depositCondition, createdAt: { gte: yesterday, lte: yesterdayEnd } },
+        _count: true,
+      }),
     ]);
 
-    // Build agent customer list with counts
-    const agentCustomerStats = customerStats.map(stat => {
-      const agent = agentMap.get(stat.agentId);
-      return {
-        id: stat.agentId,
-        name: agent?.fullName || agent?.name || "Unknown",
-        role: agent?.role || "AGENT",
-        teams: agent?.teams || ["KING88"],
-        totalCustomers: stat._count,
-      };
-    });
+    // Build agent customer list with counts (shared shape across all three periods)
+    const rankedAgents = (
+      stats: { agentId: string | null; _count: number }[]
+    ) =>
+      stats
+        .filter(
+          (s): s is { agentId: string; _count: number } =>
+            !!s.agentId && agentMap.has(s.agentId)
+        )
+        .map(stat => {
+          const agent = agentMap.get(stat.agentId)!;
+          return {
+            id: stat.agentId,
+            name: agent.fullName || agent.name || "Unknown",
+            role: agent.role,
+            teams: agent.teams,
+            totalCustomers: stat._count,
+          };
+        })
+        .sort((a, b) => b.totalCustomers - a.totalCustomers);
 
-    // Sort by total customers descending
-    agentCustomerStats.sort((a, b) => b.totalCustomers - a.totalCustomers);
+    const agentCustomerStats = rankedAgents(customerStats);
+
+    const lastMonthAgentCustomerStats = rankedAgents(lastMonthAgentStats);
+
+    const todayAgentCustomerStats = rankedAgents(todayAgentStats);
+
+    const yesterdayAgentCustomerStats = rankedAgents(yesterdayAgentStats);
+
+    // All-time totals as a lookup for the Today tab (agentId → lifetime count)
+    const agentAllTime: Record<string, number> = {};
+    for (const s of lifetimeAgentStats) {
+      if (s.agentId) agentAllTime[s.agentId] = s._count;
+    }
 
     const teamStatsMap: Record<string, number> = { KING88: 0, SKY24: 0, B88: 0 };
     for (const t of teamTotals) {
@@ -154,6 +199,10 @@ export async function GET(req: NextRequest) {
       lastMonthCustomers,
       teamStats: teamStatsMap,
       agentStats: agentCustomerStats,
+      lastMonthAgentStats: lastMonthAgentCustomerStats,
+      todayAgentStats: todayAgentCustomerStats,
+      yesterdayAgentStats: yesterdayAgentCustomerStats,
+      agentAllTime,
       userTeams: userTeams,
       isRestricted: isRestricted,
       canViewAllTeams: canViewAllTeams,
