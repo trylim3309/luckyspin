@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useAdminData } from "@/features/admin/hooks/useAdminData";
+import { useLanguage } from "@/i18n/LanguageProvider";
 import { Badge } from "@/components/ui/badge";
 import { Trophy, Users, TrendingUp, Award, Medal, ArrowUpRight, ArrowDownRight } from "lucide-react";
 
@@ -23,6 +24,8 @@ const TEAM_COLORS: Record<Team, string> = {
 };
 
 export default function DashboardPage() {
+  const { locale } = useLanguage();
+  const totalLabel = locale === "kh" ? "សរុប" : "total";
   const [selectedTeam, setSelectedTeam] = useState<string | null>(null);
   const [boardPeriod, setBoardPeriod] = useState<"today" | "yesterday" | "this" | "last">("this");
   const { data, isLoading, mutate } = useAdminData<{
@@ -179,7 +182,7 @@ export default function DashboardPage() {
 
       {/* Team Stats - only for Admin/SUPER_ADMIN/MANAGER/TEAM_LEADER who can view all teams */}
       {safeData.canViewAllTeams && (
-        <div className="bg-white rounded-2xl border border-[#EAEBF1] shadow-[0_1px_2px_rgba(15,20,40,0.04)] p-5">
+        <div className="bg-white rounded-2xl border border-[#EAEBF1] shadow-[0_1px_2px_rgba(15,20,40,0.04)] p-4 sm:p-5">
           <div className="flex items-center justify-between mb-4">
             <h2 className="text-[15px] font-semibold text-[#1A1D27]">By Team</h2>
             {selectedTeam && (
@@ -191,7 +194,7 @@ export default function DashboardPage() {
               </button>
             )}
           </div>
-          <div className="grid grid-cols-3 gap-4">
+          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3 sm:gap-4">
             {(["KING88", "SKY24", "B88"] as Team[]).map((team) => {
               const color = TEAM_COLORS[team];
               const count = safeData.teamStats[team] || 0;
@@ -205,7 +208,7 @@ export default function DashboardPage() {
                 <button
                   key={team}
                   onClick={() => handleTeamClick(team)}
-                  className="group relative overflow-hidden text-left p-4 rounded-[16px] border border-[#EDEEF3] bg-white shadow-[0_1px_2px_rgba(15,20,40,0.04)] transition-all duration-300 hover:-translate-y-0.5 hover:border-[#E0D5FB] hover:shadow-[0_10px_24px_-10px_rgba(124,77,241,0.15)]"
+                  className="relative overflow-hidden text-left p-3 sm:p-4 rounded-[14px] sm:rounded-[16px] border border-[#EDEEF3] bg-white shadow-[0_1px_2px_rgba(15,20,40,0.04)] transition-all duration-300 hover:-translate-y-1 hover:border-[#E2D9FA] hover:shadow-[0_18px_36px_-14px_rgba(15,20,40,0.14)]"
                   style={
                     isActive
                       ? { borderColor: "transparent", boxShadow: `0 0 0 2px ${color}` }
@@ -214,27 +217,27 @@ export default function DashboardPage() {
                 >
                   {/* subtle accent wash */}
                   <div
-                    className="absolute inset-x-0 top-0 h-12 pointer-events-none"
+                    className="absolute inset-x-0 top-0 h-10 sm:h-12 pointer-events-none"
                     style={{
                       background: `linear-gradient(180deg, ${color}0D 0%, rgba(255,255,255,0) 100%)`,
                     }}
                   />
                   <div className="relative">
-                    <div className="flex items-center justify-between mb-3">
+                    <div className="flex items-center justify-between mb-2 sm:mb-3">
                       <span
-                        className="text-[10.5px] font-bold px-2 py-0.5 rounded-full"
+                        className="text-[10px] sm:text-[10.5px] font-bold px-2 py-0.5 rounded-full"
                         style={{ backgroundColor: color, color: "#fff" }}
                       >
                         {team}
                       </span>
-                      <span className="text-[11px] font-semibold text-[#8A8FA3] tabular-nums">
+                      <span className="text-[10.5px] sm:text-[11px] font-semibold text-[#8A8FA3] tabular-nums">
                         {Math.round(share)}%
                       </span>
                     </div>
-                    <p className="text-[26px] font-bold tracking-tight text-[#12141C] tabular-nums leading-none">
+                    <p className="text-[22px] sm:text-[26px] font-bold tracking-tight text-[#12141C] tabular-nums leading-none">
                       {count}
                     </p>
-                    <p className="text-[11px] text-[#7A7F92] mt-1">customers</p>
+                    <p className="text-[10.5px] sm:text-[11px] text-[#7A7F92] mt-1">customers</p>
                     {/* share bar */}
                     <div className="h-1 rounded-full bg-[#F3F4F8] mt-2.5 overflow-hidden">
                       <div
@@ -398,12 +401,12 @@ export default function DashboardPage() {
                             ? "yesterday"
                             : "customers"}
                       </p>
-                      {boardPeriod === "today" && (
+                      {(boardPeriod === "today" || boardPeriod === "yesterday") && (
                         <p className="text-[10px] text-[#8A8FA3] mt-0.5">
                           <span className="font-semibold text-[#6535C8] tabular-nums">
                             {safeData.agentAllTime[agent.id] ?? 0}
                           </span>{" "}
-                          total
+                          {totalLabel}
                         </p>
                       )}
                     </div>
