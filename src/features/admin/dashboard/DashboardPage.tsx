@@ -2,7 +2,6 @@
 
 import { useState } from "react";
 import { useAdminData } from "@/features/admin/hooks/useAdminData";
-import { useLanguage } from "@/i18n/LanguageProvider";
 import { Badge } from "@/components/ui/badge";
 import { Trophy, Users, TrendingUp, Award, Medal, ArrowUpRight, ArrowDownRight } from "lucide-react";
 
@@ -24,8 +23,6 @@ const TEAM_COLORS: Record<Team, string> = {
 };
 
 export default function DashboardPage() {
-  const { locale } = useLanguage();
-  const totalLabel = locale === "kh" ? "សរុប" : "total";
   const [selectedTeam, setSelectedTeam] = useState<string | null>(null);
   const [boardPeriod, setBoardPeriod] = useState<"today" | "yesterday" | "this" | "last">("this");
   const { data, isLoading, mutate } = useAdminData<{
@@ -95,10 +92,6 @@ export default function DashboardPage() {
         : boardPeriod === "last"
           ? "Last month's final ranking"
           : "Ranked by total customers";
-  const boardPeriodTotal = leaderboard.reduce((s, a) => s + a.totalCustomers, 0);
-  const boardAllTimeTotal = leaderboard.reduce((s, a) => s + (safeData.agentAllTime[a.id] ?? 0), 0);
-  const newCustomersLabel = locale === "kh" ? "អតិថះជនថ្មី" : "new customers";
-  const boardTotalTitle = locale === "kh" ? "សរុប" : "Total";
 
   return (
     <div className="space-y-6">
@@ -306,27 +299,6 @@ export default function DashboardPage() {
           </div>
         </div>
         <div className="p-4">
-          {/* Total strip — Today/Yesterday tabs */}
-          {(boardPeriod === "today" || boardPeriod === "yesterday") && (
-            <div className="flex items-center justify-between flex-wrap gap-2 px-4 py-2.5 mb-3 rounded-xl bg-[#F6F3FE] border border-[#E8DFFB]">
-              <span className="text-[12px] font-semibold text-[#6535C8]">{boardTotalTitle}</span>
-              <div className="flex items-center gap-4 sm:gap-5">
-                <div className="text-right">
-                  <span className="text-[16px] font-bold tabular-nums text-[#6535C8]">
-                    {boardPeriodTotal}
-                  </span>
-                  <span className="text-[10.5px] text-[#5A6072] ml-1.5">{newCustomersLabel}</span>
-                </div>
-                <div className="w-px h-6 bg-[#E8DFFB]" />
-                <div className="text-right">
-                  <span className="text-[16px] font-bold tabular-nums text-[#6535C8]">
-                    {boardAllTimeTotal}
-                  </span>
-                  <span className="text-[10.5px] text-[#5A6072] ml-1.5">{totalLabel}</span>
-                </div>
-              </div>
-            </div>
-          )}
           {/* Total strip — Today tab only */}
           {boardPeriod === "today" && (
             <div className="flex items-center justify-between px-4 py-2.5 mb-3 rounded-xl bg-[#F6F3FE] border border-[#E8DFFB]">
