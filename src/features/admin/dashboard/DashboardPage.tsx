@@ -198,7 +198,7 @@ export default function DashboardPage() {
               </button>
             )}
           </div>
-          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3 sm:gap-4">
+          <div className="grid grid-cols-3 gap-2 sm:gap-4">
             {(["KING88", "SKY24", "B88"] as Team[]).map((team) => {
               const color = TEAM_COLORS[team];
               const count = safeData.teamStats[team] || 0;
@@ -212,7 +212,7 @@ export default function DashboardPage() {
                 <button
                   key={team}
                   onClick={() => handleTeamClick(team)}
-                  className="relative overflow-hidden text-left p-3 sm:p-4 rounded-[14px] sm:rounded-[16px] border border-[#EDEEF3] bg-white shadow-[0_1px_2px_rgba(15,20,40,0.04)] transition-all duration-300 hover:-translate-y-1 hover:border-[#E2D9FA] hover:shadow-[0_18px_36px_-14px_rgba(15,20,40,0.14)]"
+                  className="relative overflow-hidden text-left p-2 sm:p-4 rounded-[12px] sm:rounded-[16px] border border-[#EDEEF3] bg-white shadow-[0_1px_2px_rgba(15,20,40,0.04)] transition-all duration-300 hover:-translate-y-1 hover:border-[#E2D9FA] hover:shadow-[0_18px_36px_-14px_rgba(15,20,40,0.14)]"
                   style={
                     isActive
                       ? { borderColor: "transparent", boxShadow: `0 0 0 2px ${color}` }
@@ -227,21 +227,21 @@ export default function DashboardPage() {
                     }}
                   />
                   <div className="relative">
-                    <div className="flex items-center justify-between mb-2 sm:mb-3">
+                    <div className="flex items-center justify-between mb-1.5 sm:mb-3">
                       <span
-                        className="text-[10px] sm:text-[10.5px] font-bold px-2 py-0.5 rounded-full"
+                        className="text-[9px] sm:text-[10.5px] font-bold px-1.5 sm:px-2 py-0.5 rounded-full whitespace-nowrap"
                         style={{ backgroundColor: color, color: "#fff" }}
                       >
                         {team}
                       </span>
-                      <span className="text-[10.5px] sm:text-[11px] font-semibold text-[#8A8FA3] tabular-nums">
+                      <span className="hidden sm:inline text-[11px] font-semibold text-[#8A8FA3] tabular-nums">
                         {Math.round(share)}%
                       </span>
                     </div>
-                    <p className="text-[22px] sm:text-[26px] font-bold tracking-tight text-[#12141C] tabular-nums leading-none">
+                    <p className="text-[18px] sm:text-[26px] font-bold tracking-tight text-[#12141C] tabular-nums leading-none">
                       {count}
                     </p>
-                    <p className="text-[10.5px] sm:text-[11px] text-[#7A7F92] mt-1">customers</p>
+                    <p className="text-[9px] sm:text-[11px] text-[#7A7F92] mt-0.5 sm:mt-1">customers</p>
                     {/* share bar */}
                     <div className="h-1 rounded-full bg-[#F3F4F8] mt-2.5 overflow-hidden">
                       <div
