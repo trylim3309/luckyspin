@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useAdminData } from "@/features/admin/hooks/useAdminData";
 import { Badge } from "@/components/ui/badge";
-import { Trophy, Users, TrendingUp, Award, Medal } from "lucide-react";
+import { Trophy, Users, TrendingUp, Award, Medal, ArrowUpRight, ArrowDownRight } from "lucide-react";
 
 type Team = "KING88" | "SKY24" | "B88";
 
@@ -95,70 +95,93 @@ export default function DashboardPage() {
 
   return (
     <div className="space-y-6">
-      {/* Summary Cards — one row at every width (compact on mobile), original card style */}
+      {/* Summary Cards — always one row (compact on mobile) */}
       <div className="grid grid-cols-4 gap-2 sm:gap-3.5 lg:gap-5">
-        <div className="bg-white rounded-xl border border-[#E2E8F0] p-3 sm:p-5 shadow-sm hover:border-[#E0D5FB] hover:shadow-[0_6px_20px_-8px_rgba(124,77,241,0.15)] hover:-translate-y-0.5 transition-all">
-          <div className="flex items-center gap-2 sm:gap-3">
-            <div className="w-9 h-9 sm:w-12 sm:h-12 rounded-xl bg-[#F6F3FE] border border-[#E8DFFB] flex items-center justify-center flex-shrink-0">
-              <Users className="w-5 h-5 sm:w-6 sm:h-6 text-[#7C4DF1]" />
-            </div>
-            <div className="min-w-0">
-              <p className="text-[10px] sm:text-[12px] text-[#6B7280] font-medium whitespace-nowrap">Today</p>
-              <p className="text-[19px] sm:text-[24px] font-bold text-[#1A1D27] tabular-nums tracking-tight">
-                {safeData.todayCustomers}
-              </p>
-            </div>
-          </div>
-        </div>
+        {[
+          {
+            label: "Today",
+            value: safeData.todayCustomers,
+            Icon: Users,
+            color: "#7C4DF1",
+          },
+          {
+            label: "This Week",
+            value: safeData.weekCustomers,
+            Icon: TrendingUp,
+            color: "#3B82F6",
+          },
+          {
+            label: "This Month",
+            value: safeData.monthCustomers,
+            Icon: Award,
+            color: "#10B981",
+            delta:
+              safeData.lastMonthCustomers > 0
+                ? Math.round(
+                    ((safeData.monthCustomers - safeData.lastMonthCustomers) /
+                      safeData.lastMonthCustomers) *
+                      100
+                  )
+                : null,
+          },
+          {
+            label: "Last Month",
+            value: safeData.lastMonthCustomers,
+            Icon: Trophy,
+            color: "#F97316",
+          },
+        ].map(({ label, value, Icon, color, delta }) => (
+          <div
+            key={label}
+            className="relative overflow-hidden bg-white rounded-[14px] p-3 border border-[#EDEEF3] shadow-[0_1px_2px_rgba(15,20,40,0.05)] sm:rounded-[20px] sm:p-4 lg:px-5 lg:py-4 transition-all duration-300 hover:-translate-y-1 hover:border-[#E2D9FA] hover:shadow-[0_18px_36px_-14px_rgba(15,20,40,0.14)]"
+          >
+            {/* subtle accent wash */}
+            <div
+              className="absolute inset-x-0 top-0 h-10 sm:h-14 pointer-events-none"
+              style={{
+                background: `linear-gradient(180deg, ${color}0F 0%, rgba(255,255,255,0) 100%)`,
+              }}
+            />
 
-        <div className="bg-white rounded-xl border border-[#E2E8F0] p-3 sm:p-5 shadow-sm hover:border-[#E0D5FB] hover:shadow-[0_6px_20px_-8px_rgba(124,77,241,0.15)] hover:-translate-y-0.5 transition-all">
-          <div className="flex items-center gap-2 sm:gap-3">
-            <div className="w-9 h-9 sm:w-12 sm:h-12 rounded-xl bg-[#EFF5FF] border border-[#DBEAFE] flex items-center justify-center flex-shrink-0">
-              <TrendingUp className="w-5 h-5 sm:w-6 sm:h-6 text-[#3B82F6]" />
+            <div className="relative flex items-center justify-between gap-2">
+              <div className="flex items-center gap-1.5 min-w-0 flex-1">
+                <Icon style={{ color }} className="h-3 w-3 sm:h-4 sm:w-4 flex-shrink-0" />
+                <p className="text-[9.5px] font-medium text-[#7A7F92] whitespace-nowrap truncate flex-1 min-w-0 sm:text-[12.5px]">
+                  {label}
+                </p>
+              </div>
+              {typeof delta === "number" && (
+                <span
+                  className={`flex items-center gap-0.5 text-[9.5px] font-semibold pl-1 pr-1.5 py-0.5 rounded-full sm:text-[11.5px] sm:pl-1.5 sm:pr-2 sm:py-1 ${
+                    delta >= 0
+                      ? "bg-[#ECFDF5] text-[#059669]"
+                      : "bg-[#FEF2F2] text-[#DC2626]"
+                  }`}
+                >
+                  {delta >= 0 ? (
+                    <ArrowUpRight className="h-3 w-3 sm:h-3.5 sm:w-3.5" />
+                  ) : (
+                    <ArrowDownRight className="h-3 w-3 sm:h-3.5 sm:w-3.5" />
+                  )}
+                  {Math.abs(delta)}%
+                </span>
+              )}
             </div>
-            <div className="min-w-0">
-              <p className="text-[10px] sm:text-[12px] text-[#6B7280] font-medium whitespace-nowrap">This Week</p>
-              <p className="text-[19px] sm:text-[24px] font-bold text-[#1A1D27] tabular-nums tracking-tight">
-                {safeData.weekCustomers}
-              </p>
-            </div>
-          </div>
-        </div>
 
-        <div className="bg-white rounded-xl border border-[#E2E8F0] p-3 sm:p-5 shadow-sm hover:border-[#E0D5FB] hover:shadow-[0_6px_20px_-8px_rgba(124,77,241,0.15)] hover:-translate-y-0.5 transition-all">
-          <div className="flex items-center gap-2 sm:gap-3">
-            <div className="w-9 h-9 sm:w-12 sm:h-12 rounded-xl bg-[#F0FDF4] border border-[#DCFCE7] flex items-center justify-center flex-shrink-0">
-              <Award className="w-5 h-5 sm:w-6 sm:h-6 text-[#16A34A]" />
-            </div>
-            <div className="min-w-0">
-              <p className="text-[10px] sm:text-[12px] text-[#6B7280] font-medium whitespace-nowrap">This Month</p>
-              <p className="text-[19px] sm:text-[24px] font-bold text-[#1A1D27] tabular-nums tracking-tight">
-                {safeData.monthCustomers}
+            <div className="relative mt-0.5 sm:mt-1.5">
+              <p className="text-[19px] leading-none font-bold tracking-tight text-[#12141C] tabular-nums sm:text-[26px]">
+                {value}
               </p>
             </div>
           </div>
-        </div>
-
-        <div className="bg-white rounded-xl border border-[#E2E8F0] p-3 sm:p-5 shadow-sm hover:border-[#E0D5FB] hover:shadow-[0_6px_20px_-8px_rgba(124,77,241,0.15)] hover:-translate-y-0.5 transition-all">
-          <div className="flex items-center gap-2 sm:gap-3">
-            <div className="w-9 h-9 sm:w-12 sm:h-12 rounded-xl bg-[#FFF7ED] border border-[#FFEDD5] flex items-center justify-center flex-shrink-0">
-              <Trophy className="w-5 h-5 sm:w-6 sm:h-6 text-[#EA580C]" />
-            </div>
-            <div className="min-w-0">
-              <p className="text-[10px] sm:text-[12px] text-[#6B7280] font-medium whitespace-nowrap">Last Month</p>
-              <p className="text-[19px] sm:text-[24px] font-bold text-[#1A1D27] tabular-nums tracking-tight">
-                {safeData.lastMonthCustomers}
-              </p>
-            </div>
-          </div>
-        </div>
+        ))}
       </div>
 
       {/* Team Stats - only for Admin/SUPER_ADMIN/MANAGER/TEAM_LEADER who can view all teams */}
       {safeData.canViewAllTeams && (
-        <div className="bg-white rounded-xl border border-[#E2E8F0] p-5 shadow-sm">
+        <div className="bg-white rounded-2xl border border-[#EAEBF1] shadow-[0_1px_2px_rgba(15,20,40,0.04)] p-5">
           <div className="flex items-center justify-between mb-4">
-            <h2 className="text-[16px] font-semibold text-[#495057]">By Team</h2>
+            <h2 className="text-[15px] font-semibold text-[#1A1D27]">By Team</h2>
             {selectedTeam && (
               <button
                 onClick={() => setSelectedTeam(null)}
@@ -169,26 +192,63 @@ export default function DashboardPage() {
             )}
           </div>
           <div className="grid grid-cols-3 gap-4">
-            {(["KING88", "SKY24", "B88"] as Team[]).map((team) => (
-              <button
-                key={team}
-                onClick={() => handleTeamClick(team)}
-                className={`text-center p-4 rounded-xl transition-all ${
-                  selectedTeam === team
-                    ? "ring-2 ring-[#6D41D7] bg-[#F8F9FA]"
-                    : "bg-[#F8F9FA] hover:bg-[#F0F1F3]"
-                }`}
-              >
-                <Badge
-                  className="text-xs font-bold mb-2"
-                  style={{ backgroundColor: TEAM_COLORS[team], color: "#fff" }}
+            {(["KING88", "SKY24", "B88"] as Team[]).map((team) => {
+              const color = TEAM_COLORS[team];
+              const count = safeData.teamStats[team] || 0;
+              const totalTeams =
+                (safeData.teamStats.KING88 || 0) +
+                (safeData.teamStats.SKY24 || 0) +
+                (safeData.teamStats.B88 || 0);
+              const share = totalTeams > 0 ? (count / totalTeams) * 100 : 0;
+              const isActive = selectedTeam === team;
+              return (
+                <button
+                  key={team}
+                  onClick={() => handleTeamClick(team)}
+                  className="group relative overflow-hidden text-left p-4 rounded-[16px] border border-[#EDEEF3] bg-white shadow-[0_1px_2px_rgba(15,20,40,0.04)] transition-all duration-300 hover:-translate-y-0.5 hover:border-[#E0D5FB] hover:shadow-[0_10px_24px_-10px_rgba(124,77,241,0.15)]"
+                  style={
+                    isActive
+                      ? { borderColor: "transparent", boxShadow: `0 0 0 2px ${color}` }
+                      : undefined
+                  }
                 >
-                  {team}
-                </Badge>
-                <p className="text-[28px] font-bold text-[#212529] tabular-nums">{safeData.teamStats[team] || 0}</p>
-                <p className="text-[12px] text-[#6B7280]">customers</p>
-              </button>
-            ))}
+                  {/* subtle accent wash */}
+                  <div
+                    className="absolute inset-x-0 top-0 h-12 pointer-events-none"
+                    style={{
+                      background: `linear-gradient(180deg, ${color}0D 0%, rgba(255,255,255,0) 100%)`,
+                    }}
+                  />
+                  <div className="relative">
+                    <div className="flex items-center justify-between mb-3">
+                      <span
+                        className="text-[10.5px] font-bold px-2 py-0.5 rounded-full"
+                        style={{ backgroundColor: color, color: "#fff" }}
+                      >
+                        {team}
+                      </span>
+                      <span className="text-[11px] font-semibold text-[#8A8FA3] tabular-nums">
+                        {Math.round(share)}%
+                      </span>
+                    </div>
+                    <p className="text-[26px] font-bold tracking-tight text-[#12141C] tabular-nums leading-none">
+                      {count}
+                    </p>
+                    <p className="text-[11px] text-[#7A7F92] mt-1">customers</p>
+                    {/* share bar */}
+                    <div className="h-1 rounded-full bg-[#F3F4F8] mt-2.5 overflow-hidden">
+                      <div
+                        className="h-full rounded-full transition-all duration-300"
+                        style={{
+                          width: `${Math.max(share, 2)}%`,
+                          background: `linear-gradient(90deg, ${color}B3, ${color})`,
+                        }}
+                      />
+                    </div>
+                  </div>
+                </button>
+              );
+            })}
           </div>
         </div>
       )}
