@@ -95,6 +95,10 @@ export default function DashboardPage() {
         : boardPeriod === "last"
           ? "Last month's final ranking"
           : "Ranked by total customers";
+  const boardPeriodTotal = leaderboard.reduce((s, a) => s + a.totalCustomers, 0);
+  const boardAllTimeTotal = leaderboard.reduce((s, a) => s + (safeData.agentAllTime[a.id] ?? 0), 0);
+  const newCustomersLabel = locale === "kh" ? "អតិថះជនថ្មី" : "new customers";
+  const boardTotalTitle = locale === "kh" ? "សរុប" : "Total";
 
   return (
     <div className="space-y-6">
@@ -302,6 +306,27 @@ export default function DashboardPage() {
           </div>
         </div>
         <div className="p-4">
+          {/* Total strip — Today/Yesterday tabs */}
+          {(boardPeriod === "today" || boardPeriod === "yesterday") && (
+            <div className="flex items-center justify-between flex-wrap gap-2 px-4 py-2.5 mb-3 rounded-xl bg-[#F6F3FE] border border-[#E8DFFB]">
+              <span className="text-[12px] font-semibold text-[#6535C8]">{boardTotalTitle}</span>
+              <div className="flex items-center gap-4 sm:gap-5">
+                <div className="text-right">
+                  <span className="text-[16px] font-bold tabular-nums text-[#6535C8]">
+                    {boardPeriodTotal}
+                  </span>
+                  <span className="text-[10.5px] text-[#5A6072] ml-1.5">{newCustomersLabel}</span>
+                </div>
+                <div className="w-px h-6 bg-[#E8DFFB]" />
+                <div className="text-right">
+                  <span className="text-[16px] font-bold tabular-nums text-[#6535C8]">
+                    {boardAllTimeTotal}
+                  </span>
+                  <span className="text-[10.5px] text-[#5A6072] ml-1.5">{totalLabel}</span>
+                </div>
+              </div>
+            </div>
+          )}
           {/* Total strip — Today tab only */}
           {boardPeriod === "today" && (
             <div className="flex items-center justify-between px-4 py-2.5 mb-3 rounded-xl bg-[#F6F3FE] border border-[#E8DFFB]">
@@ -394,21 +419,7 @@ export default function DashboardPage() {
                     {/* Count */}
                     <div className="text-right flex-shrink-0">
                       <span className="text-[19px] font-bold tabular-nums text-[#6535C8]">{agent.totalCustomers}</span>
-                      <p className="text-[10.5px] text-[#8A8FA3] leading-tight">
-                        {boardPeriod === "today"
-                          ? "today"
-                          : boardPeriod === "yesterday"
-                            ? "yesterday"
-                            : "customers"}
-                      </p>
-                      {(boardPeriod === "today" || boardPeriod === "yesterday") && (
-                        <p className="text-[10px] text-[#8A8FA3] mt-0.5">
-                          <span className="font-semibold text-[#6535C8] tabular-nums">
-                            {safeData.agentAllTime[agent.id] ?? 0}
-                          </span>{" "}
-                          {totalLabel}
-                        </p>
-                      )}
+                      <p className="text-[10.5px] text-[#8A8FA3] leading-tight">customers</p>
                     </div>
                   </div>
                 );
