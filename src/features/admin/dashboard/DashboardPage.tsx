@@ -303,11 +303,15 @@ export default function DashboardPage() {
         </div>
         <div className="p-4">
           {/* Total strip — Today tab only */}
-          {boardPeriod === "today" && (
+          {(boardPeriod === "today" || boardPeriod === "yesterday") && (
             <div className="flex items-center justify-between px-4 py-2.5 mb-3 rounded-xl bg-[#F6F3FE] border border-[#E8DFFB]">
-              <span className="text-[12px] font-medium text-[#5A6072]">Total customers today</span>
+              <span className="text-[12px] font-medium text-[#5A6072]">
+                {boardPeriod === "today" ? "Total customers today" : "Total customers yesterday"}
+              </span>
               <span className="text-[16px] font-bold tabular-nums text-[#6535C8]">
-                {safeData.todayCustomers}
+                {boardPeriod === "today"
+                  ? safeData.todayCustomers
+                  : safeData.yesterdayAgentStats.reduce((s, a) => s + a.totalCustomers, 0)}
               </span>
             </div>
           )}
