@@ -97,56 +97,56 @@ export default function DashboardPage() {
     <div className="space-y-6">
       {/* Summary Cards — one row at every width (compact on mobile), original card style */}
       <div className="grid grid-cols-4 gap-2 sm:gap-3.5 lg:gap-5">
-        <div className="bg-white rounded-xl border border-[#E2E8F0] p-3 sm:p-5 shadow-sm">
+        <div className="bg-white rounded-xl border border-[#E2E8F0] p-3 sm:p-5 shadow-sm hover:border-[#E0D5FB] hover:shadow-[0_6px_20px_-8px_rgba(124,77,241,0.15)] hover:-translate-y-0.5 transition-all">
           <div className="flex items-center gap-2 sm:gap-3">
-            <div className="w-9 h-9 sm:w-12 sm:h-12 rounded-xl bg-purple-100 flex items-center justify-center flex-shrink-0">
-              <Users className="w-5 h-5 sm:w-6 sm:h-6 text-purple-600" />
+            <div className="w-9 h-9 sm:w-12 sm:h-12 rounded-xl bg-[#F6F3FE] border border-[#E8DFFB] flex items-center justify-center flex-shrink-0">
+              <Users className="w-5 h-5 sm:w-6 sm:h-6 text-[#7C4DF1]" />
             </div>
             <div className="min-w-0">
-              <p className="text-[10px] sm:text-[12px] text-[#6B7280] whitespace-nowrap">Today</p>
-              <p className="text-[19px] sm:text-[24px] font-bold text-[#212529] tabular-nums">
+              <p className="text-[10px] sm:text-[12px] text-[#6B7280] font-medium whitespace-nowrap">Today</p>
+              <p className="text-[19px] sm:text-[24px] font-bold text-[#1A1D27] tabular-nums tracking-tight">
                 {safeData.todayCustomers}
               </p>
             </div>
           </div>
         </div>
 
-        <div className="bg-white rounded-xl border border-[#E2E8F0] p-3 sm:p-5 shadow-sm">
+        <div className="bg-white rounded-xl border border-[#E2E8F0] p-3 sm:p-5 shadow-sm hover:border-[#E0D5FB] hover:shadow-[0_6px_20px_-8px_rgba(124,77,241,0.15)] hover:-translate-y-0.5 transition-all">
           <div className="flex items-center gap-2 sm:gap-3">
-            <div className="w-9 h-9 sm:w-12 sm:h-12 rounded-xl bg-blue-100 flex items-center justify-center flex-shrink-0">
-              <TrendingUp className="w-5 h-5 sm:w-6 sm:h-6 text-blue-600" />
+            <div className="w-9 h-9 sm:w-12 sm:h-12 rounded-xl bg-[#EFF5FF] border border-[#DBEAFE] flex items-center justify-center flex-shrink-0">
+              <TrendingUp className="w-5 h-5 sm:w-6 sm:h-6 text-[#3B82F6]" />
             </div>
             <div className="min-w-0">
-              <p className="text-[10px] sm:text-[12px] text-[#6B7280] whitespace-nowrap">This Week</p>
-              <p className="text-[19px] sm:text-[24px] font-bold text-[#212529] tabular-nums">
+              <p className="text-[10px] sm:text-[12px] text-[#6B7280] font-medium whitespace-nowrap">This Week</p>
+              <p className="text-[19px] sm:text-[24px] font-bold text-[#1A1D27] tabular-nums tracking-tight">
                 {safeData.weekCustomers}
               </p>
             </div>
           </div>
         </div>
 
-        <div className="bg-white rounded-xl border border-[#E2E8F0] p-3 sm:p-5 shadow-sm">
+        <div className="bg-white rounded-xl border border-[#E2E8F0] p-3 sm:p-5 shadow-sm hover:border-[#E0D5FB] hover:shadow-[0_6px_20px_-8px_rgba(124,77,241,0.15)] hover:-translate-y-0.5 transition-all">
           <div className="flex items-center gap-2 sm:gap-3">
-            <div className="w-9 h-9 sm:w-12 sm:h-12 rounded-xl bg-green-100 flex items-center justify-center flex-shrink-0">
-              <Award className="w-5 h-5 sm:w-6 sm:h-6 text-green-600" />
+            <div className="w-9 h-9 sm:w-12 sm:h-12 rounded-xl bg-[#F0FDF4] border border-[#DCFCE7] flex items-center justify-center flex-shrink-0">
+              <Award className="w-5 h-5 sm:w-6 sm:h-6 text-[#16A34A]" />
             </div>
             <div className="min-w-0">
-              <p className="text-[10px] sm:text-[12px] text-[#6B7280] whitespace-nowrap">This Month</p>
-              <p className="text-[19px] sm:text-[24px] font-bold text-[#212529] tabular-nums">
+              <p className="text-[10px] sm:text-[12px] text-[#6B7280] font-medium whitespace-nowrap">This Month</p>
+              <p className="text-[19px] sm:text-[24px] font-bold text-[#1A1D27] tabular-nums tracking-tight">
                 {safeData.monthCustomers}
               </p>
             </div>
           </div>
         </div>
 
-        <div className="bg-white rounded-xl border border-[#E2E8F0] p-3 sm:p-5 shadow-sm">
+        <div className="bg-white rounded-xl border border-[#E2E8F0] p-3 sm:p-5 shadow-sm hover:border-[#E0D5FB] hover:shadow-[0_6px_20px_-8px_rgba(124,77,241,0.15)] hover:-translate-y-0.5 transition-all">
           <div className="flex items-center gap-2 sm:gap-3">
-            <div className="w-9 h-9 sm:w-12 sm:h-12 rounded-xl bg-orange-100 flex items-center justify-center flex-shrink-0">
-              <Trophy className="w-5 h-5 sm:w-6 sm:h-6 text-orange-600" />
+            <div className="w-9 h-9 sm:w-12 sm:h-12 rounded-xl bg-[#FFF7ED] border border-[#FFEDD5] flex items-center justify-center flex-shrink-0">
+              <Trophy className="w-5 h-5 sm:w-6 sm:h-6 text-[#EA580C]" />
             </div>
             <div className="min-w-0">
-              <p className="text-[10px] sm:text-[12px] text-[#6B7280] whitespace-nowrap">Last Month</p>
-              <p className="text-[19px] sm:text-[24px] font-bold text-[#212529] tabular-nums">
+              <p className="text-[10px] sm:text-[12px] text-[#6B7280] font-medium whitespace-nowrap">Last Month</p>
+              <p className="text-[19px] sm:text-[24px] font-bold text-[#1A1D27] tabular-nums tracking-tight">
                 {safeData.lastMonthCustomers}
               </p>
             </div>
