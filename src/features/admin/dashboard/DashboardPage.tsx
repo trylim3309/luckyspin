@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useAdminData } from "@/features/admin/hooks/useAdminData";
+import { useLanguage } from "@/i18n/LanguageProvider";
 import { Badge } from "@/components/ui/badge";
 import { Trophy, Users, TrendingUp, Award, Medal, ArrowUpRight, ArrowDownRight } from "lucide-react";
 
@@ -23,6 +24,8 @@ const TEAM_COLORS: Record<Team, string> = {
 };
 
 export default function DashboardPage() {
+  const { locale } = useLanguage();
+  const totalLabel = locale === "kh" ? "សរុប" : "total";
   const [selectedTeam, setSelectedTeam] = useState<string | null>(null);
   const [boardPeriod, setBoardPeriod] = useState<"today" | "yesterday" | "this" | "last">("this");
   const { data, isLoading, mutate } = useAdminData<{
@@ -392,6 +395,14 @@ export default function DashboardPage() {
                     <div className="text-right flex-shrink-0">
                       <span className="text-[19px] font-bold tabular-nums text-[#6535C8]">{agent.totalCustomers}</span>
                       <p className="text-[10.5px] text-[#8A8FA3] leading-tight">customers</p>
+                      {(boardPeriod === "today" || boardPeriod === "yesterday") && (
+                        <p className="text-[10px] text-[#8A8FA3] mt-0.5">
+                          <span className="font-semibold text-[#6535C8] tabular-nums">
+                            {safeData.agentAllTime[agent.id] ?? 0}
+                          </span>{" "}
+                          {totalLabel}
+                        </p>
+                      )}
                     </div>
                   </div>
                 );
