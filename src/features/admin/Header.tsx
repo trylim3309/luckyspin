@@ -88,7 +88,15 @@ export function AdminHeader({ user, sidebarCollapsed, sidebarHidden, isSmallScre
       }}
     >
       {/* Left side - Menu button + User Badges */}
-      <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
+      <div
+        style={{
+          display: "flex",
+          alignItems: "center",
+          gap: "12px",
+          minWidth: 0,
+          ...(isSmallScreen ? { flex: "1 1 0%" } : {}),
+        }}
+      >
         {/* Sidebar Toggle Button — only on small screens (sidebar is always
             visible on desktop, so the burger has nothing to do there) */}
         {isSmallScreen && (
@@ -105,6 +113,7 @@ export function AdminHeader({ user, sidebarCollapsed, sidebarHidden, isSmallScre
               display: "flex",
               alignItems: "center",
               justifyContent: "center",
+              flexShrink: 0,
               transition: "background 0.2s",
             }}
             onMouseEnter={(e) => e.currentTarget.style.background = "#F4F5F7"}
@@ -114,10 +123,10 @@ export function AdminHeader({ user, sidebarCollapsed, sidebarHidden, isSmallScre
           </button>
         )}
 
-        {/* User Badges — one bordered chip group */}
+        {/* User Badges — one bordered chip group (horizontally scrollable on small screens) */}
         {(user?.fullName || user?.teams) && (
           <div
-            className="hdr-badge-group"
+            className={`hdr-badge-group${isSmallScreen ? " hdr-badge-scroll" : ""}`}
             style={{
               display: "flex",
               alignItems: "center",
@@ -127,6 +136,16 @@ export function AdminHeader({ user, sidebarCollapsed, sidebarHidden, isSmallScre
               borderRadius: "12px",
               border: "1px solid rgba(20, 24, 40, 0.07)",
               background: "transparent",
+              ...(isSmallScreen
+                ? {
+                    flex: "1 1 auto",
+                    maxWidth: "none",
+                    overflowX: "auto",
+                    overflowY: "hidden",
+                    scrollbarWidth: "none",
+                    WebkitOverflowScrolling: "touch",
+                  }
+                : {}),
             }}
           >
             {user?.fullName && (
@@ -142,7 +161,8 @@ export function AdminHeader({ user, sidebarCollapsed, sidebarHidden, isSmallScre
                   whiteSpace: "nowrap",
                   overflow: "hidden",
                   textOverflow: "ellipsis",
-                  maxWidth: isSmallScreen ? "110px" : "180px",
+                  flexShrink: 0,
+                  ...(isSmallScreen ? { maxWidth: "none" } : { maxWidth: "180px" }),
                 }}>
                 {user.fullName}
               </span>
@@ -160,6 +180,7 @@ export function AdminHeader({ user, sidebarCollapsed, sidebarHidden, isSmallScre
                   fontWeight: 650,
                   letterSpacing: "0.04em",
                   whiteSpace: "nowrap",
+                  flexShrink: 0,
                 }}>
                   {team}
                 </span>
@@ -420,6 +441,15 @@ export function AdminHeader({ user, sidebarCollapsed, sidebarHidden, isSmallScre
         .hdr-badge-group {
           max-width: 42vw;
           overflow: hidden;
+        }
+        .hdr-badge-scroll {
+          -webkit-overflow-scrolling: touch;
+          overscroll-behavior-x: contain;
+        }
+        .hdr-badge-scroll::-webkit-scrollbar {
+          display: none;
+          width: 0;
+          height: 0;
         }
         #sidebar-toggle-btn:hover {
           background: #F3F4F8;

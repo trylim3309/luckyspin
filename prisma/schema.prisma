@@ -44,7 +44,7 @@ model User {
   phone            String?          @unique
   telegramChatId   String?          @unique
   telegramUsername String?
-  team             Team             @default(KING88)
+  team             Team             @default(SKY24)
   dailySpins       DailySpinCount[]
   spinResults      SpinResult[]
   transactions     SpinTransaction[]
