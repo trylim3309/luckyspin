@@ -41,3 +41,11 @@ yarn-error.log*
 next-env.d.ts
 
 /src/generated/prisma
+
+# CRM service (tele system) runtime artifacts — kept on disk for the deploy bundle, not in git
+# NOTE: tele/crm-backend/uploads/ is NOT ignored on purpose: the deploy bundle must
+# carry the existing group/lead media so the CRM DB references keep resolving.
+tele/crm-backend/venv*/
+tele/crm-backend/sessions/
+tele/crm-backend/data.db
+tele/crm-frontend/.next/
