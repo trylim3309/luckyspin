@@ -6,4 +6,10 @@ default keeps the historical "sessions" directory behavior.
 """
 import os
 
-SESSION_DIR = os.environ.get("TELE_SESSIONS_DIR", "sessions")
+# On the shared Vercel project the env arrives as CRM_TELE_SESSIONS_DIR
+# (project-wide CRM_ prefix); locally the plain name applies.
+SESSION_DIR = (
+    os.environ.get("TELE_SESSIONS_DIR")
+    or os.environ.get("CRM_TELE_SESSIONS_DIR")
+    or "sessions"
+)

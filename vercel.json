@@ -11,7 +11,7 @@
       "root": "tele/crm-backend",
       "entrypoint": "app.main:app",
       "rewrites": [
-        { "source": "/api/crm/:path*", "destination": "/api/:path*" }
+        { "source": "/api/crm/:path*", "destination": "/:path*" }
       ]
     }
   },
@@ -20,6 +20,7 @@
     { "source": "/admin/telegram/contacts/:path*", "destination": { "service": "web" } },
     { "source": "/admin/telegram", "destination": { "service": "crm" } },
     { "source": "/admin/telegram/:path*", "destination": { "service": "crm" } },
-    { "source": "/api/crm/:path*", "destination": { "service": "crm-api" } }
+    { "source": "/api/crm/:path*", "destination": { "service": "crm-api" } },
+    { "source": "/(.*)", "destination": { "service": "web" } }
   ]
 }
