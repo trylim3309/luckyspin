@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 
-export function middleware(req: NextRequest) {
+export function proxy(req: NextRequest) {
   const adminSession = req.cookies.get("admin_session");
   const { pathname } = req.nextUrl;
 
