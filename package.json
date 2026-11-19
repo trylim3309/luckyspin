@@ -10,7 +10,8 @@
     "lint": "eslint",
     "db:seed": "npx tsx prisma/seed/seed.ts",
     "db:migrate": "npx prisma migrate dev",
-    "db:push": "npx prisma db push"
+    "db:push": "npx prisma db push",
+    "deploy": "node scripts/deploy-guard.js"
   },
   "prisma": {
     "seed": "npx tsx prisma/seed/seed.ts"
