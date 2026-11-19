@@ -284,6 +284,19 @@ model TelegramContact {
   updatedAt    DateTime @updatedAt
 }
 
+// Imported legacy CRM leads (tele system was removed 2026-11-19).
+model TelegramLead {
+  id             String   @id @default(cuid())
+  telegramUserId String   @unique
+  firstName      String?
+  lastName       String?
+  username       String?
+  phone          String?
+  status         String   @default("new")
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+}
+
 enum CallStatus {
   NOT_CONTACTED
   CALLED

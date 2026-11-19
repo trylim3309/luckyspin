@@ -53,9 +53,9 @@ const permissionMap: Record<string, string[]> = {
   spin_history: ["/admin/spin-history"],
   promotions: ["/admin/promotions"],
   team: ["/admin/team"],
-  settings: ["/admin/settings", "/admin/admin-users", "/admin/roles", "/admin/games", "/admin/telegram", "/admin/telegram/contacts"],
+  settings: ["/admin/settings", "/admin/admin-users", "/admin/roles", "/admin/games", "/admin/telegram", "/admin/telegram/leads", "/admin/telegram/contacts"],
   customers: ["/admin/customers/new", "/admin/customers/old"],
-  telegram: ["/admin/telegram", "/admin/telegram/contacts"],
+  telegram: ["/admin/telegram", "/admin/telegram/leads", "/admin/telegram/contacts"],
   games: ["/admin/games"],
 };
 
@@ -79,7 +79,7 @@ export function AdminSidebar({ collapsed, hidden, onCollapsedChange, onHiddenCha
     { href: "/admin/admin-users", label: t("common.adminUsers"), icon: Users },
     { href: "/admin/team", label: t("common.team"), icon: Handshake },
     { href: "/admin/promotions", label: t("common.promotions"), icon: Tag },
-    { href: "/admin/telegram/contacts", label: t("common.telegram"), icon: MessageSquare },
+    { href: "/admin/telegram/leads", label: t("common.telegram"), icon: MessageSquare },
     { href: "/admin/telegram/contacts", label: t("common.telegramContacts"), icon: UserCheck },
     { href: "/admin/customers/new", label: t("common.newCustomers"), icon: UserPlus },
     { href: "/admin/customers/old", label: t("common.oldCustomers"), icon: UserCheck },
@@ -92,7 +92,7 @@ export function AdminSidebar({ collapsed, hidden, onCollapsedChange, onHiddenCha
   );
 
   const settingItems = navItems.filter(item =>
-    ["/admin/settings", "/admin/admin-users", "/admin/roles", "/admin/games", "/admin/team", "/admin/telegram", "/admin/telegram/contacts"].includes(item.href)
+    ["/admin/settings", "/admin/admin-users", "/admin/roles", "/admin/games", "/admin/team", "/admin/telegram", "/admin/telegram/leads", "/admin/telegram/contacts"].includes(item.href)
   );
 
   const marketingItems = navItems.filter(item =>
