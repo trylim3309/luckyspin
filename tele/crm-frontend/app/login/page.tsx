@@ -1,20 +1,29 @@
 "use client";
 
 import { useEffect } from "react";
+import { LocalLoginForm } from "@/components/LocalLoginForm";
 
-// The TELE CRM no longer has its own login: under shared hosting with the
-// luckyspin admin, authentication comes from /admin/telegram (SSO hand-off).
-// Anyone landing here directly goes to the luckyspin admin login.
-// Client-side redirect from a client component (not server redirect())
-// guarantees a host-absolute path unaffected by this app's basePath.
+// Production: no CRM login of its own — SSO from the hosting luckyspin admin
+// (same origin), and visitors without a session go to luckyspin's /admin/login.
+// Local dev: the CRM runs standalone (its own port), so same-origin SSO cannot
+// reach the luckyspin route. With NEXT_PUBLIC_CRM_LOCAL_LOGIN=1 the original
+// login form is served against the local sandbox API instead.
 export default function CrmLoginPage() {
-  useEffect(() => {
-    window.location.replace("/admin/login");
-  }, []);
+  const localLogin = process.env.NEXT_PUBLIC_CRM_LOCAL_LOGIN === "1";
 
-  return (
-    <div className="flex h-screen items-center justify-center">
-      <div className="text-text-secondary">Redirecting to login...</div>
-    </div>
-  );
+  useEffect(() => {
+    if (!localLogin) {
+      window.location.replace("/admin/login");
+    }
+  }, [localLogin]);
+
+  if (!localLogin) {
+    return (
+      <div className="flex h-screen items-center justify-center">
+        <div className="text-text-secondary">Redirecting to login...</div>
+      </div>
+    );
+  }
+
+  return <LocalLoginForm />;
 }

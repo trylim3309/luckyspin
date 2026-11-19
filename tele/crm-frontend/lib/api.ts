@@ -59,6 +59,8 @@ api.interceptors.response.use(
         if (!ssoFailedBefore()) {
           markSsoFailed();
           window.location.href = "/";
+        } else if (process.env.NEXT_PUBLIC_CRM_LOCAL_LOGIN === "1") {
+          window.location.href = "/login";
         } else {
           window.location.href = "/admin/login";
         }

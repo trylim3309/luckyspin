@@ -15,7 +15,13 @@ export default function HomePage() {
     (async () => {
       const ok = await ssoHandoff();
       if (cancelled) return;
-      router.replace(ok ? "/dashboard" : "/admin/login");
+      // Local standalone dev (no luckyspin origin to SSO against) falls back
+      // to the CRM's own login form; production falls through to luckyspin.
+      router.replace(
+        ok
+          ? "/dashboard"
+          : (process.env.NEXT_PUBLIC_CRM_LOCAL_LOGIN === "1" ? "/login" : "/admin/login")
+      );
     })();
     return () => {
       cancelled = true;
