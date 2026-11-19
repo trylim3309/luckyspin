@@ -425,10 +425,16 @@ export function AdminSidebar({ collapsed, hidden, onCollapsedChange, onHiddenCha
         {/* Setting Items */}
         {(collapsed || settingOpen) && filteredSettingItems.map((item) => {
           const active = isActive(item.href);
+          // External items (TELE CRM) open in a new tab. In local dev the CRM
+          // runs as its own server; NEXT_PUBLIC_TELE_CRM_LOCAL_URL points the
+          // menu at it. Unset in any environment -> plain same-origin link.
+          const url = item.external
+            ? (process.env.NEXT_PUBLIC_TELE_CRM_LOCAL_URL || item.href)
+            : item.href;
           return (
             <a
               key={item.href}
-              href={item.href}
+              href={url}
               {...(item.external ? { target: "_blank", rel: "noopener noreferrer" } : {})}
               className={`sb-item ${!item.external && active ? "sb-active" : ""}`}
               style={{ justifyContent: collapsed ? "center" : "flex-start" }}
