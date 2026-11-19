@@ -1,23 +1,30 @@
-import json
-import os
-import subprocess
-import sys
+#!/usr/bin/env node
+// npm run deploy -> guarded production deploy
+// Refuses to run from anywhere but the repo root (the wrong-cwd deploy trap).
 
-# npm run deploy  -> guarded production deploy
-# Refuses to run from anywhere but the repo root (the wrong-cwd deploy trap).
+const { spawnSync } = require("child_process");
+const path = require("path");
+const fs = require("fs");
 
-root_guess = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-cwd = os.getcwd()
+const rootGuess = path.dirname(path.dirname(__filename));
+const cwd = process.cwd();
 
-real_root = subprocess.run(
-    ["git", "rev-parse", "--show-toplevel"], capture_output=True, text=True
-).stdout.strip()
+const realRoot = spawnSync("git", ["rev-parse", "--show-toplevel"], {
+  encoding: "utf8",
+}).stdout.trim();
 
-if os.path.realpath(cwd) != os.path.realpath(root_guess):
-    print("✗ ABORTED: deploy must run from the repo root.")
-    print(f"  You are in: {cwd}")
-    print(f"  Go to:      {root_guess}  and run `npm run deploy` again.")
-    sys.exit(1)
+if (fs.realpathSync(cwd) !== fs.realpathSync(rootGuess) || realRoot !== fs.realpathSync(rootGuess)) {
+  console.error("✗ ABORTED: deploy must run from the repo root.");
+  console.error(`  You are in: ${cwd}`);
+  console.error(`  Go to:      ${rootGuess}  and run \`npm run deploy\` again.`);
+  process.exit(1);
+}
 
-print(f"✓ repo root confirmed: {root_guess}")
-subprocess.run(["vercel", "--prod", "--force"], check=True)
+console.log(`✓ repo root confirmed: ${rootGuess}`);
+
+// Forward any extra args (e.g. --force) on top of the production defaults.
+const extraArgs = process.argv.slice(2);
+const result = spawnSync("vercel", ["--prod", "--force", ...extraArgs], {
+  stdio: "inherit",
+});
+process.exit(result.status ?? 1);
