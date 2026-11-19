@@ -12,6 +12,7 @@ from telethon.errors import (
 )
 
 from app.config import get_settings
+from app.core.client import build_client
 from app.core.encryption import encrypt_data, decrypt_data
 from app.models.telegram import TelegramAccount, TelegramAccountStatus, TelegramSession
 from app.core.fs import SESSION_DIR
@@ -71,12 +72,11 @@ class TelegramService:
         try:
             phone = decrypt_data(account.phone_number_encrypted)
 
-            # Create temporary client with this session
-            client = TelegramClient(
-                f"{SESSION_DIR}/{account.id}",
-                settings.telegram_api_id,
-                settings.telegram_api_hash
-            )
+            # Fresh, in-memory session: nothing on disk is needed here, and the
+            # partial session string is persisted to the DB so verify_code can
+            # restore it even if this request ran on a different instance.
+            from telethon.sessions import StringSession
+            client = TelegramClient(StringSession(), settings.telegram_api_id, settings.telegram_api_hash)
 
             await client.connect()
 
@@ -87,6 +87,21 @@ class TelegramService:
             # Store hash in status_message temporarily
             account.status_message = phone_code_hash
             account.status = TelegramAccountStatus.ERROR
+
+            # Persist the partial (pre-auth) session so verify_code can resume
+            partial_session = client.session.save()
+            encrypted_partial = encrypt_data(partial_session)
+            session_row = self.db.query(TelegramSession).filter(
+                TelegramSession.telegram_account_id == account.id
+            ).first()
+            if session_row:
+                session_row.session_data_encrypted = encrypted_partial
+            else:
+                session_row = TelegramSession(
+                    telegram_account_id=account.id,
+                    session_data_encrypted=encrypted_partial
+                )
+                self.db.add(session_row)
             self.db.commit()
 
             await client.disconnect()
@@ -136,12 +151,9 @@ class TelegramService:
                     message="Please request a new code first"
                 )
 
-            # Create client
-            client = TelegramClient(
-                f"{SESSION_DIR}/{account.id}",
-                settings.telegram_api_id,
-                settings.telegram_api_hash
-            )
+            # Restore the partial session persisted by send_code so sign_in
+            # works regardless of which instance served the previous request.
+            client = build_client(account)
 
             await client.connect()
 
@@ -252,11 +264,7 @@ class TelegramService:
             }
 
         from telethon import TelegramClient
-        client = TelegramClient(
-            f"{SESSION_DIR}/{account.id}",
-            settings.telegram_api_id,
-            settings.telegram_api_hash
-        )
+        client = build_client(account)
 
         try:
             await client.start()
@@ -322,16 +330,9 @@ class TelegramService:
             ).first()
 
             if session:
-                # Disconnect the client if it exists
-                client = TelegramClient(
-                    f"{SESSION_DIR}/{account.id}",
-                    settings.telegram_api_id,
-                    settings.telegram_api_hash
-                )
-                await client.disconnect()
-                await client.start()
-
-                # If we can connect with existing session, log out
+                # Build from the stored session and log out remotely
+                client = build_client(account)
+                await client.connect()
                 try:
                     await client.log_out()
                 except Exception:
@@ -365,11 +366,7 @@ class TelegramService:
             }
 
         from telethon import TelegramClient
-        client = TelegramClient(
-            f"{SESSION_DIR}/{account.id}",
-            settings.telegram_api_id,
-            settings.telegram_api_hash
-        )
+        client = build_client(account)
 
         try:
             await client.start()

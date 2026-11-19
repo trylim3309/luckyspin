@@ -26,6 +26,7 @@ from app.services.auth import AuthService
 from app.database import get_db
 from app.config import Settings as AppSettings
 from app.core.fs import SESSION_DIR
+from app.core.client import build_client
 
 settings = AppSettings()
 
@@ -60,11 +61,7 @@ async def refresh_group_member_count(
         raise HTTPException(status_code=400, detail="Account has no session")
 
     from telethon import TelegramClient
-    client = TelegramClient(
-        f"{SESSION_DIR}/{account.id}",
-        settings.telegram_api_id,
-        settings.telegram_api_hash
-    )
+    client = build_client(account)
 
     try:
         await client.start()
@@ -137,11 +134,7 @@ async def refresh_group_info(
         raise HTTPException(status_code=400, detail="Account has no session")
 
     from telethon import TelegramClient
-    client = TelegramClient(
-        f"{SESSION_DIR}/{account.id}",
-        settings.telegram_api_id,
-        settings.telegram_api_hash
-    )
+    client = build_client(account)
 
     try:
         await client.start()

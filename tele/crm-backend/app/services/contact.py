@@ -28,6 +28,7 @@ from app.models.lead import Lead
 from app.models.telegram import TelegramAccount, TelegramAccountStatus
 from app.models.group import TelegramGroup
 from app.core.fs import SESSION_DIR
+from app.core.client import build_client
 
 settings = get_settings()
 
@@ -69,11 +70,7 @@ class ContactService:
         session_string = decrypt_data(account.session.session_data_encrypted)
 
         from telethon import TelegramClient
-        client = TelegramClient(
-            f"{SESSION_DIR}/{account.id}",
-            settings.telegram_api_id,
-            settings.telegram_api_hash
-        )
+        client = build_client(account)
 
         action = TelegramContactAction(
             lead_id=lead.id,
@@ -175,11 +172,7 @@ class ContactService:
         session_string = decrypt_data(account.session.session_data_encrypted)
 
         from telethon import TelegramClient
-        client = TelegramClient(
-            f"{SESSION_DIR}/{account.id}",
-            settings.telegram_api_id,
-            settings.telegram_api_hash
-        )
+        client = build_client(account)
 
         invite = GroupInvite(
             lead_id=lead.id,

@@ -14,6 +14,7 @@ from app.models.lead import Lead
 from app.models.job import GroupInvite
 from app.models.telegram import TelegramAccount, TelegramAccountStatus
 from app.core.fs import SESSION_DIR
+from app.core.client import build_client
 
 settings = get_settings()
 
@@ -143,11 +144,7 @@ class GroupService:
         session_string = decrypt_data(account.session.session_data_encrypted)
 
         from telethon import TelegramClient
-        client = TelegramClient(
-            f"{SESSION_DIR}/{account.id}",
-            settings.telegram_api_id,
-            settings.telegram_api_hash
-        )
+        client = build_client(account)
 
         errors = []
         groups_loaded = 0
@@ -330,11 +327,7 @@ class GroupService:
                     return result
 
             from telethon import TelegramClient
-            client = TelegramClient(
-                f"{SESSION_DIR}/{account.id}",
-                settings.telegram_api_id,
-                settings.telegram_api_hash
-            )
+            client = build_client(account)
 
             total_groups = 0
             new_groups = 0
@@ -412,11 +405,7 @@ class GroupService:
         session_string = decrypt_data(account.session.session_data_encrypted)
 
         from telethon import TelegramClient
-        client = TelegramClient(
-            f"{SESSION_DIR}/{account.id}",
-            settings.telegram_api_id,
-            settings.telegram_api_hash
-        )
+        client = build_client(account)
 
         try:
             await client.start()
@@ -540,11 +529,7 @@ class GroupService:
 
         from telethon import TelegramClient
         from telethon.tl.functions.messages import ImportChatInviteRequest, JoinChannelRequest
-        client = TelegramClient(
-            f"{SESSION_DIR}/{account.id}",
-            settings.telegram_api_id,
-            settings.telegram_api_hash
-        )
+        client = build_client(account)
 
         try:
             await client.start()
@@ -648,11 +633,7 @@ class GroupService:
 
         from telethon import TelegramClient
         from telethon.tl.functions.channels import JoinChannelRequest
-        client = TelegramClient(
-            f"{SESSION_DIR}/{account.id}",
-            settings.telegram_api_id,
-            settings.telegram_api_hash
-        )
+        client = build_client(account)
 
         try:
             await client.start()
@@ -745,11 +726,7 @@ class GroupService:
         session_string = decrypt_data(account.session.session_data_encrypted)
 
         from telethon import TelegramClient
-        client = TelegramClient(
-            f"{SESSION_DIR}/{account.id}",
-            settings.telegram_api_id,
-            settings.telegram_api_hash
-        )
+        client = build_client(account)
 
         errors = []
         total_members = 0
@@ -1141,11 +1118,7 @@ class GroupService:
                 "errors": [],
             }
 
-        client = TelegramClient(
-            f"{SESSION_DIR}/{account.id}",
-            settings.telegram_api_id,
-            settings.telegram_api_hash,
-        )
+        client = build_client(account)
 
         checked = 0
         updated = 0
@@ -1274,11 +1247,7 @@ class GroupService:
         from telethon.tl.functions.channels import GetFullChannelRequest
         from telethon.tl.types import InputPeerChannel
 
-        client = TelegramClient(
-            f"{SESSION_DIR}/{account.id}",
-            settings.telegram_api_id,
-            settings.telegram_api_hash
-        )
+        client = build_client(account)
 
         found: dict[int, dict] = {}
         errors: list[str] = []
@@ -1396,11 +1365,7 @@ class GroupService:
             }
 
         from telethon import TelegramClient
-        client = TelegramClient(
-            f"{SESSION_DIR}/{account.id}",
-            settings.telegram_api_id,
-            settings.telegram_api_hash
-        )
+        client = build_client(account)
 
         try:
             await client.start()
@@ -1540,11 +1505,7 @@ class GroupService:
             self.db.add(invite)
             self.db.flush()
 
-            client = TelegramClient(
-                f"{SESSION_DIR}/{account.id}",
-                settings.telegram_api_id,
-                settings.telegram_api_hash
-            )
+            client = build_client(account)
 
             try:
                 await client.start()

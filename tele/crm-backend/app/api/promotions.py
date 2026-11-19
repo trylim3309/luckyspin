@@ -26,6 +26,7 @@ from app.models.telegram import TelegramAccount
 from app.models.user import Staff
 from app.services.auth import AuthService
 from app.core.fs import SESSION_DIR
+from app.core.client import build_client
 
 router = APIRouter(prefix="/promotions", tags=["Promotions"])
 
@@ -342,19 +343,14 @@ async def send_promotion_to_leads(
     if not account:
         raise HTTPException(404, "Telegram account not found")
 
-    session_file = Path(SESSION_DIR) / str(account.id)
-    if not session_file.with_suffix(".session").exists():
+    if not getattr(getattr(account, "session", None), "session_data_encrypted", None):
         raise HTTPException(400, "Account session missing — connect the account first")
 
     leads = db.query(Lead).filter(Lead.id.in_(data.lead_ids)).all()
     if not leads:
         raise HTTPException(400, "No valid leads selected")
 
-    client = TelegramClient(
-        str(session_file),
-        settings.telegram_api_id,
-        settings.telegram_api_hash,
-    )
+    client = build_client(account)
     await client.connect()
 
     sent, failed, errors = 0, 0, []
