@@ -1,5 +1,6 @@
 import axios from "axios";
 import Cookies from "js-cookie";
+import { markSsoFailed, ssoFailedBefore } from "@/lib/sso";
 
 // Re-export all types from types.ts for backward compatibility
 export type {
@@ -45,14 +46,22 @@ api.interceptors.request.use(
 );
 
 // Response interceptor for error handling
+// 401 handling with SSO recovery: drop the CRM token and bounce to the CRM
+// root, which re-exchanges the luckyspin admin session for a fresh token.
+// One round-trip only: if SSO already failed this session, go to luckyspin's
+// login (the CRM has no login page of its own under the shared hosting).
 api.interceptors.response.use(
   (response) => response,
   (error) => {
     if (error.response?.status === 401) {
-      // Clear token and redirect to login
       Cookies.remove("auth_token");
       if (typeof window !== "undefined") {
-        window.location.href = "/login";
+        if (!ssoFailedBefore()) {
+          markSsoFailed();
+          window.location.href = "/";
+        } else {
+          window.location.href = "/admin/login";
+        }
       }
     }
     return Promise.reject(error);

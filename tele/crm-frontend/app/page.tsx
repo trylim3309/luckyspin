@@ -2,18 +2,24 @@
 
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
-import Cookies from "js-cookie";
+import { ssoHandoff } from "@/lib/sso";
 
+// Auth entry point for the TELE CRM when hosted under the luckyspin admin:
+// exchange the luckyspin admin session for a CRM token (no separate login).
+// If there is no admin session at all, fall through to luckyspin's login.
 export default function HomePage() {
   const router = useRouter();
 
   useEffect(() => {
-    const token = Cookies.get("auth_token");
-    if (token) {
-      router.push("/dashboard");
-    } else {
-      router.push("/login");
-    }
+    let cancelled = false;
+    (async () => {
+      const ok = await ssoHandoff();
+      if (cancelled) return;
+      router.replace(ok ? "/dashboard" : "/admin/login");
+    })();
+    return () => {
+      cancelled = true;
+    };
   }, [router]);
 
   return (

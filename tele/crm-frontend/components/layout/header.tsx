@@ -1,6 +1,5 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import {
@@ -24,7 +23,6 @@ interface User {
 }
 
 export function Header() {
-  const router = useRouter();
   const [user, setUser] = useState<User | null>(null);
 
   useEffect(() => {
@@ -46,7 +44,9 @@ export function Header() {
       console.error("Logout error:", error);
     } finally {
       Cookies.remove("auth_token");
-      router.push("/login");
+      // Log out of the hosting luckyspin admin as well and land on its login.
+      await fetch("/api/auth/logout", { method: "POST" }).catch(() => {});
+      window.location.href = "/admin/login";
     }
   };
 
