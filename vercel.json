@@ -2,25 +2,9 @@
   "services": {
     "web": {
       "root": "."
-    },
-    "crm": {
-      "root": "tele/crm-frontend",
-      "framework": "nextjs"
-    },
-    "crm-api": {
-      "root": "tele/crm-backend",
-      "entrypoint": "app.main:app",
-      "rewrites": [
-        { "source": "/api/crm/:path*", "destination": "/:path*" }
-      ]
     }
   },
   "rewrites": [
-    { "source": "/admin/telegram/contacts", "destination": { "service": "web" } },
-    { "source": "/admin/telegram/contacts/:path*", "destination": { "service": "web" } },
-    { "source": "/admin/telegram", "destination": { "service": "crm" } },
-    { "source": "/admin/telegram/:path*", "destination": { "service": "crm" } },
-    { "source": "/api/crm/:path*", "destination": { "service": "crm-api" } },
     { "source": "/(.*)", "destination": { "service": "web" } }
   ]
 }

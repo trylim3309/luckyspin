@@ -68,7 +68,7 @@ export function AdminSidebar({ collapsed, hidden, onCollapsedChange, onHiddenCha
   const [marketingOpen, setMarketingOpen] = useState(true);
   const [customersOpen, setCustomersOpen] = useState(true);
 
-  const navItems: { href: string; label: string; icon: typeof MessageSquare; external?: boolean }[] = [
+  const navItems: { href: string; label: string; icon: typeof MessageSquare }[] = [
     { href: "/admin/dashboard", label: t("common.dashboard"), icon: LayoutDashboard },
     { href: "/admin/prizes", label: t("common.prizes"), icon: Gift },
     { href: "/admin/conditions", label: t("common.conditions"), icon: Settings },
@@ -79,8 +79,7 @@ export function AdminSidebar({ collapsed, hidden, onCollapsedChange, onHiddenCha
     { href: "/admin/admin-users", label: t("common.adminUsers"), icon: Users },
     { href: "/admin/team", label: t("common.team"), icon: Handshake },
     { href: "/admin/promotions", label: t("common.promotions"), icon: Tag },
-    { href: "/admin/telegram", label: t("common.telegram"), icon: MessageSquare, external: true },
-    { href: "/admin/telegram/contacts", label: t("common.telegramContacts"), icon: UserCheck },
+    { href: "/admin/telegram/contacts", label: t("common.telegram"), icon: MessageSquare },
     { href: "/admin/customers/new", label: t("common.newCustomers"), icon: UserPlus },
     { href: "/admin/customers/old", label: t("common.oldCustomers"), icon: UserCheck },
     { href: "/admin/roles", label: t("common.roles"), icon: Shield },
@@ -425,20 +424,12 @@ export function AdminSidebar({ collapsed, hidden, onCollapsedChange, onHiddenCha
         {/* Setting Items */}
         {(collapsed || settingOpen) && filteredSettingItems.map((item) => {
           const active = isActive(item.href);
-          // External items (TELE CRM) open in a new tab. In local dev the CRM
-          // runs as its own server; NEXT_PUBLIC_TELE_CRM_LOCAL_URL points the
-          // menu at it. Unset in any environment -> plain same-origin link.
-          const url = item.external
-            ? (process.env.NEXT_PUBLIC_TELE_CRM_LOCAL_URL || item.href)
-            : item.href;
           return (
             <a
               key={item.href}
-              href={url}
-              {...(item.external ? { target: "_blank", rel: "noopener noreferrer" } : {})}
-              className={`sb-item ${!item.external && active ? "sb-active" : ""}`}
+              href={item.href}
+              className={`sb-item ${active ? "sb-active" : ""}`}
               style={{ justifyContent: collapsed ? "center" : "flex-start" }}
-              title={item.external ? item.label : undefined}
             >
               <item.icon style={{ width: "19px", height: "19px", flexShrink: 0, pointerEvents: "none" }} />
               {!collapsed && <span className="sb-item-label">{item.label}</span>}
