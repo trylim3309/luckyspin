@@ -49,3 +49,12 @@ tele/crm-backend/venv*/
 tele/crm-backend/sessions/
 tele/crm-backend/data.db
 tele/crm-frontend/.next/
+
+# never commit or ship CRM env files (secrets live in Vercel envs now)
+tele/**/.env
+tele/**/.env.local
+
+# vendored dependency trees inside the tele tree — never commit these
+# (a 109MB swc binary in here once blocked the push to GitHub)
+tele/**/node_modules/
+tele/**/*.pyc
