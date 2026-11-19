@@ -80,6 +80,7 @@ export function AdminSidebar({ collapsed, hidden, onCollapsedChange, onHiddenCha
     { href: "/admin/team", label: t("common.team"), icon: Handshake },
     { href: "/admin/promotions", label: t("common.promotions"), icon: Tag },
     { href: "/admin/telegram/contacts", label: t("common.telegram"), icon: MessageSquare },
+    { href: "/admin/telegram/contacts", label: t("common.telegramContacts"), icon: UserCheck },
     { href: "/admin/customers/new", label: t("common.newCustomers"), icon: UserPlus },
     { href: "/admin/customers/old", label: t("common.oldCustomers"), icon: UserCheck },
     { href: "/admin/roles", label: t("common.roles"), icon: Shield },
