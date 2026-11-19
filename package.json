@@ -11,6 +11,7 @@
     "db:seed": "npx tsx prisma/seed/seed.ts",
     "db:migrate": "npx prisma migrate dev",
     "db:push": "npx prisma db push",
+    "db:sync": "bash scripts/db-sync-dev.sh",
     "deploy": "node scripts/deploy-guard.js"
   },
   "prisma": {
