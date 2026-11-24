@@ -228,7 +228,7 @@ export default function GamesAdminPage() {
       {/* Header */}
       <div className="flex items-center justify-between flex-wrap gap-3">
         <div className="flex items-center gap-3">
-          <div className="w-11 h-11 rounded-xl bg-gradient-to-br from-[#6D41D7] to-[#8B5CF6] flex items-center justify-center shadow-[0_6px_16px_rgba(109,65,215,0.28)]">
+          <div className="w-11 h-11 rounded-xl bg-gradient-to-br from-[#1D4ED8] to-[#8B5CF6] flex items-center justify-center shadow-[0_6px_16px_rgba(29,78,216,0.28)]">
             <Gamepad2 className="w-5 h-5 text-white" />
           </div>
           <div>
@@ -247,7 +247,7 @@ export default function GamesAdminPage() {
                 onClick={() => setFilterTeam(t)}
                 className={`px-3 py-1.5 rounded-md text-[12.5px] font-medium transition-all ${
                   filterTeam === t
-                    ? "bg-white text-[#6D41D7] shadow-sm"
+                    ? "bg-white text-[#1D4ED8] shadow-sm"
                     : "text-[#6B7280] hover:text-[#495057]"
                 }`}
               >
@@ -257,8 +257,8 @@ export default function GamesAdminPage() {
           </div>
           <Button
             onClick={() => handleOpenDialog()}
-            className="h-10 rounded-xl text-white font-semibold transition-all shadow-[0_6px_18px_rgba(124,77,241,0.28)] hover:shadow-[0_8px_22px_rgba(124,77,241,0.36)] hover:opacity-95"
-            style={{ background: "linear-gradient(135deg, #7C4DF1 0%, #9B7CF6 100%)" }}
+            className="h-10 rounded-xl text-white font-semibold transition-all shadow-[0_6px_18px_rgba(37,99,235,0.28)] hover:shadow-[0_8px_22px_rgba(37,99,235,0.36)] hover:opacity-95"
+            style={{ background: "linear-gradient(135deg, #2563EB 0%, #3B82F6 100%)" }}
           >
             <Plus className="w-4 h-4 mr-2" />
             Create Game
@@ -269,7 +269,7 @@ export default function GamesAdminPage() {
       {/* Game cards */}
       {isLoading ? (
         <div className="flex items-center justify-center h-96">
-          <div className="animate-spin rounded-full h-11 w-11 border-[3px] border-[#7C4DF1]/25 border-t-[#7C4DF1]" />
+          <div className="animate-spin rounded-full h-11 w-11 border-[3px] border-[#2563EB]/25 border-t-[#2563EB]" />
         </div>
       ) : filteredGames.length === 0 ? (
         <div className="bg-white rounded-xl border border-[#EAEBF1] flex flex-col items-center justify-center py-16 text-center shadow-sm">
@@ -283,7 +283,7 @@ export default function GamesAdminPage() {
           <Button
             onClick={() => handleOpenDialog()}
             className="mt-5 h-10 rounded-xl text-white font-semibold"
-            style={{ background: "linear-gradient(135deg, #7C4DF1 0%, #9B7CF6 100%)" }}
+            style={{ background: "linear-gradient(135deg, #2563EB 0%, #3B82F6 100%)" }}
           >
             <Plus className="w-4 h-4 mr-2" />
             Create Game
@@ -303,7 +303,7 @@ export default function GamesAdminPage() {
                 {/* Game banner strip */}
                 <div
                   className="h-20 flex items-center justify-between px-5"
-                  style={{ background: "linear-gradient(135deg, #6D41D7 0%, #8B5CF6 100%)" }}
+                  style={{ background: "linear-gradient(135deg, #1D4ED8 0%, #8B5CF6 100%)" }}
                 >
                   <div className="flex items-center gap-3 min-w-0">
                     <span className="text-3xl">{typeMeta?.icon || "🎲"}</span>
@@ -363,7 +363,7 @@ export default function GamesAdminPage() {
                     <span
                       className={`text-[10.5px] px-2 py-0.5 rounded-full font-medium border ${
                         hasOwnControl(game.id)
-                          ? "bg-[#F0EAFE] text-[#6D41D7] border-[#DDD0FA]"
+                          ? "bg-[#F0EAFE] text-[#1D4ED8] border-[#DDD0FA]"
                           : "bg-[#F5F6FA] text-[#5A6072] border-[#EAEBF1]"
                       }`}
                     >
@@ -376,7 +376,7 @@ export default function GamesAdminPage() {
                       href={`/${game.slug}`}
                       target="_blank"
                       rel="noreferrer"
-                      className="flex items-center gap-1.5 text-[11.5px] text-[#6D41D7] hover:underline"
+                      className="flex items-center gap-1.5 text-[11.5px] text-[#1D4ED8] hover:underline"
                     >
                       <ExternalLink className="w-3 h-3" />
                       /{game.slug}
@@ -415,7 +415,7 @@ export default function GamesAdminPage() {
                   >
                     <Sparkles className={`w-4 h-4 ${game.isClosed ? "text-green-600" : "text-red-500"}`} />
                   </button>
-                  <button onClick={() => handleOpenDialog(game)} className="p-1.5 hover:bg-[#F6F3FE] rounded-lg transition-colors" title="Edit">
+                  <button onClick={() => handleOpenDialog(game)} className="p-1.5 hover:bg-[#EFF6FF] rounded-lg transition-colors" title="Edit">
                     <Edit className="w-4 h-4 text-[#5A6072]" />
                   </button>
                   <button onClick={() => handleDelete(game)} className="p-1.5 hover:bg-[#FFF0F0] rounded-lg transition-colors" title="Delete">
@@ -444,7 +444,7 @@ export default function GamesAdminPage() {
                   A lucky game assigned to one team — that team&apos;s players get it in their hub
                 </p>
               </div>
-              <span className="hidden sm:inline-flex px-2.5 py-1 rounded-full text-[10.5px] font-bold bg-[#6D41D7]/[0.08] text-[#6D41D7] shrink-0">
+              <span className="hidden sm:inline-flex px-2.5 py-1 rounded-full text-[10.5px] font-bold bg-[#1D4ED8]/[0.08] text-[#1D4ED8] shrink-0">
                 {GAME_TYPES.find(t => t.value === formData.gameType)?.label || "Game"}
               </span>
             </div>
@@ -465,7 +465,7 @@ export default function GamesAdminPage() {
             <fieldset className="space-y-4">
               <legend className="sr-only">Identity</legend>
               <div className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.14em] text-[#A0A5B8]">
-                <Palette className="h-3.5 w-3.5 text-[#7C4DF1]" />
+                <Palette className="h-3.5 w-3.5 text-[#2563EB]" />
                 Identity
                 <span className="h-px flex-1 bg-[#F1F2F6]" />
               </div>
@@ -490,7 +490,7 @@ export default function GamesAdminPage() {
                     <button
                       type="button"
                       onClick={() => document.getElementById("game-logo-upload")?.click()}
-                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full text-[11.5px] font-semibold border border-[#6D41D7]/35 text-[#6D41D7] hover:bg-[#6D41D7]/[0.06] transition-colors"
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full text-[11.5px] font-semibold border border-[#1D4ED8]/35 text-[#1D4ED8] hover:bg-[#1D4ED8]/[0.06] transition-colors"
                     >
                       <ImageIcon className="h-3.5 w-3.5" />
                       {formData.imageUrl ? "Change" : "Upload"}
@@ -543,7 +543,7 @@ export default function GamesAdminPage() {
                       value={formData.title}
                       onChange={(e) => setFormData({ ...formData, title: e.target.value })}
                       placeholder="e.g. Win Slot"
-                      className="h-11 rounded-xl border-[#E5E7EF] focus:border-[#7C4DF1] focus:ring-2 focus:ring-[#7C4DF1]/15"
+                      className="h-11 rounded-xl border-[#E5E7EF] focus:border-[#2563EB] focus:ring-2 focus:ring-[#2563EB]/15"
                     />
                   </div>
                   <div className="space-y-1.5">
@@ -556,7 +556,7 @@ export default function GamesAdminPage() {
                       onChange={(e) => setFormData({ ...formData, description: e.target.value })}
                       placeholder="One line players read on their game page"
                       rows={2}
-                      className="w-full px-3 py-2.5 border border-[#E5E7EF] rounded-xl text-[13px] leading-relaxed focus:outline-none focus:ring-2 focus:ring-[#7C4DF1]/15 focus:border-[#7C4DF1] resize-none"
+                      className="w-full px-3 py-2.5 border border-[#E5E7EF] rounded-xl text-[13px] leading-relaxed focus:outline-none focus:ring-2 focus:ring-[#2563EB]/15 focus:border-[#2563EB] resize-none"
                     />
                   </div>
                 </div>
@@ -576,7 +576,7 @@ export default function GamesAdminPage() {
                         onClick={() => setFormData({ ...formData, gameType: t.value })}
                         className={`flex flex-col items-center gap-1 px-2 py-3.5 rounded-xl border text-[12px] font-semibold transition-all ${
                           selected
-                            ? "border-[#6D41D7] bg-[#6D41D7] text-white shadow-[0_4px_14px_rgba(109,65,215,0.28)] scale-[1.02]"
+                            ? "border-[#1D4ED8] bg-[#1D4ED8] text-white shadow-[0_4px_14px_rgba(29,78,216,0.28)] scale-[1.02]"
                             : t.soon
                               ? "border-[#EAEBF1] bg-[#FAFAFC] text-[#B9BDCB] cursor-not-allowed"
                               : "border-[#E5E7EF] bg-white text-[#6B7280] hover:border-[#C4B5FD] hover:bg-[#FAFAFE] hover:-translate-y-0.5"
@@ -599,7 +599,7 @@ export default function GamesAdminPage() {
                 Player URL
                 <span className="h-px flex-1 bg-[#F1F2F6]" />
               </div>
-              <div className="flex items-stretch rounded-xl border border-[#E5E7EF] bg-white overflow-hidden focus-within:border-[#7C4DF1] focus-within:ring-2 focus-within:ring-[#7C4DF1]/15">
+              <div className="flex items-stretch rounded-xl border border-[#E5E7EF] bg-white overflow-hidden focus-within:border-[#2563EB] focus-within:ring-2 focus-within:ring-[#2563EB]/15">
                 <span className="grid place-items-center px-3 text-[13px] font-semibold text-[#9CA3AF] bg-[#FAFAFC] border-r border-[#E5E7EF] select-none">
                   /
                 </span>
@@ -617,7 +617,7 @@ export default function GamesAdminPage() {
                 {formData.slug ? (
                   <>
                     Players open{" "}
-                    <span className="px-1.5 py-0.5 rounded bg-[#6D41D7]/[0.07] font-mono text-[11px] text-[#6D41D7]">
+                    <span className="px-1.5 py-0.5 rounded bg-[#1D4ED8]/[0.07] font-mono text-[11px] text-[#1D4ED8]">
                       /{formData.slug}
                     </span>
                   </>
@@ -641,7 +641,7 @@ export default function GamesAdminPage() {
                     Team <span className="text-red-400">*</span>
                   </label>
                   <Select value={formData.team} onValueChange={(value) => setFormData({ ...formData, team: value || "KING88" })}>
-                    <SelectTrigger className="h-11 rounded-xl border-[#E5E7EF] focus:ring-2 focus:ring-[#7C4DF1]/15 focus:border-[#7C4DF1]">
+                    <SelectTrigger className="h-11 rounded-xl border-[#E5E7EF] focus:ring-2 focus:ring-[#2563EB]/15 focus:border-[#2563EB]">
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
@@ -657,7 +657,7 @@ export default function GamesAdminPage() {
                     value={formData.spinConditionId || "__default"}
                     onValueChange={(value) => setFormData({ ...formData, spinConditionId: value && value !== "__default" ? value : "" })}
                   >
-                    <SelectTrigger className="h-11 rounded-xl border-[#E5E7EF] focus:ring-2 focus:ring-[#7C4DF1]/15 focus:border-[#7C4DF1]">
+                    <SelectTrigger className="h-11 rounded-xl border-[#E5E7EF] focus:ring-2 focus:ring-[#2563EB]/15 focus:border-[#2563EB]">
                       <SelectValue>
                         {(() => {
                           const sel = activeConditions.find((c) => c.id === formData.spinConditionId);
@@ -693,13 +693,13 @@ export default function GamesAdminPage() {
                   <label htmlFor="game-start" className="text-[12.5px] font-semibold text-[#3A3F4E]">
                     Start Date <span className="text-red-400">*</span>
                   </label>
-                  <Input id="game-start" type="date" value={formData.startDate} onChange={(e) => setFormData({ ...formData, startDate: e.target.value })} className="h-11 rounded-xl border-[#E5E7EF] focus:ring-2 focus:ring-[#7C4DF1]/15 focus:border-[#7C4DF1]" />
+                  <Input id="game-start" type="date" value={formData.startDate} onChange={(e) => setFormData({ ...formData, startDate: e.target.value })} className="h-11 rounded-xl border-[#E5E7EF] focus:ring-2 focus:ring-[#2563EB]/15 focus:border-[#2563EB]" />
                 </div>
                 <div className="space-y-1.5">
                   <label htmlFor="game-end" className="text-[12.5px] font-semibold text-[#3A3F4E]">
                     End Date <span className="text-red-400">*</span>
                   </label>
-                  <Input id="game-end" type="date" value={formData.endDate} onChange={(e) => setFormData({ ...formData, endDate: e.target.value })} className="h-11 rounded-xl border-[#E5E7EF] focus:ring-2 focus:ring-[#7C4DF1]/15 focus:border-[#7C4DF1]" />
+                  <Input id="game-end" type="date" value={formData.endDate} onChange={(e) => setFormData({ ...formData, endDate: e.target.value })} className="h-11 rounded-xl border-[#E5E7EF] focus:ring-2 focus:ring-[#2563EB]/15 focus:border-[#2563EB]" />
                 </div>
               </div>
               <div className="mt-1 flex items-center justify-between rounded-xl border border-[#EAEBF1] bg-[#FAFAFC] px-3.5 py-3">
@@ -731,7 +731,7 @@ export default function GamesAdminPage() {
               onClick={handleSave}
               disabled={isSaving}
               className="h-11 flex-1 sm:flex-[1.4] rounded-xl text-white font-semibold shadow-md transition-all hover:opacity-90 hover:scale-[1.01] active:scale-[0.99] disabled:opacity-50 disabled:hover:scale-100"
-              style={{ background: "linear-gradient(135deg, #6D41D7 0%, #8B5CF6 100%)" }}
+              style={{ background: "linear-gradient(135deg, #1D4ED8 0%, #8B5CF6 100%)" }}
             >
               {isSaving ? (
                 <span className="flex items-center justify-center gap-2">

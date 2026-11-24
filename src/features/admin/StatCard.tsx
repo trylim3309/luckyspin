@@ -19,9 +19,9 @@ export function StatCard({ title, value, icon: Icon, description, trend, classNa
         <div className="avatar">
           <div
             className="avatar-initial bg-label-primary rounded"
-            style={{ background: "linear-gradient(135deg, rgba(109, 65, 215, 0.1) 0%, rgba(155, 124, 244, 0.1) 100%)" }}
+            style={{ background: "linear-gradient(135deg, rgba(29, 78, 216, 0.1) 0%, rgba(155, 124, 244, 0.1) 100%)" }}
           >
-            <Icon className="w-5 h-5" style={{ color: "#6D41D7" }} />
+            <Icon className="w-5 h-5" style={{ color: "#1D4ED8" }} />
           </div>
         </div>
         {trend && (

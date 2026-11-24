@@ -150,8 +150,8 @@ export default function PrizesPage() {
     <div className="space-y-6">
       <div className="flex items-center justify-between flex-wrap gap-3">
         <div className="flex items-center gap-3">
-          <div className="w-11 h-11 rounded-2xl bg-[#F6F3FE] border border-[#E8DFFB] flex items-center justify-center shadow-[0_4px_14px_rgba(124,77,241,0.10)]">
-            <Gift style={{ width: 20, height: 20, color: "#7C4DF1" }} />
+          <div className="w-11 h-11 rounded-2xl bg-[#EFF6FF] border border-[#DBEAFE] flex items-center justify-center shadow-[0_4px_14px_rgba(37,99,235,0.10)]">
+            <Gift style={{ width: 20, height: 20, color: "#2563EB" }} />
           </div>
           <div>
             <h1 className="text-[20px] font-bold text-[#1A1D27] leading-tight">Prize Management</h1>
@@ -168,7 +168,7 @@ export default function PrizesPage() {
             <button
               onClick={() => setPool("__all")}
               className={`px-3 py-1.5 rounded-md text-[12.5px] font-medium transition-all ${
-                pool === "__all" ? "bg-white text-[#6D41D7] shadow-sm" : "text-[#6B7280] hover:text-[#495057]"
+                pool === "__all" ? "bg-white text-[#1D4ED8] shadow-sm" : "text-[#6B7280] hover:text-[#495057]"
               }`}
             >
               All
@@ -178,13 +178,13 @@ export default function PrizesPage() {
                 key={p.id}
                 onClick={() => setPool(p.id)}
                 className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-[12.5px] font-medium transition-all ${
-                  pool === p.id ? "bg-white text-[#6D41D7] shadow-sm" : "text-[#6B7280] hover:text-[#495057]"
+                  pool === p.id ? "bg-white text-[#1D4ED8] shadow-sm" : "text-[#6B7280] hover:text-[#495057]"
                 }`}
               >
                 {p.title}
                 <span
                   className={`text-[10.5px] px-1.5 py-0.5 rounded-full font-semibold ${
-                    pool === p.id ? "bg-[#F0EAFE] text-[#6D41D7]" : "bg-[#E9EAF0] text-[#8A8FA3]"
+                    pool === p.id ? "bg-[#F0EAFE] text-[#1D4ED8]" : "bg-[#E9EAF0] text-[#8A8FA3]"
                   }`}
                 >
                   {p._count?.prizes ?? 0}
@@ -194,8 +194,8 @@ export default function PrizesPage() {
           </div>
           <Button
           onClick={() => handleOpenDialog()}
-          className="h-10 rounded-xl text-white font-semibold transition-all shadow-[0_6px_18px_rgba(124,77,241,0.28)] hover:shadow-[0_8px_22px_rgba(124,77,241,0.36)] hover:opacity-95"
-          style={{ background: "linear-gradient(135deg, #7C4DF1 0%, #9B7CF6 100%)" }}
+          className="h-10 rounded-xl text-white font-semibold transition-all shadow-[0_6px_18px_rgba(37,99,235,0.28)] hover:shadow-[0_8px_22px_rgba(37,99,235,0.36)] hover:opacity-95"
+          style={{ background: "linear-gradient(135deg, #2563EB 0%, #3B82F6 100%)" }}
         >
           <Plus className="w-4 h-4 mr-2" />
           Add Prize
@@ -205,11 +205,11 @@ export default function PrizesPage() {
 
       {isLoading ? (
         <div className="flex items-center justify-center h-96">
-          <div className="animate-spin rounded-full h-11 w-11 border-[3px] border-[#7C4DF1]/25 border-t-[#7C4DF1]" />
+          <div className="animate-spin rounded-full h-11 w-11 border-[3px] border-[#2563EB]/25 border-t-[#2563EB]" />
         </div>
       ) : prizes.length === 0 ? (
         <div className="bg-white rounded-2xl border border-[#EAEBF1] flex flex-col items-center justify-center py-16 text-center">
-          <div className="w-14 h-14 rounded-2xl bg-[#F6F3FE] border border-[#E8DFFB] flex items-center justify-center mb-4">
+          <div className="w-14 h-14 rounded-2xl bg-[#EFF6FF] border border-[#DBEAFE] flex items-center justify-center mb-4">
             <Gift style={{ width: 24, height: 24, color: "#B9A6F3" }} />
           </div>
           <p className="text-[13.5px] font-medium text-[#5A6072]">No prizes yet</p>
@@ -218,11 +218,11 @@ export default function PrizesPage() {
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
           {prizes.map((prize) => {
-            const color = prize.color || "#7C4DF1";
+            const color = prize.color || "#2563EB";
             return (
               <div
                 key={prize.id}
-                className="group bg-white rounded-2xl border border-[#EAEBF1] p-4 shadow-[0_1px_3px_rgba(15,20,40,0.05)] hover:border-[#E0D5FB] hover:shadow-[0_10px_28px_-12px_rgba(124,77,241,0.20)] transition-all"
+                className="group bg-white rounded-2xl border border-[#EAEBF1] p-4 shadow-[0_1px_3px_rgba(15,20,40,0.05)] hover:border-[#E0D5FB] hover:shadow-[0_10px_28px_-12px_rgba(37,99,235,0.20)] transition-all"
               >
                 {/* Image + identity */}
                 <div className="flex items-center gap-3">
@@ -248,7 +248,7 @@ export default function PrizesPage() {
                       <span
                         className={`text-[9.5px] px-1.5 py-0.5 rounded-md font-semibold ${
                           prize.promotionId
-                            ? "bg-[#F0EAFE] text-[#6D41D7]"
+                            ? "bg-[#F0EAFE] text-[#1D4ED8]"
                             : "bg-[#F5F6FA] text-[#8A8FA3]"
                         }`}
                       >
@@ -321,7 +321,7 @@ export default function PrizesPage() {
                     </button>
                     <button
                       onClick={() => handleOpenDialog(prize)}
-                      className="p-1.5 hover:bg-[#F6F3FE] rounded-lg transition-colors"
+                      className="p-1.5 hover:bg-[#EFF6FF] rounded-lg transition-colors"
                       title="Edit"
                     >
                       <Edit className="w-4 h-4 text-[#5A6072]" />
@@ -552,7 +552,7 @@ export default function PrizesPage() {
             <Button
               onClick={handleSave}
               className="h-10 rounded-lg text-white font-medium transition-all hover:opacity-90"
-              style={{ background: "linear-gradient(135deg, #6D41D7 0%, #8B5CF6 100%)" }}
+              style={{ background: "linear-gradient(135deg, #1D4ED8 0%, #8B5CF6 100%)" }}
             >
               {editingPrize ? "Update" : "Create"}
             </Button>

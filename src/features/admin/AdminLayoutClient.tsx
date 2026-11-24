@@ -87,7 +87,7 @@ export function AdminLayoutClient({ children }: { children: React.ReactNode }) {
             height: "36px",
             borderRadius: "50%",
             border: "3px solid rgba(124, 65, 215, 0.22)",
-            borderTopColor: "#7C4DF1",
+            borderTopColor: "#2563EB",
           }}
         />
       </div>

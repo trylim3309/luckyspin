@@ -255,7 +255,7 @@ export default function TelegramContactsPage() {
               className="w-7 h-7 rounded-full flex items-center justify-center text-[11px] font-semibold text-white flex-shrink-0"
               style={{
                 background: name
-                  ? "linear-gradient(135deg, #6D41D7, #8B5CF6)"
+                  ? "linear-gradient(135deg, #1D4ED8, #8B5CF6)"
                   : "#E2E8F0",
               }}
             >
@@ -283,7 +283,7 @@ export default function TelegramContactsPage() {
             href={`https://t.me/${u}`}
             target="_blank"
             rel="noreferrer"
-            className="text-[13px] text-[#6D41D7] hover:underline font-mono truncate"
+            className="text-[13px] text-[#1D4ED8] hover:underline font-mono truncate"
           >
             @{u}
           </a>
@@ -324,7 +324,7 @@ export default function TelegramContactsPage() {
           value={value as string}
           onChange={(e) => onChange(e.target.value)}
           onBlur={() => {}}
-          className="w-full bg-white border border-[#6D41D7] rounded px-1 py-0 text-[13px] text-[#495057] outline-none cursor-pointer"
+          className="w-full bg-white border border-[#1D4ED8] rounded px-1 py-0 text-[13px] text-[#495057] outline-none cursor-pointer"
           autoFocus
         >
           {TEAM_KEYS.map((k) => (
@@ -356,7 +356,7 @@ export default function TelegramContactsPage() {
       {/* Page Header */}
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-3">
-          <div className="w-11 h-11 rounded-xl bg-gradient-to-br from-[#6D41D7] to-[#8B5CF6] flex items-center justify-center shadow-[0_6px_16px_rgba(109,65,215,0.28)]">
+          <div className="w-11 h-11 rounded-xl bg-gradient-to-br from-[#1D4ED8] to-[#8B5CF6] flex items-center justify-center shadow-[0_6px_16px_rgba(29,78,216,0.28)]">
             <UserCheck className="w-5 h-5 text-white" />
           </div>
           <div>
@@ -377,7 +377,7 @@ export default function TelegramContactsPage() {
           </button>
           <button
             onClick={openCreate}
-            className="flex items-center gap-2 px-4 py-2 bg-gradient-to-r from-[#6D41D7] to-[#8B5CF6] text-white rounded-lg text-[13px] font-medium hover:opacity-90 transition-all shadow-[0_4px_12px_rgba(109,65,215,0.25)]"
+            className="flex items-center gap-2 px-4 py-2 bg-gradient-to-r from-[#1D4ED8] to-[#8B5CF6] text-white rounded-lg text-[13px] font-medium hover:opacity-90 transition-all shadow-[0_4px_12px_rgba(29,78,216,0.25)]"
           >
             <Users className="w-4 h-4" />
             Add Contact
@@ -391,11 +391,11 @@ export default function TelegramContactsPage() {
         <button
           onClick={() => setTeamFilter("all")}
           className={`text-left p-4 bg-white rounded-xl border shadow-sm transition-all hover:shadow-md ${
-            teamFilter === "all" ? "border-[#6D41D7] ring-2 ring-[#6D41D7]/15" : "border-[#E2E8F0]"
+            teamFilter === "all" ? "border-[#1D4ED8] ring-2 ring-[#1D4ED8]/15" : "border-[#E2E8F0]"
           }`}
         >
           <div className="flex items-center justify-between">
-            <div className="w-9 h-9 rounded-lg bg-gradient-to-br from-[#6D41D7] to-[#8B5CF6] flex items-center justify-center">
+            <div className="w-9 h-9 rounded-lg bg-gradient-to-br from-[#1D4ED8] to-[#8B5CF6] flex items-center justify-center">
               <Users className="text-white" style={{ width: "18px", height: "18px" }} />
             </div>
             <span className="text-[22px] font-bold text-[#212529]">{realContacts.length}</span>
@@ -410,7 +410,7 @@ export default function TelegramContactsPage() {
               key={team}
               onClick={() => setTeamFilter(team)}
               className={`text-left p-4 bg-white rounded-xl border shadow-sm transition-all hover:shadow-md ${
-                teamFilter === team ? "border-[#6D41D7] ring-2 ring-[#6D41D7]/15" : "border-[#E2E8F0]"
+                teamFilter === team ? "border-[#1D4ED8] ring-2 ring-[#1D4ED8]/15" : "border-[#E2E8F0]"
               }`}
             >
               <div className="flex items-center justify-between">
@@ -455,14 +455,14 @@ export default function TelegramContactsPage() {
                   onClick={() => setTeamFilter(tab.key)}
                   className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-[12.5px] font-medium transition-all ${
                     active
-                      ? "bg-white text-[#6D41D7] shadow-sm"
+                      ? "bg-white text-[#1D4ED8] shadow-sm"
                       : "text-[#6B7280] hover:text-[#495057]"
                   }`}
                 >
                   {tab.label}
                   <span
                     className={`text-[10.5px] px-1.5 py-0.5 rounded-full font-semibold ${
-                      active ? "bg-[#F0EAFE] text-[#6D41D7]" : "bg-[#E9EAF0] text-[#8A8FA3]"
+                      active ? "bg-[#F0EAFE] text-[#1D4ED8]" : "bg-[#E9EAF0] text-[#8A8FA3]"
                     }`}
                   >
                     {count}
@@ -503,7 +503,7 @@ export default function TelegramContactsPage() {
             {/* Header */}
             <div className="px-6 py-4 border-b border-[#E2E8F0] flex items-center justify-between">
               <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-lg bg-gradient-to-br from-[#6D41D7] to-[#8B5CF6] flex items-center justify-center">
+                <div className="w-10 h-10 rounded-lg bg-gradient-to-br from-[#1D4ED8] to-[#8B5CF6] flex items-center justify-center">
                   <UserCheck className="w-5 h-5 text-white" />
                 </div>
                 <div>
@@ -542,7 +542,7 @@ export default function TelegramContactsPage() {
                   onChange={(e) => { setEditForm(f => ({ ...f, name: e.target.value })); setModalError(null); }}
                   onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); handleSaveEdit(); } }}
                   placeholder="Contact name"
-                  className="w-full px-3.5 py-2.5 rounded-lg border border-[#E2E8F0] text-[13.5px] text-[#212529] outline-none focus:border-[#6D41D7] focus:ring-2 focus:ring-[#6D41D7]/15 transition-all"
+                  className="w-full px-3.5 py-2.5 rounded-lg border border-[#E2E8F0] text-[13.5px] text-[#212529] outline-none focus:border-[#1D4ED8] focus:ring-2 focus:ring-[#1D4ED8]/15 transition-all"
                 />
               </div>
 
@@ -554,7 +554,7 @@ export default function TelegramContactsPage() {
                     value={editForm.username}
                     onChange={(e) => setEditForm(f => ({ ...f, username: e.target.value }))}
                     placeholder="telegram_username"
-                    className="w-full pl-9 pr-3.5 py-2.5 rounded-lg border border-[#E2E8F0] text-[13.5px] text-[#212529] outline-none focus:border-[#6D41D7] focus:ring-2 focus:ring-[#6D41D7]/15 transition-all font-mono"
+                    className="w-full pl-9 pr-3.5 py-2.5 rounded-lg border border-[#E2E8F0] text-[13.5px] text-[#212529] outline-none focus:border-[#1D4ED8] focus:ring-2 focus:ring-[#1D4ED8]/15 transition-all font-mono"
                   />
                 </div>
               </div>
@@ -565,7 +565,7 @@ export default function TelegramContactsPage() {
                   value={editForm.phone}
                   onChange={(e) => setEditForm(f => ({ ...f, phone: e.target.value }))}
                   placeholder="+855 ..."
-                  className="w-full px-3.5 py-2.5 rounded-lg border border-[#E2E8F0] text-[13.5px] text-[#212529] outline-none focus:border-[#6D41D7] focus:ring-2 focus:ring-[#6D41D7]/15 transition-all font-mono"
+                  className="w-full px-3.5 py-2.5 rounded-lg border border-[#E2E8F0] text-[13.5px] text-[#212529] outline-none focus:border-[#1D4ED8] focus:ring-2 focus:ring-[#1D4ED8]/15 transition-all font-mono"
                 />
               </div>
 
@@ -603,7 +603,7 @@ export default function TelegramContactsPage() {
               <button
                 onClick={handleSaveEdit}
                 disabled={isSavingEdit || !editForm.name.trim()}
-                className="flex items-center gap-2 px-5 py-2 rounded-lg bg-gradient-to-r from-[#6D41D7] to-[#8B5CF6] text-white text-[13px] font-medium hover:opacity-90 transition-all disabled:opacity-40 disabled:cursor-not-allowed shadow-[0_4px_12px_rgba(109,65,215,0.25)]"
+                className="flex items-center gap-2 px-5 py-2 rounded-lg bg-gradient-to-r from-[#1D4ED8] to-[#8B5CF6] text-white text-[13px] font-medium hover:opacity-90 transition-all disabled:opacity-40 disabled:cursor-not-allowed shadow-[0_4px_12px_rgba(29,78,216,0.25)]"
               >
                 {isSavingEdit && (
                   <span className="w-3.5 h-3.5 border-2 border-white/40 border-t-white rounded-full animate-spin" />

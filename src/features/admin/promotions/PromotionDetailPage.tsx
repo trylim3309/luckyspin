@@ -160,7 +160,7 @@ export default function PromotionDetailPage() {
   if (isLoading) {
     return (
       <div className="flex items-center justify-center h-96">
-        <div className="animate-spin rounded-full h-12 w-12 border-4 border-[#6D41D7] border-t-transparent" />
+        <div className="animate-spin rounded-full h-12 w-12 border-4 border-[#1D4ED8] border-t-transparent" />
       </div>
     );
   }
@@ -231,7 +231,7 @@ export default function PromotionDetailPage() {
           <Button
             onClick={() => setIsDialogOpen(true)}
             className="h-10 rounded-lg text-white font-medium transition-all hover:opacity-90"
-            style={{ background: "linear-gradient(135deg, #6D41D7 0%, #8B5CF6 100%)" }}
+            style={{ background: "linear-gradient(135deg, #1D4ED8 0%, #8B5CF6 100%)" }}
           >
             <Edit className="w-4 h-4" />
             <span className="ml-2 hidden sm:inline">Edit</span>
@@ -322,7 +322,7 @@ export default function PromotionDetailPage() {
                 onChange={(e) => setFormData({ ...formData, description: e.target.value })}
                 placeholder="Promotion description"
                 rows={6}
-                className="w-full px-3 py-2 border border-[#E2E8F0] rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-[#6D41D7] focus:border-transparent resize-none"
+                className="w-full px-3 py-2 border border-[#E2E8F0] rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-[#1D4ED8] focus:border-transparent resize-none"
               />
             </div>
 
@@ -333,7 +333,7 @@ export default function PromotionDetailPage() {
                 onChange={(e) => setFormData({ ...formData, remarks: e.target.value })}
                 placeholder="Internal notes or remarks"
                 rows={3}
-                className="w-full px-3 py-2 border border-[#E2E8F0] rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-[#6D41D7] focus:border-transparent resize-none"
+                className="w-full px-3 py-2 border border-[#E2E8F0] rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-[#1D4ED8] focus:border-transparent resize-none"
               />
             </div>
 
@@ -465,7 +465,7 @@ export default function PromotionDetailPage() {
             <Button
               onClick={handleSave}
               className="h-10 rounded-lg text-white font-medium transition-all hover:opacity-90"
-              style={{ background: "linear-gradient(135deg, #6D41D7 0%, #8B5CF6 100%)" }}
+              style={{ background: "linear-gradient(135deg, #1D4ED8 0%, #8B5CF6 100%)" }}
             >
               Update
             </Button>

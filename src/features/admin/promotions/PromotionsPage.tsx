@@ -184,8 +184,8 @@ export default function PromotionsPage() {
     <div className="space-y-4">
       <div className="flex items-center justify-between flex-wrap gap-3">
         <div className="flex items-center gap-3">
-          <div className="w-11 h-11 rounded-2xl bg-[#F6F3FE] border border-[#E8DFFB] flex items-center justify-center shadow-[0_4px_14px_rgba(124,77,241,0.10)]">
-            <Tag style={{ width: 20, height: 20, color: "#7C4DF1" }} />
+          <div className="w-11 h-11 rounded-2xl bg-[#EFF6FF] border border-[#DBEAFE] flex items-center justify-center shadow-[0_4px_14px_rgba(37,99,235,0.10)]">
+            <Tag style={{ width: 20, height: 20, color: "#2563EB" }} />
           </div>
           <div>
             <h1 className="text-[20px] font-bold text-[#1A1D27] leading-tight">Promotions</h1>
@@ -208,8 +208,8 @@ export default function PromotionsPage() {
           </Select>
           <Button
             onClick={() => handleOpenDialog()}
-            className="h-10 rounded-xl text-white font-semibold transition-all shadow-[0_6px_18px_rgba(124,77,241,0.28)] hover:shadow-[0_8px_22px_rgba(124,77,241,0.36)] hover:opacity-95"
-            style={{ background: "linear-gradient(135deg, #7C4DF1 0%, #9B7CF6 100%)" }}
+            className="h-10 rounded-xl text-white font-semibold transition-all shadow-[0_6px_18px_rgba(37,99,235,0.28)] hover:shadow-[0_8px_22px_rgba(37,99,235,0.36)] hover:opacity-95"
+            style={{ background: "linear-gradient(135deg, #2563EB 0%, #3B82F6 100%)" }}
           >
             <Plus className="w-4 h-4 mr-2" />
             Add Promotion
@@ -219,11 +219,11 @@ export default function PromotionsPage() {
 
       {isLoading ? (
         <div className="flex items-center justify-center h-96">
-          <div className="animate-spin rounded-full h-11 w-11 border-[3px] border-[#7C4DF1]/25 border-t-[#7C4DF1]" />
+          <div className="animate-spin rounded-full h-11 w-11 border-[3px] border-[#2563EB]/25 border-t-[#2563EB]" />
         </div>
       ) : filteredPromotions.length === 0 ? (
         <div className="bg-white rounded-2xl border border-[#EAEBF1] flex flex-col items-center justify-center py-16 text-center">
-          <div className="w-14 h-14 rounded-2xl bg-[#F6F3FE] border border-[#E8DFFB] flex items-center justify-center mb-4">
+          <div className="w-14 h-14 rounded-2xl bg-[#EFF6FF] border border-[#DBEAFE] flex items-center justify-center mb-4">
             <Tag style={{ width: 24, height: 24, color: "#B9A6F3" }} />
           </div>
           <p className="text-[13.5px] font-medium text-[#5A6072]">No promotions yet</p>
@@ -251,7 +251,7 @@ export default function PromotionsPage() {
             return (
               <div
                 key={promotion.id}
-                className="group bg-white rounded-2xl border border-[#EAEBF1] p-4 shadow-[0_1px_3px_rgba(15,20,40,0.05)] hover:border-[#E0D5FB] hover:shadow-[0_10px_28px_-12px_rgba(124,77,241,0.20)] transition-all"
+                className="group bg-white rounded-2xl border border-[#EAEBF1] p-4 shadow-[0_1px_3px_rgba(15,20,40,0.05)] hover:border-[#E0D5FB] hover:shadow-[0_10px_28px_-12px_rgba(37,99,235,0.20)] transition-all"
               >
                 <div className="flex items-start gap-3">
                   <button
@@ -348,7 +348,7 @@ export default function PromotionsPage() {
                     </button>
                     <button
                       onClick={() => handleOpenDialog(promotion)}
-                      className="p-1.5 hover:bg-[#F6F3FE] rounded-lg transition-colors"
+                      className="p-1.5 hover:bg-[#EFF6FF] rounded-lg transition-colors"
                       title="Edit"
                     >
                       <Edit className="w-4 h-4 text-[#5A6072]" />
@@ -410,7 +410,7 @@ export default function PromotionsPage() {
                 onChange={(e) => setFormData({ ...formData, description: e.target.value })}
                 placeholder="Promotion description"
                 rows={4}
-                className="w-full px-3 py-2 border border-[#E2E8F0] rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-[#6D41D7] focus:border-transparent resize-none"
+                className="w-full px-3 py-2 border border-[#E2E8F0] rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-[#1D4ED8] focus:border-transparent resize-none"
               />
             </div>
 
@@ -421,7 +421,7 @@ export default function PromotionsPage() {
                 onChange={(e) => setFormData({ ...formData, remarks: e.target.value })}
                 placeholder="Internal notes or remarks"
                 rows={3}
-                className="w-full px-3 py-2 border border-[#E2E8F0] rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-[#6D41D7] focus:border-transparent resize-none"
+                className="w-full px-3 py-2 border border-[#E2E8F0] rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-[#1D4ED8] focus:border-transparent resize-none"
               />
             </div>
 
@@ -518,7 +518,7 @@ export default function PromotionsPage() {
             </div>
 
             {/* Lucky Game configuration */}
-            <div className="rounded-xl border border-[#E8DFFB] bg-[#FAF8FE] p-4 space-y-3">
+            <div className="rounded-xl border border-[#DBEAFE] bg-[#FAF8FE] p-4 space-y-3">
               <div className="flex items-center justify-between">
                 <label className="text-sm font-semibold text-[#1A1D27]">Lucky Game</label>
                 <Select
@@ -557,7 +557,7 @@ export default function PromotionsPage() {
                   </div>
                   <p className="text-[11.5px] text-[#6B7280] leading-relaxed">
                     Players of <strong>{formData.team}</strong> will see this game after login at
-                    <code className="mx-1 px-1 py-0.5 rounded bg-white border border-[#E8DFFB] text-[#6D41D7]">/games</code>.
+                    <code className="mx-1 px-1 py-0.5 rounded bg-white border border-[#DBEAFE] text-[#1D4ED8]">/games</code>.
                     Assign its prize pool on the Prizes page.
                   </p>
                 </>
@@ -609,7 +609,7 @@ export default function PromotionsPage() {
             <Button
               onClick={handleSave}
               className="h-10 rounded-lg text-white font-medium transition-all hover:opacity-90"
-              style={{ background: "linear-gradient(135deg, #6D41D7 0%, #8B5CF6 100%)" }}
+              style={{ background: "linear-gradient(135deg, #1D4ED8 0%, #8B5CF6 100%)" }}
             >
               {editingPromotion ? "Update" : "Create"}
             </Button>

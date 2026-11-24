@@ -436,9 +436,9 @@ export function Spreadsheet<T extends { id?: string }>({
                 transition: "border-color 0.2s, box-shadow 0.2s, background 0.2s",
               }}
               onFocus={(e) => {
-                e.currentTarget.style.borderColor = "#7C4DF1";
+                e.currentTarget.style.borderColor = "#2563EB";
                 e.currentTarget.style.background = "#FFFFFF";
-                e.currentTarget.style.boxShadow = "0 0 0 3px rgba(124, 77, 241, 0.12)";
+                e.currentTarget.style.boxShadow = "0 0 0 3px rgba(37, 99, 235, 0.12)";
               }}
               onBlur={(e) => {
                 e.currentTarget.style.borderColor = "#E5E7EF";
@@ -546,7 +546,7 @@ export function Spreadsheet<T extends { id?: string }>({
                         <button
                           onClick={() => onEditRow(rowIndex)}
                           title="Edit row"
-                          className="opacity-0 group-hover:opacity-100 p-1 text-[#6D41D7] hover:bg-[#6D41D7]/10 rounded transition-opacity"
+                          className="opacity-0 group-hover:opacity-100 p-1 text-[#1D4ED8] hover:bg-[#1D4ED8]/10 rounded transition-opacity"
                         >
                           <Pencil className="w-3.5 h-3.5" />
                         </button>

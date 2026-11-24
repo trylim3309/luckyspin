@@ -1216,8 +1216,8 @@ export default function OldCustomersPage() {
       {/* Header */}
       <div className="flex items-center justify-between flex-wrap gap-3">
         <div className="flex items-center gap-3">
-          <div className="w-11 h-11 rounded-2xl bg-[#F6F3FE] border border-[#E8DFFB] flex items-center justify-center shadow-[0_4px_14px_rgba(124,77,241,0.10)]">
-            <UserCheck style={{ width: 20, height: 20, color: "#7C4DF1" }} />
+          <div className="w-11 h-11 rounded-2xl bg-[#EFF6FF] border border-[#DBEAFE] flex items-center justify-center shadow-[0_4px_14px_rgba(37,99,235,0.10)]">
+            <UserCheck style={{ width: 20, height: 20, color: "#2563EB" }} />
           </div>
           <div>
             <h1 className="text-[20px] font-bold text-[#1A1D27] leading-tight">Old Customers</h1>
@@ -1292,7 +1292,7 @@ export default function OldCustomersPage() {
                 {transformDate && (
                   <button
                     onClick={() => setTransformDate("")}
-                    className="text-[11px] font-semibold text-[#7C4DF1] hover:text-[#6535C8]"
+                    className="text-[11px] font-semibold text-[#2563EB] hover:text-[#6535C8]"
                   >
                     Reset to 03:00
                   </button>
@@ -1488,7 +1488,7 @@ export default function OldCustomersPage() {
                 key={key}
                 onClick={() => setActionFilter(key === actionFilter ? "all" : key)}
                 className={`w-full flex items-center justify-between px-2 py-1 rounded transition-colors ${
-                  actionFilter === key ? "bg-[#F6F3FE]" : "hover:bg-[#F5F6FA]"
+                  actionFilter === key ? "bg-[#EFF6FF]" : "hover:bg-[#F5F6FA]"
                 }`}
               >
                 <div className="flex items-center gap-2">
@@ -1512,7 +1512,7 @@ export default function OldCustomersPage() {
                 key={key}
                 onClick={() => setResultFilter(key === resultFilter ? "all" : key)}
                 className={`w-full flex items-center justify-between px-2 py-1 rounded transition-colors ${
-                  resultFilter === key ? "bg-[#F6F3FE]" : "hover:bg-[#F5F6FA]"
+                  resultFilter === key ? "bg-[#EFF6FF]" : "hover:bg-[#F5F6FA]"
                 }`}
               >
                 <div className="flex items-center gap-2">
@@ -1536,7 +1536,7 @@ export default function OldCustomersPage() {
                 key={key}
                 onClick={() => setTypeFilter(key === typeFilter ? "all" : key)}
                 className={`w-full flex items-center justify-between px-2 py-1 rounded transition-colors ${
-                  typeFilter === key ? "bg-[#F6F3FE]" : "hover:bg-[#F5F6FA]"
+                  typeFilter === key ? "bg-[#EFF6FF]" : "hover:bg-[#F5F6FA]"
                 }`}
               >
                 <div className="flex items-center gap-2">
@@ -1712,7 +1712,7 @@ export default function OldCustomersPage() {
                 variant={accountIdFilter.length > 0 ? "default" : "outline"}
                 size="sm"
                 onClick={() => setShowAccountIdFilterModal(true)}
-                className={accountIdFilter.length > 0 ? "bg-[#7C4DF1] hover:bg-[#6535C8] rounded-lg" : "rounded-lg"}
+                className={accountIdFilter.length > 0 ? "bg-[#2563EB] hover:bg-[#6535C8] rounded-lg" : "rounded-lg"}
               >
                 By AccountID {accountIdFilter.length > 0 && `(${accountIdFilter.length})`}
               </Button>

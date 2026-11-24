@@ -167,7 +167,7 @@ export default function ConditionsPage() {
     <div className="space-y-5">
       {/* Header */}
       <div className="flex items-center gap-3">
-        <div className="w-11 h-11 rounded-xl bg-gradient-to-br from-[#6D41D7] to-[#8B5CF6] flex items-center justify-center shadow-[0_6px_16px_rgba(109,65,215,0.28)]">
+        <div className="w-11 h-11 rounded-xl bg-gradient-to-br from-[#1D4ED8] to-[#8B5CF6] flex items-center justify-center shadow-[0_6px_16px_rgba(29,78,216,0.28)]">
           <Settings className="w-5 h-5 text-white" />
         </div>
         <div>
@@ -182,7 +182,7 @@ export default function ConditionsPage() {
       <div className="bg-white rounded-xl border border-[#EAEBF1] overflow-hidden shadow-sm">
         <div className="px-5 py-4 border-b border-[#EAEBF1] flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5 min-w-0">
-            <Gamepad2 className="w-4 h-4 text-[#6D41D7] flex-shrink-0" />
+            <Gamepad2 className="w-4 h-4 text-[#1D4ED8] flex-shrink-0" />
             <div className="min-w-0">
               <h2 className="text-[14px] font-semibold text-[#495057]">
                 {selectedGame ? selectedGame.title : "Game conditions"}
@@ -215,7 +215,7 @@ export default function ConditionsPage() {
                 onClick={() => selectRulesTab(g.id)}
                 className={`flex items-center gap-1.5 px-3.5 py-2 rounded-t-lg text-[12.5px] font-medium transition-all border-b-2 ${
                   active
-                    ? "bg-[#FAFAFE] border-[#6D41D7] text-[#6D41D7]"
+                    ? "bg-[#FAFAFE] border-[#1D4ED8] text-[#1D4ED8]"
                     : "border-transparent text-[#6B7280] hover:text-[#495057] hover:bg-[#F8F9FA]"
                 }`}
               >
@@ -241,7 +241,7 @@ export default function ConditionsPage() {
 
           {!rulesDataReady || !selectedGame ? (
             <div className="py-6 flex items-center justify-center">
-              <div className="animate-spin rounded-full h-8 w-8 border-[3px] border-[#7C4DF1]/25 border-t-[#7C4DF1]" />
+              <div className="animate-spin rounded-full h-8 w-8 border-[3px] border-[#2563EB]/25 border-t-[#2563EB]" />
             </div>
           ) : !ownCondition ? (
             <div className="py-4 flex flex-col items-center text-center">
@@ -257,7 +257,7 @@ export default function ConditionsPage() {
                 onClick={handleCreateRules}
                 disabled={isCreatingRules}
                 className="mt-4 h-10 rounded-lg text-white font-medium transition-all hover:opacity-90 disabled:opacity-50"
-                style={{ background: "linear-gradient(135deg, #6D41D7 0%, #8B5CF6 100%)" }}
+                style={{ background: "linear-gradient(135deg, #1D4ED8 0%, #8B5CF6 100%)" }}
               >
                 {isCreatingRules ? "Creating..." : "Create Rules"}
               </Button>
@@ -273,7 +273,7 @@ export default function ConditionsPage() {
                         key={t}
                         onClick={() => setRulesDraft({ ...rulesDraft, spinType: t })}
                         className={`flex-1 px-2 py-1.5 rounded-md text-[12px] font-semibold transition-all ${
-                          rulesDraft.spinType === t ? "bg-white text-[#6D41D7] shadow-sm" : "text-[#6B7280] hover:text-[#495057]"
+                          rulesDraft.spinType === t ? "bg-white text-[#1D4ED8] shadow-sm" : "text-[#6B7280] hover:text-[#495057]"
                         }`}
                       >
                         {t === "FIXED" ? "Fixed" : "Daily"}
@@ -320,7 +320,7 @@ export default function ConditionsPage() {
                   onClick={handleSaveRules}
                   disabled={isSavingRules || draftEqualsSaved}
                   className="h-10 rounded-lg text-white font-medium transition-all hover:opacity-90 disabled:opacity-50"
-                  style={{ background: "linear-gradient(135deg, #6D41D7 0%, #8B5CF6 100%)" }}
+                  style={{ background: "linear-gradient(135deg, #1D4ED8 0%, #8B5CF6 100%)" }}
                 >
                   {isSavingRules ? "Saving..." : "Save Changes"}
                 </Button>

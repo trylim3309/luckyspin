@@ -215,8 +215,8 @@ export default function ResultControlPage() {
     <div className="space-y-4">
       <div className="flex items-center justify-between flex-wrap gap-3">
         <div className="flex items-center gap-3">
-          <div className="w-11 h-11 rounded-2xl bg-[#F6F3FE] border border-[#E8DFFB] flex items-center justify-center shadow-[0_4px_14px_rgba(124,77,241,0.10)]">
-            <Volume2 style={{ width: 20, height: 20, color: "#7C4DF1" }} />
+          <div className="w-11 h-11 rounded-2xl bg-[#EFF6FF] border border-[#DBEAFE] flex items-center justify-center shadow-[0_4px_14px_rgba(37,99,235,0.10)]">
+            <Volume2 style={{ width: 20, height: 20, color: "#2563EB" }} />
           </div>
           <div>
             <h1 className="text-[20px] font-bold text-[#1A1D27] leading-tight">Result Control</h1>
@@ -228,7 +228,7 @@ export default function ResultControlPage() {
             <button
               onClick={() => setScope("global")}
               className={`px-3 py-1.5 rounded-md text-[12.5px] font-medium transition-all ${
-                scope === "global" ? "bg-white text-[#6D41D7] shadow-sm" : "text-[#6B7280] hover:text-[#495057]"
+                scope === "global" ? "bg-white text-[#1D4ED8] shadow-sm" : "text-[#6B7280] hover:text-[#495057]"
               }`}
             >
               Global (Classic Wheel)
@@ -238,7 +238,7 @@ export default function ResultControlPage() {
                 key={g.id}
                 onClick={() => setScope(g.id)}
                 className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-[12.5px] font-medium transition-all ${
-                  scope === g.id ? "bg-white text-[#6D41D7] shadow-sm" : "text-[#6B7280] hover:text-[#495057]"
+                  scope === g.id ? "bg-white text-[#1D4ED8] shadow-sm" : "text-[#6B7280] hover:text-[#495057]"
                 }`}
               >
                 <Gamepad2 className="w-3.5 h-3.5" />
@@ -248,8 +248,8 @@ export default function ResultControlPage() {
           </div>
           <Button
             onClick={() => handleOpenDialog()}
-            className="h-10 rounded-xl text-white font-semibold transition-all shadow-[0_6px_18px_rgba(124,77,241,0.28)] hover:shadow-[0_8px_22px_rgba(124,77,241,0.36)] hover:opacity-95"
-            style={{ background: "linear-gradient(135deg, #7C4DF1 0%, #9B7CF6 100%)" }}
+            className="h-10 rounded-xl text-white font-semibold transition-all shadow-[0_6px_18px_rgba(37,99,235,0.28)] hover:shadow-[0_8px_22px_rgba(37,99,235,0.36)] hover:opacity-95"
+            style={{ background: "linear-gradient(135deg, #2563EB 0%, #3B82F6 100%)" }}
           >
             <Plus className="w-4 h-4 mr-2" />
             Add Control Rule
@@ -266,11 +266,11 @@ export default function ResultControlPage() {
 
       {isLoading ? (
         <div className="flex items-center justify-center h-96">
-          <div className="animate-spin rounded-full h-11 w-11 border-[3px] border-[#7C4DF1]/25 border-t-[#7C4DF1]" />
+          <div className="animate-spin rounded-full h-11 w-11 border-[3px] border-[#2563EB]/25 border-t-[#2563EB]" />
         </div>
       ) : controls.length === 0 ? (
         <div className="bg-white rounded-2xl border border-[#EAEBF1] flex flex-col items-center justify-center py-16 text-center">
-          <div className="w-14 h-14 rounded-2xl bg-[#F6F3FE] border border-[#E8DFFB] flex items-center justify-center mb-4">
+          <div className="w-14 h-14 rounded-2xl bg-[#EFF6FF] border border-[#DBEAFE] flex items-center justify-center mb-4">
             <Volume2 style={{ width: 24, height: 24, color: "#B9A6F3" }} />
           </div>
           <p className="text-[13.5px] font-medium text-[#5A6072]">No control rules yet</p>
@@ -279,11 +279,11 @@ export default function ResultControlPage() {
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {controls.filter((c) => (scope === "global" ? !c.promotionId : c.promotionId === scope)).map((c) => {
-            const color = "#7C4DF1";
+            const color = "#2563EB";
             return (
               <div
                 key={c.id}
-                className="group bg-white rounded-2xl border border-[#EAEBF1] p-5 shadow-[0_1px_3px_rgba(15,20,40,0.05)] hover:border-[#E0D5FB] hover:shadow-[0_10px_28px_-12px_rgba(124,77,241,0.20)] transition-all"
+                className="group bg-white rounded-2xl border border-[#EAEBF1] p-5 shadow-[0_1px_3px_rgba(15,20,40,0.05)] hover:border-[#E0D5FB] hover:shadow-[0_10px_28px_-12px_rgba(37,99,235,0.20)] transition-all"
               >
                 <div className="flex items-start justify-between gap-3">
                   <div className="flex items-center gap-3 min-w-0">
@@ -499,7 +499,7 @@ export default function ResultControlPage() {
             <Button
               onClick={handleSave}
               className="h-10 rounded-lg text-white font-medium transition-all hover:opacity-90"
-              style={{ background: "linear-gradient(135deg, #6D41D7 0%, #8B5CF6 100%)" }}
+              style={{ background: "linear-gradient(135deg, #1D4ED8 0%, #8B5CF6 100%)" }}
             >
               {editingControl ? "Update" : "Create"}
             </Button>

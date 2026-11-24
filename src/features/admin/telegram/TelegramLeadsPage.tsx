@@ -91,7 +91,7 @@ export default function TelegramLeadsPage() {
           <div className="flex items-center gap-2">
             <div
               className="w-7 h-7 rounded-full flex items-center justify-center text-[11px] font-semibold text-white flex-shrink-0"
-              style={{ background: "linear-gradient(135deg, #6D41D7, #8B5CF6)" }}
+              style={{ background: "linear-gradient(135deg, #1D4ED8, #8B5CF6)" }}
             >
               {name.charAt(0).toUpperCase()}
             </div>
@@ -112,7 +112,7 @@ export default function TelegramLeadsPage() {
             href={`https://t.me/${u}`}
             target="_blank"
             rel="noreferrer"
-            className="text-[13px] text-[#6D41D7] hover:underline font-mono truncate"
+            className="text-[13px] text-[#1D4ED8] hover:underline font-mono truncate"
           >
             @{u}
           </a>
@@ -172,7 +172,7 @@ export default function TelegramLeadsPage() {
       {/* Page Header */}
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-3">
-          <div className="w-11 h-11 rounded-xl bg-gradient-to-br from-[#6D41D7] to-[#8B5CF6] flex items-center justify-center shadow-[0_6px_16px_rgba(109,65,215,0.28)]">
+          <div className="w-11 h-11 rounded-xl bg-gradient-to-br from-[#1D4ED8] to-[#8B5CF6] flex items-center justify-center shadow-[0_6px_16px_rgba(29,78,216,0.28)]">
             <Users className="w-5 h-5 text-white" />
           </div>
           <div>
@@ -200,11 +200,11 @@ export default function TelegramLeadsPage() {
         <button
           onClick={() => setStatusFilter("all")}
           className={`text-left p-4 bg-white rounded-xl border shadow-sm transition-all hover:shadow-md ${
-            statusFilter === "all" ? "border-[#6D41D7] ring-2 ring-[#6D41D7]/15" : "border-[#E2E8F0]"
+            statusFilter === "all" ? "border-[#1D4ED8] ring-2 ring-[#1D4ED8]/15" : "border-[#E2E8F0]"
           }`}
         >
           <div className="flex items-center justify-between">
-            <div className="w-9 h-9 rounded-lg bg-gradient-to-br from-[#6D41D7] to-[#8B5CF6] flex items-center justify-center">
+            <div className="w-9 h-9 rounded-lg bg-gradient-to-br from-[#1D4ED8] to-[#8B5CF6] flex items-center justify-center">
               <Users className="text-white" style={{ width: "18px", height: "18px" }} />
             </div>
             <span className="text-[22px] font-bold text-[#212529]">{leads.length}</span>
@@ -217,7 +217,7 @@ export default function TelegramLeadsPage() {
             key={s.key}
             onClick={() => setStatusFilter(s.key)}
             className={`text-left p-4 bg-white rounded-xl border shadow-sm transition-all hover:shadow-md ${
-              statusFilter === s.key ? "border-[#6D41D7] ring-2 ring-[#6D41D7]/15" : "border-[#E2E8F0]"
+              statusFilter === s.key ? "border-[#1D4ED8] ring-2 ring-[#1D4ED8]/15" : "border-[#E2E8F0]"
             }`}
           >
             <div className="flex items-center justify-between">
@@ -253,10 +253,10 @@ export default function TelegramLeadsPage() {
             {LEAD_STATUSES.filter((s) => s.key === statusFilter).map((s) => (
               <button
                 key={s.key}
-                className="flex items-center gap-1.5 px-3 py-1.5 rounded-md text-[12.5px] font-medium bg-white text-[#6D41D7] shadow-sm whitespace-nowrap"
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-md text-[12.5px] font-medium bg-white text-[#1D4ED8] shadow-sm whitespace-nowrap"
               >
                 {s.label}
-                <span className="text-[10.5px] px-1.5 py-0.5 rounded-full font-semibold bg-[#F0EAFE] text-[#6D41D7]">
+                <span className="text-[10.5px] px-1.5 py-0.5 rounded-full font-semibold bg-[#F0EAFE] text-[#1D4ED8]">
                   {statusCounts[s.key] ?? 0}
                 </span>
               </button>

@@ -73,7 +73,7 @@ function UploadButton({ onChange, accept = "image/*" }: UploadButtonProps) {
           alignItems: "center",
           gap: "8px",
           padding: "10px 20px",
-          background: "linear-gradient(135deg, #6D41D7 0%, #8B5CF6 100%)",
+          background: "linear-gradient(135deg, #1D4ED8 0%, #8B5CF6 100%)",
           color: "#FFFFFF",
           border: "none",
           borderRadius: "8px",
@@ -81,15 +81,15 @@ function UploadButton({ onChange, accept = "image/*" }: UploadButtonProps) {
           fontWeight: 500,
           cursor: "pointer",
           transition: "all 0.2s ease",
-          boxShadow: "0 2px 8px rgba(109, 65, 215, 0.3)",
+          boxShadow: "0 2px 8px rgba(29, 78, 216, 0.3)",
         }}
         onMouseEnter={(e) => {
           e.currentTarget.style.transform = "translateY(-1px)";
-          e.currentTarget.style.boxShadow = "0 4px 12px rgba(109, 65, 215, 0.4)";
+          e.currentTarget.style.boxShadow = "0 4px 12px rgba(29, 78, 216, 0.4)";
         }}
         onMouseLeave={(e) => {
           e.currentTarget.style.transform = "translateY(0)";
-          e.currentTarget.style.boxShadow = "0 2px 8px rgba(109, 65, 215, 0.3)";
+          e.currentTarget.style.boxShadow = "0 2px 8px rgba(29, 78, 216, 0.3)";
         }}
       >
         <Upload style={{ width: "18px", height: "18px" }} />
@@ -203,7 +203,7 @@ export default function SettingsPage() {
             height: "36px",
             borderRadius: "50%",
             border: "3px solid rgba(124, 65, 215, 0.22)",
-            borderTopColor: "#7C4DF1",
+            borderTopColor: "#2563EB",
           }}
         />
       </div>
@@ -214,8 +214,8 @@ export default function SettingsPage() {
     <div className="space-y-4">
       <div className="flex items-center justify-between flex-wrap gap-3">
         <div className="flex items-center gap-3">
-          <div className="w-11 h-11 rounded-2xl bg-[#F6F3FE] border border-[#E8DFFB] flex items-center justify-center shadow-[0_4px_14px_rgba(124,77,241,0.10)]">
-            <Atom style={{ width: 20, height: 20, color: "#7C4DF1" }} />
+          <div className="w-11 h-11 rounded-2xl bg-[#EFF6FF] border border-[#DBEAFE] flex items-center justify-center shadow-[0_4px_14px_rgba(37,99,235,0.10)]">
+            <Atom style={{ width: 20, height: 20, color: "#2563EB" }} />
           </div>
           <div>
             <h1 className="text-[20px] font-bold text-[#1A1D27] leading-tight">Branding</h1>
@@ -242,14 +242,14 @@ export default function SettingsPage() {
                   width: "36px",
                   height: "36px",
                   borderRadius: "10px",
-                  background: "rgba(94, 95, 250, 0.06)",
-                  border: "1px solid rgba(94, 95, 250, 0.16)",
+                  background: "rgba(37, 99, 235, 0.06)",
+                  border: "1px solid rgba(37, 99, 235, 0.16)",
                   display: "flex",
                   alignItems: "center",
                   justifyContent: "center",
                 }}
               >
-                <Atom style={{ width: 17, height: 17, color: "#5E5EFA" }} />
+                <Atom style={{ width: 17, height: 17, color: "#2563EB" }} />
               </div>
               <div>
                 <p style={{ fontSize: "14px", fontWeight: 650, color: "#1A1D27", lineHeight: 1.3 }}>Admin Panel Logo</p>
@@ -278,7 +278,7 @@ export default function SettingsPage() {
                     width: "80px",
                     height: "80px",
                     borderRadius: "10px",
-                    border: "3px solid #5E5EFA",
+                    border: "3px solid #2563EB",
                     overflow: "hidden",
                     background: "#F5F6FA",
                     display: "flex",
@@ -339,20 +339,20 @@ export default function SettingsPage() {
               transition: "all 0.2s ease",
               background: isSaving
                 ? "#A78BFA"
-                : "linear-gradient(135deg, #7C4DF1 0%, #9B7CF6 100%)",
+                : "linear-gradient(135deg, #2563EB 0%, #3B82F6 100%)",
               border: "none",
               cursor: isSaving ? "not-allowed" : "pointer",
-              boxShadow: "0 6px 18px rgba(124, 77, 241, 0.28)",
+              boxShadow: "0 6px 18px rgba(37, 99, 235, 0.28)",
             }}
             onMouseEnter={(e) => {
               if (!isSaving) {
                 e.currentTarget.style.transform = "translateY(-1px)";
-                e.currentTarget.style.boxShadow = "0 8px 22px rgba(124, 77, 241, 0.38)";
+                e.currentTarget.style.boxShadow = "0 8px 22px rgba(37, 99, 235, 0.38)";
               }
             }}
             onMouseLeave={(e) => {
               e.currentTarget.style.transform = "translateY(0)";
-              e.currentTarget.style.boxShadow = "0 6px 18px rgba(124, 77, 241, 0.28)";
+              e.currentTarget.style.boxShadow = "0 6px 18px rgba(37, 99, 235, 0.28)";
             }}
           >
             {isSaving ? (

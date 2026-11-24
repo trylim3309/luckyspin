@@ -985,8 +985,8 @@ export default function NewCustomersPage() {
       {/* Header */}
       <div className="flex items-center justify-between flex-wrap gap-3">
         <div className="flex items-center gap-3">
-          <div className="w-11 h-11 rounded-2xl bg-[#F6F3FE] border border-[#E8DFFB] flex items-center justify-center shadow-[0_4px_14px_rgba(124,77,241,0.10)]">
-            <UserPlus style={{ width: 20, height: 20, color: "#7C4DF1" }} />
+          <div className="w-11 h-11 rounded-2xl bg-[#EFF6FF] border border-[#DBEAFE] flex items-center justify-center shadow-[0_4px_14px_rgba(37,99,235,0.10)]">
+            <UserPlus style={{ width: 20, height: 20, color: "#2563EB" }} />
           </div>
           <div>
             <h1 className="text-[20px] font-bold text-[#1A1D27] leading-tight">របាយការណ៍ភ្ញៀវថ្មី</h1>
@@ -1041,7 +1041,7 @@ export default function NewCustomersPage() {
           <Button
             onClick={() => setShowImportModal(true)}
             variant="outline"
-            className="rounded-xl border-[#E8DFFB] bg-[#F6F3FE] text-[#6535C8] hover:bg-[#EDE7FC] hover:border-[#E0D5FB] font-semibold transition-all"
+            className="rounded-xl border-[#DBEAFE] bg-[#EFF6FF] text-[#6535C8] hover:bg-[#EDE7FC] hover:border-[#E0D5FB] font-semibold transition-all"
           >
             <Upload className="w-4 h-4 mr-1" />
             Import New
@@ -1195,7 +1195,7 @@ export default function NewCustomersPage() {
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
         <PeriodStatCard
           label="Today"
-          accent="#7C4DF1"
+          accent="#2563EB"
           value={stats.today}
           breakdown={stats.todayBreakdown}
         />

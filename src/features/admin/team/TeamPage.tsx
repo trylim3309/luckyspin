@@ -139,7 +139,7 @@ export default function TeamPage() {
           </button>
           <button
             onClick={() => handleOpenDialog(team)}
-            className="p-1.5 hover:bg-[#F6F3FE] rounded-lg transition-colors"
+            className="p-1.5 hover:bg-[#EFF6FF] rounded-lg transition-colors"
             title="Edit"
           >
             <Edit className="w-4 h-4 text-[#5A6072]" />
@@ -153,8 +153,8 @@ export default function TeamPage() {
     <div className="space-y-4">
       <div className="flex items-center justify-between flex-wrap gap-3">
         <div className="flex items-center gap-3">
-          <div className="w-11 h-11 rounded-2xl bg-[#F6F3FE] border border-[#E8DFFB] flex items-center justify-center shadow-[0_4px_14px_rgba(124,77,241,0.10)]">
-            <Handshake style={{ width: 20, height: 20, color: "#7C4DF1" }} />
+          <div className="w-11 h-11 rounded-2xl bg-[#EFF6FF] border border-[#DBEAFE] flex items-center justify-center shadow-[0_4px_14px_rgba(37,99,235,0.10)]">
+            <Handshake style={{ width: 20, height: 20, color: "#2563EB" }} />
           </div>
           <div>
             <h1 className="text-[20px] font-bold text-[#1A1D27] leading-tight">Team Management</h1>
@@ -163,8 +163,8 @@ export default function TeamPage() {
         </div>
         <Button
           onClick={() => handleOpenDialog()}
-          className="h-10 rounded-xl text-white font-semibold transition-all shadow-[0_6px_18px_rgba(124,77,241,0.28)] hover:shadow-[0_8px_22px_rgba(124,77,241,0.36)] hover:opacity-95"
-          style={{ background: "linear-gradient(135deg, #7C4DF1 0%, #9B7CF6 100%)" }}
+          className="h-10 rounded-xl text-white font-semibold transition-all shadow-[0_6px_18px_rgba(37,99,235,0.28)] hover:shadow-[0_8px_22px_rgba(37,99,235,0.36)] hover:opacity-95"
+          style={{ background: "linear-gradient(135deg, #2563EB 0%, #3B82F6 100%)" }}
         >
           <Plus className="w-4 h-4 mr-2" />
           Add Team
@@ -230,7 +230,7 @@ export default function TeamPage() {
             <Button
               onClick={handleSave}
               className="h-10 rounded-lg text-white font-medium transition-all hover:opacity-90"
-              style={{ background: "linear-gradient(135deg, #6D41D7 0%, #8B5CF6 100%)" }}
+              style={{ background: "linear-gradient(135deg, #1D4ED8 0%, #8B5CF6 100%)" }}
             >
               {editingTeam ? "Update" : "Create"}
             </Button>

@@ -262,7 +262,7 @@ export function AdminHeader({ user, sidebarCollapsed, sidebarHidden, isSmallScre
                     width: "100%",
                     padding: "9px 13px",
                     border: "none",
-                    background: isActiveLang ? "#F6F3FE" : "transparent",
+                    background: isActiveLang ? "#EFF6FF" : "transparent",
                     cursor: "pointer",
                     fontSize: "13px",
                     fontWeight: isActiveLang ? 600 : 450,
@@ -270,12 +270,12 @@ export function AdminHeader({ user, sidebarCollapsed, sidebarHidden, isSmallScre
                     transition: "background 0.2s",
                   }}
                   onMouseEnter={(e) => e.currentTarget.style.background = "#F3F4F8"}
-                  onMouseLeave={(e) => e.currentTarget.style.background = isActiveLang ? "#F6F3FE" : "transparent"}
+                  onMouseLeave={(e) => e.currentTarget.style.background = isActiveLang ? "#EFF6FF" : "transparent"}
                 >
                   <span style={{ fontSize: "15px", lineHeight: 1 }}>{lang.flag}</span>
                   <span>{lang.name}</span>
                   {isActiveLang && (
-                    <span style={{ marginLeft: "auto", width: "6px", height: "6px", borderRadius: "50%", background: "#7C4DF1" }} />
+                    <span style={{ marginLeft: "auto", width: "6px", height: "6px", borderRadius: "50%", background: "#2563EB" }} />
                   )}
                 </button>
                 );
@@ -311,8 +311,8 @@ export function AdminHeader({ user, sidebarCollapsed, sidebarHidden, isSmallScre
                 width: "34px",
                 height: "34px",
                 borderRadius: "50%",
-                background: "linear-gradient(135deg, #7C4DF1 0%, #A78BF4 100%)",
-                boxShadow: "0 3px 10px rgba(124, 77, 241, 0.3)",
+                background: "linear-gradient(135deg, #2563EB 0%, #60A5FA 100%)",
+                boxShadow: "0 3px 10px rgba(37, 99, 235, 0.3)",
                 display: "flex",
                 alignItems: "center",
                 justifyContent: "center",

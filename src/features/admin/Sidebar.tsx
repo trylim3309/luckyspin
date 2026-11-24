@@ -218,14 +218,15 @@ export function AdminSidebar({ collapsed, hidden, onCollapsedChange, onHiddenCha
               width: "38px",
               height: "38px",
               borderRadius: "11px",
-              background: "linear-gradient(135deg, #7C4DF1 0%, #A78BF4 100%)",
+              background: "#FFFFFF",
               display: "flex",
               alignItems: "center",
               justifyContent: "center",
               fontSize: "17px",
               flexShrink: 0,
               overflow: "hidden",
-              boxShadow: "0 4px 14px rgba(124, 77, 241, 0.35)",
+              border: "1px solid #EAEBF1",
+              boxShadow: "0 1px 3px rgba(15, 20, 40, 0.06)",
             }}
           >
             {adminLogoUrl ? (
@@ -254,7 +255,7 @@ export function AdminSidebar({ collapsed, hidden, onCollapsedChange, onHiddenCha
               }}
             >
               <span style={{ color: "#1A1D27" }}>CUS</span>
-              <span style={{ color: "#7C4DF1", fontWeight: 650 }}>SYSTEM</span>
+              <span style={{ color: "#2563EB", fontWeight: 650 }}>SYSTEM</span>
             </span>
           )}
         </a>
@@ -490,11 +491,11 @@ export function AdminSidebar({ collapsed, hidden, onCollapsedChange, onHiddenCha
           color: #1A1D27;
         }
         #admin-sidebar .sb-item.sb-active {
-          background: linear-gradient(135deg, #7C4DF1 0%, #9B7CF4 100%);
+          background: linear-gradient(135deg, #2563EB 0%, #9B7CF4 100%);
           color: #FFFFFF;
           font-weight: 600;
           border-radius: 12px;
-          box-shadow: 0 6px 18px rgba(124, 77, 241, 0.32);
+          box-shadow: 0 6px 18px rgba(37, 99, 235, 0.32);
         }
         #admin-sidebar .sb-item.sb-active::before {
           content: "";
@@ -504,8 +505,8 @@ export function AdminSidebar({ collapsed, hidden, onCollapsedChange, onHiddenCha
           height: 56%;
           width: 3px;
           border-radius: 3px;
-          background: #7C4DF1;
-          box-shadow: 0 0 8px rgba(124,77,241,0.55);
+          background: #2563EB;
+          box-shadow: 0 0 8px rgba(37,99,235,0.55);
         }
         #admin-sidebar .sb-section-toggle {
           display: flex;

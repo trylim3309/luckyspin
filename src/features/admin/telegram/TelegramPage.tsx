@@ -248,7 +248,7 @@ export default function TelegramPage() {
       <div className="bg-white rounded-xl border border-[#E2E8F0] overflow-hidden shadow-sm">
         <div className="px-5 py-4 border-b border-[#E2E8F0] flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-lg bg-gradient-to-br from-[#6D41D7] to-[#8B5CF6] flex items-center justify-center">
+            <div className="w-10 h-10 rounded-lg bg-gradient-to-br from-[#1D4ED8] to-[#8B5CF6] flex items-center justify-center">
               <Radio className="w-5 h-5 text-white" />
             </div>
             <div>
@@ -265,7 +265,7 @@ export default function TelegramPage() {
             <button
               onClick={handleSetupWebhook}
               disabled={isSettingUp}
-              className="flex items-center gap-2 px-4 py-2 bg-[#6D41D7] text-white text-[13px] font-medium rounded-lg hover:bg-[#5A35B8] transition-all disabled:opacity-50"
+              className="flex items-center gap-2 px-4 py-2 bg-[#1D4ED8] text-white text-[13px] font-medium rounded-lg hover:bg-[#5A35B8] transition-all disabled:opacity-50"
             >
               {isSettingUp ? (
                 <>
@@ -417,7 +417,7 @@ export default function TelegramPage() {
               value={bulkImportText}
               onChange={(e) => setBulkImportText(e.target.value)}
               placeholder={"Enter usernames:\njohn123\njane456\nbob789"}
-              className="w-full h-40 px-4 py-3 border border-[#E2E8F0] rounded-lg text-[14px] resize-none focus:outline-none focus:ring-2 focus:ring-[#6D41D7] focus:border-transparent font-mono"
+              className="w-full h-40 px-4 py-3 border border-[#E2E8F0] rounded-lg text-[14px] resize-none focus:outline-none focus:ring-2 focus:ring-[#1D4ED8] focus:border-transparent font-mono"
             />
             <p className="text-[11px] text-[#6B7280] mt-2">
               Only {selectedTeam} team users will be linked
@@ -488,7 +488,7 @@ export default function TelegramPage() {
               value={broadcastMessage}
               onChange={(e) => setBroadcastMessage(e.target.value)}
               placeholder={"Enter your message... <b>Bold</b>, <i>Italic</i>, <a href='link'>Link</a>"}
-              className="w-full h-32 px-4 py-3 border border-[#E2E8F0] rounded-lg text-[14px] resize-none focus:outline-none focus:ring-2 focus:ring-[#6D41D7] focus:border-transparent"
+              className="w-full h-32 px-4 py-3 border border-[#E2E8F0] rounded-lg text-[14px] resize-none focus:outline-none focus:ring-2 focus:ring-[#1D4ED8] focus:border-transparent"
             />
             <p className="text-[11px] text-[#6B7280] mt-2">
               HTML tags supported: &lt;b&gt;, &lt;i&gt;, &lt;a&gt;, &lt;code&gt;, &lt;pre&gt;
@@ -556,7 +556,7 @@ export default function TelegramPage() {
                   className="flex items-center justify-between p-4 bg-[#F8F9FA] rounded-lg hover:bg-[#F4F5F7] transition-all"
                 >
                   <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 rounded-full bg-gradient-to-br from-[#6D41D7] to-[#8B5CF6] flex items-center justify-center text-white font-medium">
+                    <div className="w-10 h-10 rounded-full bg-gradient-to-br from-[#1D4ED8] to-[#8B5CF6] flex items-center justify-center text-white font-medium">
                       {user.firstName?.charAt(0)?.toUpperCase() || "?"}
                     </div>
                     <div>

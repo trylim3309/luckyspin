@@ -95,9 +95,9 @@ export function DataTable<T extends { id: string }>({
                 transition: "border-color 0.2s, box-shadow 0.2s, background 0.2s",
               }}
               onFocus={(e) => {
-                e.target.style.borderColor = "#7C4DF1";
+                e.target.style.borderColor = "#2563EB";
                 e.target.style.background = "#FFFFFF";
-                e.target.style.boxShadow = "0 0 0 3px rgba(124, 77, 241, 0.12)";
+                e.target.style.boxShadow = "0 0 0 3px rgba(37, 99, 235, 0.12)";
               }}
               onBlur={(e) => {
                 e.target.style.borderColor = "#E5E7EF";

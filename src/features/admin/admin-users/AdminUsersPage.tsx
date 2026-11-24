@@ -21,7 +21,7 @@ const ROLE_LABELS: Record<Role, string> = {
 
 const ROLE_COLORS: Record<Role, string> = {
   SUPER_ADMIN: "#9333EA",
-  ADMIN: "#6D41D7",
+  ADMIN: "#1D4ED8",
   AGENT: "#3B82F6",
   TEAM_LEADER: "#10B981",
   MANAGER: "#F59E0B",
@@ -317,7 +317,7 @@ export default function AdminUsersPage() {
                 </span>
               ))}
               {user.permissions.length > 3 && (
-                <span className="text-[9.5px] px-1.5 py-0.5 rounded-md font-semibold border border-[#E8DFFB] bg-[#F6F3FE] text-[#6535C8]">
+                <span className="text-[9.5px] px-1.5 py-0.5 rounded-md font-semibold border border-[#DBEAFE] bg-[#EFF6FF] text-[#6535C8]">
                   +{user.permissions.length - 3}
                 </span>
               )}
@@ -373,8 +373,8 @@ export default function AdminUsersPage() {
     <div className="space-y-4">
       <div className="flex items-center justify-between flex-wrap gap-3">
         <div className="flex items-center gap-3">
-          <div className="w-11 h-11 rounded-2xl bg-[#F6F3FE] border border-[#E8DFFB] flex items-center justify-center shadow-[0_4px_14px_rgba(124,77,241,0.10)]">
-            <Users style={{ width: 20, height: 20, color: "#7C4DF1" }} />
+          <div className="w-11 h-11 rounded-2xl bg-[#EFF6FF] border border-[#DBEAFE] flex items-center justify-center shadow-[0_4px_14px_rgba(37,99,235,0.10)]">
+            <Users style={{ width: 20, height: 20, color: "#2563EB" }} />
           </div>
           <div>
             <h1 className="text-[20px] font-bold text-[#1A1D27] leading-tight">Admin Users</h1>
@@ -383,8 +383,8 @@ export default function AdminUsersPage() {
         </div>
         <Button
           onClick={handleOpenCreate}
-          className="h-10 rounded-xl text-white font-semibold transition-all shadow-[0_6px_18px_rgba(124,77,241,0.28)] hover:shadow-[0_8px_22px_rgba(124,77,241,0.36)] hover:opacity-95"
-          style={{ background: "linear-gradient(135deg, #7C4DF1 0%, #9B7CF6 100%)" }}
+          className="h-10 rounded-xl text-white font-semibold transition-all shadow-[0_6px_18px_rgba(37,99,235,0.28)] hover:shadow-[0_8px_22px_rgba(37,99,235,0.36)] hover:opacity-95"
+          style={{ background: "linear-gradient(135deg, #2563EB 0%, #3B82F6 100%)" }}
         >
           <Plus className="w-4 h-4 mr-2" />
           Add Admin User
@@ -400,14 +400,14 @@ export default function AdminUsersPage() {
             placeholder="Search by name..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            className="pl-10 h-9 rounded-lg border-[#E5E7EF] focus:border-[#7C4DF1] focus:ring-2 focus:ring-[#7C4DF1]/15"
+            className="pl-10 h-9 rounded-lg border-[#E5E7EF] focus:border-[#2563EB] focus:ring-2 focus:ring-[#2563EB]/15"
           />
         </div>
       </div>
 
       {isLoading ? (
         <div className="flex items-center justify-center h-96">
-          <div className="animate-spin rounded-full h-11 w-11 border-[3px] border-[#7C4DF1]/25 border-t-[#7C4DF1]" />
+          <div className="animate-spin rounded-full h-11 w-11 border-[3px] border-[#2563EB]/25 border-t-[#2563EB]" />
         </div>
       ) : (
         <>
@@ -542,7 +542,7 @@ export default function AdminUsersPage() {
             <Button
               onClick={handleSave}
               className="h-10 rounded-lg text-white font-medium transition-all hover:opacity-90"
-              style={{ background: "linear-gradient(135deg, #6D41D7 0%, #8B5CF6 100%)" }}
+              style={{ background: "linear-gradient(135deg, #1D4ED8 0%, #8B5CF6 100%)" }}
             >
               {editingUser ? "Update" : "Create"}
             </Button>

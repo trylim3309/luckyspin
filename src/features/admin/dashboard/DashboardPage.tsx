@@ -56,7 +56,7 @@ export default function DashboardPage() {
     return (
       <div className="flex items-center justify-center h-[400px]">
         <div className="flex flex-col items-center gap-4">
-          <div className="animate-spin rounded-full h-10 w-10 border-[3px] border-[#6D41D7] border-t-transparent" />
+          <div className="animate-spin rounded-full h-10 w-10 border-[3px] border-[#1D4ED8] border-t-transparent" />
           <p className="text-[14px] text-[#6B7280]">Loading dashboard...</p>
         </div>
       </div>
@@ -105,7 +105,7 @@ export default function DashboardPage() {
             label: "Today",
             value: safeData.todayCustomers,
             Icon: Users,
-            color: "#7C4DF1",
+            color: "#2563EB",
           },
           {
             label: "This Week",
@@ -188,7 +188,7 @@ export default function DashboardPage() {
             {selectedTeam && (
               <button
                 onClick={() => setSelectedTeam(null)}
-                className="text-[12px] text-[#6D41D7] hover:text-[#5a35c6] font-medium"
+                className="text-[12px] text-[#1D4ED8] hover:text-[#5a35c6] font-medium"
               >
                 Clear filter
               </button>
@@ -260,8 +260,8 @@ export default function DashboardPage() {
       <div className="bg-white rounded-2xl border border-[#EAEBF1] overflow-hidden shadow-[0_1px_2px_rgba(15,20,40,0.04)]">
         <div className="px-5 py-4 border-b border-[#EAEBF1] flex items-center justify-between flex-wrap gap-2">
           <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-xl bg-[#F6F3FE] border border-[#E8DFFB] flex items-center justify-center">
-              <Medal className="w-4.5 h-4.5" style={{ width: 18, height: 18, color: "#7C4DF1" }} />
+            <div className="w-9 h-9 rounded-xl bg-[#EFF6FF] border border-[#DBEAFE] flex items-center justify-center">
+              <Medal className="w-4.5 h-4.5" style={{ width: 18, height: 18, color: "#2563EB" }} />
             </div>
             <div>
               <h2 className="text-[15px] font-semibold text-[#1A1D27] leading-tight">Sales Agent Leaderboard</h2>
@@ -304,7 +304,7 @@ export default function DashboardPage() {
         <div className="p-4">
           {/* Total strip — Today tab only */}
           {(boardPeriod === "today" || boardPeriod === "yesterday") && (
-            <div className="flex items-center justify-between px-4 py-2.5 mb-3 rounded-xl bg-[#F6F3FE] border border-[#E8DFFB]">
+            <div className="flex items-center justify-between px-4 py-2.5 mb-3 rounded-xl bg-[#EFF6FF] border border-[#DBEAFE]">
               <span className="text-[12px] font-medium text-[#5A6072]">
                 {boardPeriod === "today" ? "Total customers today" : "Total customers yesterday"}
               </span>
@@ -328,7 +328,7 @@ export default function DashboardPage() {
                 return (
                   <div
                     key={agent.id}
-                    className="group flex items-center gap-3.5 px-4 py-3 rounded-xl border border-[#EFF1F5] bg-white hover:border-[#E0D5FB] hover:shadow-[0_6px_20px_-8px_rgba(124,77,241,0.18)] transition-all"
+                    className="group flex items-center gap-3.5 px-4 py-3 rounded-xl border border-[#EFF1F5] bg-white hover:border-[#E0D5FB] hover:shadow-[0_6px_20px_-8px_rgba(37,99,235,0.18)] transition-all"
                   >
                     {/* Rank chip */}
                     <div
@@ -389,7 +389,7 @@ export default function DashboardPage() {
                             width: `${Math.max((agent.totalCustomers / maxCount) * 100, 2)}%`,
                             background: index === 0
                               ? "linear-gradient(90deg, #FFD54F, #FFB90F)"
-                              : "linear-gradient(90deg, #9B7CF4, #7C4DF1)",
+                              : "linear-gradient(90deg, #9B7CF4, #2563EB)",
                           }}
                         />
                       </div>
@@ -414,7 +414,7 @@ export default function DashboardPage() {
             </div>
           ) : (
             <div className="flex flex-col items-center justify-center py-12 text-center">
-              <div className="w-14 h-14 rounded-2xl bg-[#F6F3FE] border border-[#E8DFFB] flex items-center justify-center mb-4">
+              <div className="w-14 h-14 rounded-2xl bg-[#EFF6FF] border border-[#DBEAFE] flex items-center justify-center mb-4">
                 <Users style={{ width: 24, height: 24, color: "#B9A6F3" }} />
               </div>
               <p className="text-[13.5px] font-medium text-[#5A6072]">No customer data yet</p>
