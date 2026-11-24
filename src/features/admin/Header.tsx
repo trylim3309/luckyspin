@@ -1,6 +1,6 @@
 "use client";
 
-import { LogOut, Settings, User, List, Sun, Moon } from "lucide-react";
+import { LogOut, Settings, User, Menu, Sun, Moon } from "lucide-react";
 import { useState, useRef, useEffect } from "react";
 import { useLanguage } from "@/i18n/LanguageProvider";
 import { applyAdminTheme, readStoredAdminTheme } from "@/lib/admin-theme";
@@ -127,7 +127,7 @@ export function AdminHeader({ user, sidebarCollapsed, sidebarHidden, isSmallScre
             onMouseEnter={(e) => e.currentTarget.style.background = "#F4F5F7"}
             onMouseLeave={(e) => e.currentTarget.style.background = "transparent"}
           >
-            <List style={{ width: "20px", height: "20px", color: "#6B7280" }} />
+            <Menu style={{ width: "20px", height: "20px", color: "#6B7280" }} />
           </button>
         )}
 
