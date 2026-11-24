@@ -353,6 +353,89 @@
   }
 }
 
+/* Admin dark mode — toggled by the header sun/moon switch (html.dark).
+   Covers the admin shell plus the common inline-styled surfaces/colors
+   in the admin pages (matched by their serialized hex values). */
+html.dark body {
+  background: #0b101b;
+}
+
+html.dark .admin-content-root {
+  background: #0b101b !important;
+}
+
+/* Header */
+html.dark header.admin-header {
+  background: #0f1420 !important;
+  border-bottom-color: rgba(255, 255, 255, 0.08) !important;
+}
+
+/* Sidebar */
+html.dark #admin-sidebar.sb-shell {
+  background: #0f1420 !important;
+  border-right-color: rgba(255, 255, 255, 0.08) !important;
+  box-shadow: none !important;
+}
+
+html.dark #admin-sidebar .sb-item {
+  color: #9aa2b1;
+}
+
+html.dark #admin-sidebar .sb-item:hover {
+  background: rgba(255, 255, 255, 0.06);
+  color: #e5e9f0;
+}
+
+/* Dropdown menus */
+html.dark .hdr-menu {
+  background: #151b29 !important;
+  border-color: rgba(255, 255, 255, 0.1) !important;
+  box-shadow: 0 16px 44px rgba(0, 0, 0, 0.5) !important;
+}
+
+/* Cards / white surfaces declared with inline styles */
+html.dark .admin-content-root [style*="background: #FFFFFF"],
+html.dark .admin-content-root [style*="background: #ffffff"],
+html.dark .admin-content-root [style*="background: #F9FAFB"] {
+  background: #121826 !important;
+  border-color: rgba(255, 255, 255, 0.09) !important;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3) !important;
+}
+
+/* Light gray hover/fill surfaces */
+html.dark .admin-content-root [style*="background: #F4F5F7"],
+html.dark .admin-content-root [style*="background: #F3F4F8"],
+html.dark .admin-content-root [style*="background: #F5F6FA"] {
+  background: rgba(255, 255, 255, 0.06) !important;
+}
+
+html.dark .admin-content-root [style*="background: #F6F7FA"] {
+  background: #0b101b !important;
+}
+
+/* Hairline borders declared with inline styles */
+html.dark .admin-content-root [style*="#EAEBF1"],
+html.dark .admin-content-root [style*="#ECEEF3"],
+html.dark .admin-content-root [style*="#E5E7EB"] {
+  border-color: rgba(255, 255, 255, 0.09) !important;
+}
+
+/* Text colors declared with inline styles */
+html.dark .admin-content-root [style*="color: #1A1D27"] {
+  color: #e5e9f0 !important;
+}
+
+html.dark .admin-content-root [style*="color: #3D4354"] {
+  color: #d3d8e2 !important;
+}
+
+html.dark .admin-content-root [style*="color: #5A6072"],
+html.dark .admin-content-root [style*="color: #6C7280"],
+html.dark .admin-content-root [style*="color: #6B7280"],
+html.dark .admin-content-root [style*="color: #8A8FA3"] {
+  color: #98a0b3 !important;
+}
+
 /* Khmer Font */
 html[data-locale="kh"] {
   font-family: "Khmer Battambang", "Niroth", "Battambang", "Moul", "Khmer OS", system-ui, sans-serif !important;

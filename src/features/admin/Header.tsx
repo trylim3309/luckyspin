@@ -1,8 +1,9 @@
 "use client";
 
-import { LogOut, Settings, User, List } from "lucide-react";
+import { LogOut, Settings, User, List, Sun, Moon } from "lucide-react";
 import { useState, useRef, useEffect } from "react";
 import { useLanguage } from "@/i18n/LanguageProvider";
+import { applyAdminTheme, readStoredAdminTheme } from "@/lib/admin-theme";
 
 interface AdminUser {
   id: string;
@@ -30,8 +31,14 @@ export function AdminHeader({ user, sidebarCollapsed, sidebarHidden, isSmallScre
   const [showUserMenu, setShowUserMenu] = useState(false);
   const [showLangMenu, setShowLangMenu] = useState(false);
   const [currentLang, setCurrentLang] = useState(languages[1]); // Default to Khmer
+  const [isDark, setIsDark] = useState(false); // synced to the html class after hydration
   const userMenuRef = useRef<HTMLDivElement>(null);
   const langMenuRef = useRef<HTMLDivElement>(null);
+
+  // Pick up the theme the pre-paint script in (admin)/layout.tsx applied.
+  useEffect(() => {
+    setIsDark(document.documentElement.classList.contains("dark"));
+  }, []);
 
   // Sync currentLang when locale changes
   useEffect(() => {
@@ -71,6 +78,7 @@ export function AdminHeader({ user, sidebarCollapsed, sidebarHidden, isSmallScre
 
   return (
     <header
+      className="admin-header"
       style={{
         position: "fixed",
         top: 0,
@@ -283,6 +291,37 @@ export function AdminHeader({ user, sidebarCollapsed, sidebarHidden, isSmallScre
             </div>
           )}
         </div>
+
+        {/* Theme toggle (sun/moon) */}
+        <button
+          id="admin-theme-toggle"
+          onClick={() => {
+            const next = document.documentElement.classList.contains("dark") ? "light" : "dark";
+            applyAdminTheme(next);
+            setIsDark(next === "dark");
+          }}
+          aria-label={isDark ? "Switch to light mode" : "Switch to dark mode"}
+          title={isDark ? "Switch to light mode" : "Switch to dark mode"}
+          style={{
+            width: "30px",
+            height: "30px",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            borderRadius: "9px",
+            border: "1px solid rgba(20,24,40,0.08)",
+            background: "transparent",
+            color: "#5A6072",
+            cursor: "pointer",
+            flexShrink: 0,
+            lineHeight: 1,
+            transition: "background 0.2s, border-color 0.2s",
+          }}
+          onMouseEnter={(e) => e.currentTarget.style.background = "#F3F4F8"}
+          onMouseLeave={(e) => e.currentTarget.style.background = "transparent"}
+        >
+          {isDark ? <Sun size={15} /> : <Moon size={15} />}
+        </button>
 
         {/* User Dropdown */}
         <div style={{ position: "relative" }} ref={userMenuRef}>
