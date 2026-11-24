@@ -7,10 +7,13 @@ import { Input } from "@/components/ui/input";
 export default function AdminLoginPage() {
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
-  const [rememberMe, setRememberMe] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
+  // Same system logo as the admin panel (CampaignSetting.adminLogoUrl,
+  // set in admin → Settings). /api/admin/logo 404s when none is set →
+  // fall back to the static repo logo.
+  const [logoSrc, setLogoSrc] = useState("/api/admin/logo");
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -48,25 +51,22 @@ export default function AdminLoginPage() {
 
   return (
     <div className="admin-login-page">
-      <div className="admin-login-bg-pattern"></div>
-      <div className="admin-login-bg-gradient"></div>
-
       <div className="admin-login-container">
         <div className="admin-login-card">
+          <h1 className="admin-login-sr-only">CUS System — Sign in</h1>
           <div className="admin-login-header">
             <div className="admin-login-logo">
               <Image
-                src="/logo.png"
+                src={logoSrc}
                 alt="CUS System"
                 width={140}
                 height={56}
                 priority
                 style={{ objectFit: 'contain' }}
+                onError={() => {
+                  if (logoSrc !== "/logo.png") setLogoSrc("/logo.png");
+                }}
               />
-            </div>
-            <div className="admin-login-title">
-              <h1>CUS System</h1>
-              <p>Sign in to manage your system</p>
             </div>
           </div>
 
@@ -81,7 +81,6 @@ export default function AdminLoginPage() {
 
           <form onSubmit={handleSubmit} className="admin-login-form">
             <div className="admin-login-field">
-              <label className="admin-login-label">Username</label>
               <div className="admin-login-input-wrap">
                 <span className="admin-login-input-icon">
                   <svg width="20" height="20" fill="currentColor" viewBox="0 0 24 24">
@@ -92,7 +91,9 @@ export default function AdminLoginPage() {
                   type="text"
                   value={username}
                   onChange={(e) => setUsername(e.target.value)}
-                  placeholder="Enter your username"
+                  placeholder="Username"
+                  aria-label="Username"
+                  autoComplete="username"
                   required
                   className="admin-login-input"
                 />
@@ -100,7 +101,6 @@ export default function AdminLoginPage() {
             </div>
 
             <div className="admin-login-field">
-              <label className="admin-login-label">Password</label>
               <div className="admin-login-input-wrap">
                 <span className="admin-login-input-icon">
                   <svg width="20" height="20" fill="currentColor" viewBox="0 0 24 24">
@@ -111,7 +111,9 @@ export default function AdminLoginPage() {
                   type={showPassword ? "text" : "password"}
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  placeholder="Enter your password"
+                  placeholder="Password"
+                  aria-label="Password"
+                  autoComplete="current-password"
                   required
                   className="admin-login-input"
                 />
@@ -132,24 +134,6 @@ export default function AdminLoginPage() {
                   )}
                 </button>
               </div>
-            </div>
-
-            <div className="admin-login-options">
-              <label className="admin-login-remember">
-                <input
-                  type="checkbox"
-                  checked={rememberMe}
-                  onChange={(e) => setRememberMe(e.target.checked)}
-                  className="admin-login-checkbox-input"
-                />
-                <span className="admin-login-checkbox-custom">
-                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3">
-                    <polyline points="20 6 9 17 4 12"></polyline>
-                  </svg>
-                </span>
-                <span>Remember me</span>
-              </label>
-              <a href="#" className="admin-login-forgot">Forgot password?</a>
             </div>
 
             <button type="submit" className="admin-login-submit" disabled={isLoading}>
