@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import Image from "next/image";
 import { Input } from "@/components/ui/input";
 
 export default function AdminLoginPage() {
@@ -56,13 +55,15 @@ export default function AdminLoginPage() {
           <h1 className="admin-login-sr-only">CUS System — Sign in</h1>
           <div className="admin-login-header">
             <div className="admin-login-logo">
-              <Image
+              {/* Plain img like the sidebar: /_next/image (next/image) 404s on
+                  the /api/admin/logo route on Vercel. */}
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
                 src={logoSrc}
                 alt="CUS System"
                 width={140}
                 height={56}
-                priority
-                style={{ objectFit: 'contain' }}
+                style={{ width: 140, height: 56, objectFit: 'contain' }}
                 onError={() => {
                   if (logoSrc !== "/logo.png") setLogoSrc("/logo.png");
                 }}
