@@ -4,7 +4,8 @@ import { useState } from "react";
 import { useAdminData } from "@/features/admin/hooks/useAdminData";
 import { useLanguage } from "@/i18n/LanguageProvider";
 import { Badge } from "@/components/ui/badge";
-import { Trophy, Users, TrendingUp, Award, Medal, ArrowUpRight, ArrowDownRight } from "lucide-react";
+import { Trophy, Users, TrendingUp, Award, Medal, ArrowUpRight, ArrowDownRight, UserRound, Sparkles } from "lucide-react";
+import PodiumCard from "@/features/admin/dashboard/PodiumCard";
 
 type Team = "KING88" | "SKY24" | "B88";
 
@@ -337,6 +338,37 @@ export default function DashboardPage() {
               </span>
             </div>
           )}
+          {/* Podium — top 3 of the active period (2nd, 1st, 3rd), artwork per leaderboard.png (see PodiumCard.tsx) */}
+          {leaderboard.length > 0 && (() => {
+            const [first, second, third] = leaderboard;
+            const spots = [
+              second ? { rank: 2 as const, agent: second } : null,
+              first ? { rank: 1 as const, agent: first } : null,
+              third ? { rank: 3 as const, agent: third } : null,
+            ].filter(Boolean) as { rank: 1 | 2 | 3; agent: (typeof leaderboard)[number] }[];
+            return (
+              <div className="relative w-full max-w-[700px] -mx-2 sm:mx-auto items-end mb-4 isolate">
+              <div
+                aria-hidden
+                className="pointer-events-none absolute -inset-x-16 -inset-y-6 -z-10"
+                style={{
+                  background:
+                    "radial-gradient(58% 58% at 50% 60%, rgba(255,205,110,0.20) 0%, rgba(255,205,110,0.07) 48%, transparent 72%)",
+                }}
+              />
+              <div className="grid items-end gap-0 w-full" style={{ gridTemplateColumns: "0.81fr 1fr 0.81fr" }}>
+                {spots.map(({ rank, agent }) => (
+                  <div
+                    key={agent.id}
+                    className={rank === 1 ? "relative z-10 -ml-1 -mr-1 sm:-ml-2.5 sm:-mr-2.5" : "relative z-0"}
+                  >
+                    <PodiumCard rank={rank} name={agent.fullName || agent.name} count={agent.totalCustomers} />
+                  </div>
+                ))}
+              </div>
+              </div>
+            );
+          })()}
           {leaderboard.length > 0 ? (
             <div className="space-y-2.5">
               {leaderboard.map((agent, index) => {
