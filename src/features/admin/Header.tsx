@@ -200,6 +200,37 @@ export function AdminHeader({ user, sidebarCollapsed, sidebarHidden, isSmallScre
 
       {/* Right Actions */}
       <div style={{ display: "flex", alignItems: "center", gap: isSmallScreen ? "8px" : "14px" }}>
+        {/* Theme toggle (sun/moon) */}
+        <button
+          id="admin-theme-toggle"
+          onClick={() => {
+            const next = document.documentElement.classList.contains("dark") ? "light" : "dark";
+            applyAdminTheme(next);
+            setIsDark(next === "dark");
+          }}
+          aria-label={isDark ? "Switch to light mode" : "Switch to dark mode"}
+          title={isDark ? "Switch to light mode" : "Switch to dark mode"}
+          style={{
+            width: "30px",
+            height: "30px",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            borderRadius: "9px",
+            border: "1px solid rgba(20,24,40,0.08)",
+            background: "transparent",
+            color: "#5A6072",
+            cursor: "pointer",
+            flexShrink: 0,
+            lineHeight: 1,
+            transition: "background 0.2s, border-color 0.2s",
+          }}
+          onMouseEnter={(e) => e.currentTarget.style.background = "#F3F4F8"}
+          onMouseLeave={(e) => e.currentTarget.style.background = "transparent"}
+        >
+          {isDark ? <Sun size={15} /> : <Moon size={15} />}
+        </button>
+
         {/* Language Selector */}
         <div style={{ position: "relative" }} ref={langMenuRef}>
           <button
@@ -208,37 +239,27 @@ export function AdminHeader({ user, sidebarCollapsed, sidebarHidden, isSmallScre
               setShowLangMenu(!showLangMenu);
               setShowUserMenu(false);
             }}
+            aria-label={`Switch language — current: ${currentLang.name}`}
+            title={currentLang.name}
             style={{
               display: "flex",
               alignItems: "center",
-              gap: "6px",
+              justifyContent: "center",
+              width: "30px",
               height: "30px",
-              padding: "0 9px 0 7px",
+              fontSize: "16px",
               borderRadius: "9px",
               border: "1px solid rgba(20,24,40,0.08)",
               background: "transparent",
               cursor: "pointer",
+              flexShrink: 0,
               lineHeight: 1,
               transition: "background 0.2s, border-color 0.2s",
             }}
             onMouseEnter={(e) => e.currentTarget.style.background = "#F3F4F8"}
             onMouseLeave={(e) => e.currentTarget.style.background = "transparent"}
           >
-            <span style={{ fontSize: "14px", lineHeight: 1 }}>{currentLang.flag}</span>
-            {!isSmallScreen && (
-              <span style={{ fontSize: "11px", fontWeight: 650, letterSpacing: "0.05em", color: "#5A6072" }}>
-                {currentLang.code.toUpperCase()}
-              </span>
-            )}
-            <span
-              style={{
-                width: 0,
-                height: 0,
-                borderLeft: "3.5px solid transparent",
-                borderRight: "3.5px solid transparent",
-                borderTop: "4px solid #9BA0B2",
-              }}
-            />
+            <span aria-hidden style={{ fontSize: "16px", lineHeight: 1 }}>{currentLang.flag}</span>
           </button>
 
           {showLangMenu && (
@@ -291,37 +312,6 @@ export function AdminHeader({ user, sidebarCollapsed, sidebarHidden, isSmallScre
             </div>
           )}
         </div>
-
-        {/* Theme toggle (sun/moon) */}
-        <button
-          id="admin-theme-toggle"
-          onClick={() => {
-            const next = document.documentElement.classList.contains("dark") ? "light" : "dark";
-            applyAdminTheme(next);
-            setIsDark(next === "dark");
-          }}
-          aria-label={isDark ? "Switch to light mode" : "Switch to dark mode"}
-          title={isDark ? "Switch to light mode" : "Switch to dark mode"}
-          style={{
-            width: "30px",
-            height: "30px",
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            borderRadius: "9px",
-            border: "1px solid rgba(20,24,40,0.08)",
-            background: "transparent",
-            color: "#5A6072",
-            cursor: "pointer",
-            flexShrink: 0,
-            lineHeight: 1,
-            transition: "background 0.2s, border-color 0.2s",
-          }}
-          onMouseEnter={(e) => e.currentTarget.style.background = "#F3F4F8"}
-          onMouseLeave={(e) => e.currentTarget.style.background = "transparent"}
-        >
-          {isDark ? <Sun size={15} /> : <Moon size={15} />}
-        </button>
 
         {/* User Dropdown */}
         <div style={{ position: "relative" }} ref={userMenuRef}>
