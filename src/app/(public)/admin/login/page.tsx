@@ -61,9 +61,9 @@ export default function AdminLoginPage() {
               <img
                 src={logoSrc}
                 alt="CUS System"
-                width={140}
-                height={56}
-                style={{ width: 140, height: 56, objectFit: 'contain' }}
+                width={220}
+                height={110}
+                style={{ width: 220, height: 110, objectFit: 'contain' }}
                 onError={() => {
                   if (logoSrc !== "/logo.png") setLogoSrc("/logo.png");
                 }}
