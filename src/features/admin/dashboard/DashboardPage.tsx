@@ -28,12 +28,14 @@ export default function DashboardPage() {
   const totalLabel = locale === "kh" ? "សរុប" : "total";
   const [selectedTeam, setSelectedTeam] = useState<string | null>(null);
   const [boardPeriod, setBoardPeriod] = useState<"today" | "yesterday" | "this" | "last">("this");
+  const [teamPeriod, setTeamPeriod] = useState<"this" | "last">("this");
   const { data, isLoading, mutate } = useAdminData<{
     todayCustomers: number;
     weekCustomers: number;
     monthCustomers: number;
     lastMonthCustomers: number;
     teamStats: Record<string, number>;
+    teamStatsLastMonth: Record<string, number>;
     agentStats: AgentStat[];
     lastMonthAgentStats: AgentStat[];
     todayAgentStats: AgentStat[];
@@ -69,6 +71,7 @@ export default function DashboardPage() {
     monthCustomers: data?.monthCustomers || 0,
     lastMonthCustomers: data?.lastMonthCustomers || 0,
     teamStats: data?.teamStats || { KING88: 0, SKY24: 0, B88: 0 },
+    teamStatsLastMonth: data?.teamStatsLastMonth || { KING88: 0, SKY24: 0, B88: 0 },
     agentStats: data?.agentStats || [],
     lastMonthAgentStats: data?.lastMonthAgentStats || [],
     todayAgentStats: data?.todayAgentStats || [],
@@ -183,25 +186,44 @@ export default function DashboardPage() {
       {/* Team Stats - only for Admin/SUPER_ADMIN/MANAGER/TEAM_LEADER who can view all teams */}
       {safeData.canViewAllTeams && (
         <div className="bg-white rounded-2xl border border-[#EAEBF1] shadow-[0_1px_2px_rgba(15,20,40,0.04)] p-4 sm:p-5">
-          <div className="flex items-center justify-between mb-4">
-            <h2 className="text-[15px] font-semibold text-[#1A1D27]">By Team</h2>
-            {selectedTeam && (
-              <button
-                onClick={() => setSelectedTeam(null)}
-                className="text-[12px] text-[#1D4ED8] hover:text-[#5a35c6] font-medium"
-              >
-                Clear filter
-              </button>
-            )}
+          <div className="flex items-center justify-between mb-4 flex-wrap gap-2">
+            <div className="flex items-center gap-3">
+              <h2 className="text-[15px] font-semibold text-[#1A1D27]">By Team</h2>
+              {selectedTeam && (
+                <button
+                  onClick={() => setSelectedTeam(null)}
+                  className="text-[12px] text-[#1D4ED8] hover:text-[#2563EB] font-medium"
+                >
+                  Clear filter
+                </button>
+              )}
+            </div>
+            {/* Period tabs: This Month / Last Month */}
+            <div className="flex items-center gap-0.5 rounded-xl bg-[#F3F4F8] border border-[#EAEBF1] p-0.5">
+              {([{ key: "this" as const, label: "This Month" }, { key: "last" as const, label: "Last Month" }]).map(tab => (
+                <button
+                  key={tab.key}
+                  onClick={() => setTeamPeriod(tab.key)}
+                  className={`px-3.5 py-1.5 rounded-[10px] text-[12.5px] font-medium transition-all ${
+                    teamPeriod === tab.key
+                      ? "bg-white text-[#2563EB] shadow-[0_1px_2px_rgba(15,20,40,0.08)]"
+                      : "text-[#5A6072] hover:text-[#1A1D27]"
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              ))}
+            </div>
           </div>
           <div className="grid grid-cols-3 gap-2 sm:gap-4">
             {(["KING88", "SKY24", "B88"] as Team[]).map((team) => {
               const color = TEAM_COLORS[team];
-              const count = safeData.teamStats[team] || 0;
+              const teamStats = teamPeriod === "this" ? safeData.teamStats : safeData.teamStatsLastMonth;
+              const count = teamStats[team] || 0;
               const totalTeams =
-                (safeData.teamStats.KING88 || 0) +
-                (safeData.teamStats.SKY24 || 0) +
-                (safeData.teamStats.B88 || 0);
+                (teamStats.KING88 || 0) +
+                (teamStats.SKY24 || 0) +
+                (teamStats.B88 || 0);
               const share = totalTeams > 0 ? (count / totalTeams) * 100 : 0;
               const isActive = selectedTeam === team;
               return (

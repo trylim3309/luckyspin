@@ -108,7 +108,7 @@ export async function GET(req: NextRequest) {
     // All downstream aggregates depend only on teamAgentIds — run them in
     // parallel so total latency is 2 DB round-trips instead of 6 sequential
     // ones (each round-trip costs the full network latency to the DB host).
-    const [customerStats, teamTotals, monthCustomers, todayCustomers, weekCustomers, lastMonthCustomers, lastMonthAgentStats, todayAgentStats, lifetimeAgentStats, yesterdayAgentStats] = await Promise.all([
+    const [customerStats, teamTotals, teamTotalsLastMonth, monthCustomers, todayCustomers, weekCustomers, lastMonthCustomers, lastMonthAgentStats, todayAgentStats, lifetimeAgentStats, yesterdayAgentStats] = await Promise.all([
       prisma.customer.groupBy({
         by: ["agentId"],
         where: baseCondition,
@@ -117,6 +117,12 @@ export async function GET(req: NextRequest) {
       prisma.customer.groupBy({
         by: ["team"],
         where: baseCondition,
+        _count: true,
+      }),
+      // Last-month per-team totals for the By Team tabs
+      prisma.customer.groupBy({
+        by: ["team"],
+        where: { agentId: { in: teamAgentIds }, ...depositCondition, createdAt: { gte: lastMonthStart, lte: lastMonthEnd } },
         _count: true,
       }),
       prisma.customer.count({ where: baseCondition }),
@@ -192,12 +198,18 @@ export async function GET(req: NextRequest) {
       teamStatsMap[t.team] = t._count;
     }
 
+    const teamStatsLastMonthMap: Record<string, number> = { KING88: 0, SKY24: 0, B88: 0 };
+    for (const t of teamTotalsLastMonth) {
+      teamStatsLastMonthMap[t.team] = t._count;
+    }
+
     return NextResponse.json({
       todayCustomers,
       weekCustomers,
       monthCustomers,
       lastMonthCustomers,
       teamStats: teamStatsMap,
+      teamStatsLastMonth: teamStatsLastMonthMap,
       agentStats: agentCustomerStats,
       lastMonthAgentStats: lastMonthAgentCustomerStats,
       todayAgentStats: todayAgentCustomerStats,
