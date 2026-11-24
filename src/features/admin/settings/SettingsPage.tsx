@@ -18,6 +18,41 @@ interface UploadButtonProps {
   accept?: string;
 }
 
+/**
+ * Downscale + re-encode a picked image client-side before it's stored as a
+ * base64 data URL. The old flow shipped the raw multi-MB file in one PUT,
+ * which always died on this network (large-transfer stalls >90s) and would
+ * pass Vercel's 4.5MB body limit only for small files. The logo renders at
+ * 140x56, so a 512px encode is visually lossless and typically <150KB,
+ * making the save instant.
+ */
+async function downscaleToDataUrl(file: File, maxSize = 512): Promise<string> {
+  const objectUrl = URL.createObjectURL(file);
+  try {
+    const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+      const image = new window.Image();
+      image.onload = () => resolve(image);
+      image.onerror = () => reject(new Error("Could not decode image"));
+      image.src = objectUrl;
+    });
+    // PNG keeps transparency (logos); 512px cap keeps the payload tiny.
+    const scale = Math.min(1, maxSize / Math.max(img.width, img.height));
+    const w = Math.max(1, Math.round(img.width * scale));
+    const h = Math.max(1, Math.round(img.height * scale));
+    const canvas = document.createElement("canvas");
+    canvas.width = w;
+    canvas.height = h;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) throw new Error("No canvas context");
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = "high";
+    ctx.drawImage(img, 0, 0, w, h);
+    return canvas.toDataURL("image/png");
+  } finally {
+    URL.revokeObjectURL(objectUrl);
+  }
+}
+
 function UploadButton({ onChange, accept = "image/*" }: UploadButtonProps) {
   const inputRef = useRef<HTMLInputElement>(null);
 
@@ -102,12 +137,15 @@ export default function SettingsPage() {
       alert("Please select an image file");
       return;
     }
-    const reader = new FileReader();
-    reader.onload = (ev) => {
-      setAdminPreview(ev.target?.result as string);
-      adminFileName.current = file.name;
-    };
-    reader.readAsDataURL(file);
+    downscaleToDataUrl(file)
+      .then((dataUrl) => {
+        setAdminPreview(dataUrl);
+        adminFileName.current = file.name;
+      })
+      .catch((error) => {
+        console.error("Image optimization failed:", error);
+        alert("Could not process that image. Try a different file.");
+      });
   };
 
   const handleSave = async () => {
@@ -229,7 +267,7 @@ export default function SettingsPage() {
                 )}
               </div>
               <p style={{ fontSize: "11.5px", color: "#8A8FA3", marginTop: "10px" }}>
-                PNG, JPG, or WebP. Recommended 64×64 or 128×128px. Max 2MB.
+                PNG, JPG, or WebP — any size works. Images are auto-optimized to 512px before saving.
               </p>
             </div>
 
