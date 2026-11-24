@@ -199,7 +199,18 @@ export function AdminHeader({ user, sidebarCollapsed, sidebarHidden, isSmallScre
       </div>
 
       {/* Right Actions */}
-      <div style={{ display: "flex", alignItems: "center", gap: isSmallScreen ? "8px" : "14px" }}>
+      <div
+        style={{
+          display: "flex",
+          alignItems: "center",
+          gap: isSmallScreen ? "8px" : "14px",
+          // On small screens the badge group is allowed to grow; keep a
+          // guaranteed breathing room between it and the sun/moon icon.
+          ...(isSmallScreen
+            ? { marginLeft: "12px", flexShrink: 0 }
+            : {}),
+        }}
+      >
         {/* Theme toggle (sun/moon) */}
         <button
           id="admin-theme-toggle"
