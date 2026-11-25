@@ -18,9 +18,9 @@ const LAYOUT: Record<
   Rank,
   { aspect: string; nameCenter: number; nameLeft?: number; nameRight?: number; panelTop: number; panelBottom: number; pillTop: number; pillH: number; pillLeft: number; pillRight: number; shadow: string; pillBg: string; ring?: Ring }
 > = {
-  2: { aspect: "588/540", nameCenter: 0.576, panelTop: 0.52, panelBottom: 0.881, pillTop: 0.656, pillH: 0.185, pillLeft: 0.154, pillRight: 0.154, shadow: "rgba(38,64,120,0.18)", pillBg: "rgba(255,255,255,0.97)"},
-  1: { aspect: "1024/899", nameCenter: 0.755, nameLeft: 0.06, nameRight: 0.06, panelTop: 0.0, panelBottom: 0.0, pillTop: 0.82, pillH: 0.125, pillLeft: 0.135, pillRight: 0.135, shadow: "none", pillBg: "rgba(255,255,255,1)", ring: { x: 0.3355, y: 0.2312, w: 0.358, h: 0.358 } },
-  3: { aspect: "620/526", nameCenter: 0.538, panelTop: 0.52, panelBottom: 0.89, pillTop: 0.656, pillH: 0.2, pillLeft: 0.109, pillRight: 0.109, shadow: "rgba(150,70,20,0.18)", pillBg: "rgba(255,255,255,0.97)"},
+  2: { aspect: "1024/733", nameCenter: 0.745, nameLeft: 0.06, nameRight: 0.06, panelTop: 0.0, panelBottom: 0.0, pillTop: 0.845, pillH: 0.1, pillLeft: 0.154, pillRight: 0.154, shadow: "none", pillBg: "rgba(255,255,255,1)", ring: { x: 0.3196, y: 0.0965, w: 0.36, h: 0.5029 } },
+  1: { aspect: "1024/899", nameCenter: 0.755, nameLeft: 0.06, nameRight: 0.06, panelTop: 0.0, panelBottom: 0.0, pillTop: 0.82, pillH: 0.125, pillLeft: 0.135, pillRight: 0.135, shadow: "none", pillBg: "rgba(255,255,255,1)", ring: { x: 0.3355, y: 0.2062, w: 0.358, h: 0.4079 } },
+  3: { aspect: "1024/706", nameCenter: 0.745, nameLeft: 0.06, nameRight: 0.06, panelTop: 0.0, panelBottom: 0.0, pillTop: 0.845, pillH: 0.1, pillLeft: 0.109, pillRight: 0.109, shadow: "none", pillBg: "rgba(255,255,255,1)", ring: { x: 0.3237, y: 0.091, w: 0.3511, h: 0.5096 } },
 };
 
 export default function PodiumCard({
@@ -43,7 +43,7 @@ export default function PodiumCard({
     <div className="flex flex-col items-center" style={cardStyle}>
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
-        src={`/podium/${rank}.png?v=105`}
+        src={`/podium/${rank}.png?v=113`}
         alt=""
         style={{
           width: "100%", height: "auto", display: "block",
