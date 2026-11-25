@@ -102,6 +102,28 @@ export async function GET(req: NextRequest) {
     const teamAgentIds = teamAgents.map(a => a.id);
     const agentMap = new Map(teamAgents.map(a => [a.id, a]));
 
+    // Active commission plans (latest first): each plan defines rank prizes
+    // for agents inside its teams, so the leaderboard can show what each
+    // podium position wins.
+    const activePlans = await prisma.saleCommissionPlan.findMany({
+      where: { isActive: true },
+      orderBy: { createdAt: "desc" },
+    });
+    // Among active plans covering the agent's team, pick the newest one this
+    // position can earn from: a per-unit commission plan (rate x achievement)
+    // or a plan that defines a prize for the given podium rank.
+    const planForAgentRank = (agentTeams: string[], rankIdx: number) => {
+      const key = `rank${rankIdx + 1}Prize` as const;
+      return activePlans.find((p) => {
+        const pt = (p as any).teams || [];
+        const covers = pt.length === 0 || (agentTeams || []).some((t: string) => pt.includes(t));
+        const earns =
+          ((p as any).prizeMode === "perNumber" && (p as any).prizeValue > 0) ||
+          ((p as any)[key] || 0) > 0;
+        return covers && earns ? p : null;
+      }) as any;
+    };
+
     // Base condition: filter by team agents and deposit (same as New Customers)
     const baseCondition = { agentId: { in: teamAgentIds }, ...depositCondition, createdAt: { gte: monthStart } };
 
@@ -176,17 +198,44 @@ export async function GET(req: NextRequest) {
             teams: agent.teams,
             photoUrl: agent.photoUrl || null,
             totalCustomers: stat._count,
+            rankPrize: "" as string,
           };
         })
         .sort((a, b) => b.totalCustomers - a.totalCustomers);
 
-    const agentCustomerStats = rankedAgents(customerStats);
+    // Attach the commission prize for the podium ranks (1st, 2nd, 3rd) from
+    // the newest active plan covering the agent's team.
+    const attachRankPrizes = (list: any[]) => {
+      list.slice(0, 3).forEach((agent, i) => {
+        const plan = planForAgentRank(agent.teams, i);
+        if (!plan) return;
+        const label = PRIZE_TYPE_LABEL[plan.prizeType] || plan.prizeType;
+        if ((plan as any).prizeMode === "perNumber" && (plan as any).prizeValue > 0) {
+          // Commission accrues automatically from the agent's real numbers
+          const rate = (plan as any).prizeValue;
+          const amount = Math.round(rate * (agent.totalCustomers || 0) * 100) / 100;
+          agent.rankPrize = `${amount} ${label}`;
+          agent.rankTitle = `${plan.title} · ${rate} per ${agent.totalCustomers || 0} customers`;
+          return;
+        }
+        const key = `rank${i + 1}Prize` as const;
+        const prize = (plan as any)[key] || 0;
+        if (prize > 0) {
+          agent.rankPrize = `${prize} ${label}`;
+          agent.rankTitle = plan.title;
+        }
+      });
+      return list;
+    };
+    const PRIZE_TYPE_LABEL: Record<string, string> = { money: "USD", gift: "Gift", bonus: "Bonus" };
 
-    const lastMonthAgentCustomerStats = rankedAgents(lastMonthAgentStats);
+    const agentCustomerStats = attachRankPrizes(rankedAgents(customerStats));
 
-    const todayAgentCustomerStats = rankedAgents(todayAgentStats);
+    const lastMonthAgentCustomerStats = attachRankPrizes(rankedAgents(lastMonthAgentStats));
 
-    const yesterdayAgentCustomerStats = rankedAgents(yesterdayAgentStats);
+    const todayAgentCustomerStats = attachRankPrizes(rankedAgents(todayAgentStats));
+
+    const yesterdayAgentCustomerStats = attachRankPrizes(rankedAgents(yesterdayAgentStats));
 
     // All-time totals as a lookup for the Today tab (agentId → lifetime count)
     const agentAllTime: Record<string, number> = {};

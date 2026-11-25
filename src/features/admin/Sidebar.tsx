@@ -21,6 +21,7 @@ import {
   MessageSquare,
   Shield,
   Dices,
+  Target,
 } from "lucide-react";
 import { useLanguage } from "@/i18n/LanguageProvider";
 
@@ -51,7 +52,7 @@ const permissionMap: Record<string, string[]> = {
   result_control: ["/admin/result-control"],
   users: ["/admin/users", "/admin/spin-history", "/admin/customers"],
   spin_history: ["/admin/spin-history"],
-  promotions: ["/admin/promotions"],
+  promotions: ["/admin/promotions", "/admin/sale-commissions"],
   team: ["/admin/team"],
   settings: ["/admin/settings", "/admin/admin-users", "/admin/roles", "/admin/games", "/admin/telegram", "/admin/telegram/leads", "/admin/telegram/contacts"],
   customers: ["/admin/customers/new", "/admin/customers/old"],
@@ -79,6 +80,7 @@ export function AdminSidebar({ collapsed, hidden, onCollapsedChange, onHiddenCha
     { href: "/admin/admin-users", label: t("common.adminUsers"), icon: Users },
     { href: "/admin/team", label: t("common.team"), icon: Handshake },
     { href: "/admin/promotions", label: t("common.promotions"), icon: Tag },
+    { href: "/admin/sale-commissions", label: t("common.saleCommission"), icon: Target },
     { href: "/admin/telegram/leads", label: t("common.telegram"), icon: MessageSquare },
     { href: "/admin/telegram/contacts", label: t("common.telegramContacts"), icon: UserCheck },
     { href: "/admin/customers/new", label: t("common.newCustomers"), icon: UserPlus },
@@ -96,7 +98,7 @@ export function AdminSidebar({ collapsed, hidden, onCollapsedChange, onHiddenCha
   );
 
   const marketingItems = navItems.filter(item =>
-    ["/admin/promotions"].includes(item.href)
+    ["/admin/promotions", "/admin/sale-commissions"].includes(item.href)
   );
 
   const customerItems = navItems.filter(item =>

@@ -28,11 +28,13 @@ export default function PodiumCard({
   name,
   count,
   photo,
+  prize,
 }: {
   rank: Rank;
   name: string;
   count: number;
   photo?: string | null;
+  prize?: string | null;
 }) {
   const L = LAYOUT[rank];
   const center = rank === 1;
@@ -134,6 +136,39 @@ export default function PodiumCard({
           {count}
         </span>
       </div>
+      {prize && (
+        <div
+          style={{
+            position: "absolute",
+            left: "50%",
+            top: `${(L.pillTop + L.pillH + 0.006) * 100}%`,
+            transform: "translateX(-50%)",
+            display: "inline-flex",
+            alignItems: "center",
+            gap: "1cqw",
+            background: "linear-gradient(180deg, #FFFFFF 0%, #EDF3FC 100%)",
+            border: "1px solid rgba(255,255,255,0.9)",
+            borderRadius: "999px",
+            padding: "0.3cqw 2.2cqw",
+            boxShadow: "0 4px 10px rgba(15,20,40,0.18)",
+            width: "max-content",
+            whiteSpace: "nowrap",
+          }}
+          aria-hidden
+        >
+          <span
+            style={{
+              fontFamily: 'var(--font-geist-sans), sans-serif',
+              fontSize: center ? "4.2cqw" : "3.9cqw",
+              fontWeight: 800,
+              color: "#1A1D27",
+              lineHeight: 1,
+            }}
+          >
+            {prize}
+          </span>
+        </div>
+      )}
     </div>
   );
 }

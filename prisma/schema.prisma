@@ -24,6 +24,27 @@ model AdminUser {
   customers    Customer[]
 }
 
+model SaleCommissionPlan {
+  id         String    @id @default(cuid())
+  title      String
+  teams      String[]  @default([])
+  agentId    String?
+  targetType String    @default("balance")
+  targetValue Float    @default(0)
+  periodStart DateTime?
+  periodEnd   DateTime?
+  prizeType   String    @default("money")
+  prizeMode   String    @default("fixed")
+  prizeValue  Float     @default(0)
+  rank1Prize  Float     @default(0)
+  rank2Prize  Float     @default(0)
+  rank3Prize  Float     @default(0)
+  prizeNote   String?
+  isActive    Boolean   @default(true)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+}
+
 model User {
   id               String           @id @default(cuid())
   username         String           @unique

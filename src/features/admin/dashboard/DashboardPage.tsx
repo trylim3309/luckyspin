@@ -401,7 +401,7 @@ export default function DashboardPage() {
                     className={rank === 1 ? "relative z-10 -ml-1 -mr-1 sm:-ml-2.5 sm:-mr-2.5" : "relative z-0"}
                     style={rank !== 1 ? { width: "108%", marginInline: "-4%" } : undefined}
                   >
-                    <PodiumCard rank={rank} name={agent.fullName || agent.name} count={agent.totalCustomers} photo={(agent as { photoUrl?: string | null }).photoUrl} />
+                    <PodiumCard rank={rank} name={agent.fullName || agent.name} count={agent.totalCustomers} photo={(agent as { photoUrl?: string | null }).photoUrl} prize={(agent as { rankPrize?: string | null }).rankPrize} />
                   </div>
                 ))}
               </div>
