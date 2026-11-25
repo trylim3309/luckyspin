@@ -2,6 +2,43 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import bcrypt from "bcryptjs";
 
+async function readAdminSession(req: NextRequest): Promise<{ ok: boolean; status?: number; error?: string; data?: any }> {
+  const adminSession = req.cookies.get("admin_session");
+  if (!adminSession) return { ok: false, status: 401, error: "Unauthorized" };
+  try {
+    const data = JSON.parse(Buffer.from(adminSession.value, "base64").toString());
+    if (data.type !== "admin") return { ok: false, status: 403, error: "Forbidden" };
+    return { ok: true, data };
+  } catch {
+    return { ok: false, status: 401, error: "Invalid session" };
+  }
+}
+
+// Access rule mirrors the sidebar: SUPER_ADMIN, or accounts with no permission
+// restrictions, can manage everything; other roles need the "settings" permission.
+function canManageAccounts(session: { role?: string; permissions?: string[] }): boolean {
+  if (session.role === "SUPER_ADMIN" || !session.permissions || session.permissions.length === 0) {
+    return true;
+  }
+  return session.permissions.includes("setting") || session.permissions.includes("settings");
+}
+
+const GET_SELECT = {
+  select: {
+    id: true,
+    name: true,
+    fullName: true,
+    username: true,
+    email: true,
+    role: true,
+    permissions: true,
+    teams: true,
+    isActive: true,
+    createdAt: true,
+    photoUrl: true,
+  },
+} as const;
+
 export async function GET(req: NextRequest) {
   try {
     const searchParams = req.nextUrl.searchParams;
@@ -9,10 +46,51 @@ export async function GET(req: NextRequest) {
     const id = searchParams.get("id");
     const team = searchParams.get("team");
 
+    // Session + team restriction: non-privileged roles only see accounts
+    // sharing at least one of their teams (agents / team leaders / viewers).
+    const adminSession = req.cookies.get("admin_session");
+    if (!adminSession) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+    let session: { id?: string; role?: string; type?: string; teams?: string[] };
+    try {
+      session = JSON.parse(Buffer.from(adminSession.value, "base64").toString());
+    } catch {
+      return NextResponse.json({ error: "Invalid session" }, { status: 401 });
+    }
+    if (session.type !== "admin") {
+      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    }
+    const canManage = canManageAccounts(session as { role?: string; permissions?: string[] });
+    const isPrivileged = ["ADMIN", "SUPER_ADMIN", "MANAGER"].includes(session.role || "");
+    const restrictedWhere = isPrivileged
+      ? null
+      : { teams: { hasSome: session.teams && session.teams.length > 0 ? session.teams : ["KING88"] } };
+
     if (id) {
-      const user = await prisma.adminUser.findMany({ where: { id } });
-      if (user.length === 0) return NextResponse.json({ error: "User not found" }, { status: 404 });
+      // Viewing a profile: managers/privileged see all; restricted roles see
+      // their own profile or accounts sharing a team (read-only).
+      const isSelf = session.id === id;
+      if (canManage) {
+        const user = await prisma.adminUser.findUnique({ where: { id }, ...GET_SELECT });
+        if (!user) return NextResponse.json({ error: "User not found" }, { status: 404 });
+        return NextResponse.json({ user: { ...user, isActive: user.isActive ?? true } });
+      }
+      const where: any = { id, ...(restrictedWhere || {}) };
+      const user = await prisma.adminUser.findMany({ where, ...GET_SELECT });
+      if (user.length === 0 && !isSelf) {
+        return NextResponse.json({ error: "User not found" }, { status: 404 });
+      }
+      if (isSelf && user.length === 0) {
+        const self = await prisma.adminUser.findUnique({ where: { id }, ...GET_SELECT });
+        if (self) return NextResponse.json({ user: { ...self, isActive: self.isActive ?? true } });
+      }
       return NextResponse.json({ user: { ...user[0], isActive: user[0].isActive ?? true } });
+    }
+    // The list stays manage-only: restricted roles browse via the sidebar's
+    // Accounts entry (/admin/users), not this admin list.
+    if (!canManage) {
+      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
     const limit = parseInt(searchParams.get("limit") || "50", 10);
     const offset = parseInt(searchParams.get("offset") || "0", 10);
@@ -22,6 +100,12 @@ export async function GET(req: NextRequest) {
           name: { contains: search },
         }
       : {};
+
+    if (restrictedWhere) {
+      const teamCond = restrictedWhere.teams;
+      const cond = { teams: JSON.parse(JSON.stringify(teamCond)) } as any;
+      where.AND = [cond];
+    }
 
     if (team && team !== "all") {
       where.teams = { has: team };
@@ -37,6 +121,7 @@ export async function GET(req: NextRequest) {
     const [users, total] = await Promise.all([
       prisma.adminUser.findMany({
         where,
+        ...GET_SELECT,
         orderBy: { createdAt: "desc" },
         take: limit,
         skip: offset,
@@ -60,6 +145,11 @@ export async function GET(req: NextRequest) {
 export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
+    const session = await readAdminSession(req);
+    if (!session.ok) return NextResponse.json({ error: session.error }, { status: session.status });
+    if (!canManageAccounts(session.data)) {
+      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    }
 
     if (!body.name || !body.password) {
       return NextResponse.json(
@@ -119,6 +209,13 @@ export async function PUT(req: NextRequest) {
   try {
     const body = await req.json();
     console.log("PUT body:", JSON.stringify(body));
+    const session = await readAdminSession(req);
+    if (!session.ok) return NextResponse.json({ error: session.error }, { status: session.status });
+    const canManage = canManageAccounts(session.data);
+    const isSelfEdit = !canManage && session.data?.id === body.id;
+    if (!canManage && !isSelfEdit) {
+      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    }
 
     if (!body.id) {
       return NextResponse.json({ error: "User ID required" }, { status: 400 });
@@ -154,12 +251,18 @@ export async function PUT(req: NextRequest) {
         updateData.name = body.name;
       }
     }
-    if (body.fullName !== undefined) updateData.fullName = body.fullName || null;
-    if (body.photoUrl !== undefined) updateData.photoUrl = body.photoUrl || null;
-    if (body.role) updateData.role = body.role;
-    if (body.permissions) updateData.permissions = body.permissions;
-    if (body.teams) updateData.teams = body.teams;
-    if (typeof body.isActive === "boolean") updateData.isActive = body.isActive;
+    if (isSelfEdit) {
+      // Self-service: only photo and password. Full name, role, teams,
+      // permissions and status can never be changed by editing yourself.
+      if (body.photoUrl !== undefined) updateData.photoUrl = body.photoUrl || null;
+    } else {
+      if (body.fullName !== undefined) updateData.fullName = body.fullName || null;
+      if (body.photoUrl !== undefined) updateData.photoUrl = body.photoUrl || null;
+      if (body.role) updateData.role = body.role;
+      if (body.permissions) updateData.permissions = body.permissions;
+      if (body.teams) updateData.teams = body.teams;
+      if (typeof body.isActive === "boolean") updateData.isActive = body.isActive;
+    }
     console.log("updateData before password:", JSON.stringify(updateData));
 
     if (body.password) {
@@ -197,6 +300,11 @@ export async function DELETE(req: NextRequest) {
   try {
     const { searchParams } = new URL(req.url);
     const id = searchParams.get("id");
+    const session = await readAdminSession(req);
+    if (!session.ok) return NextResponse.json({ error: session.error }, { status: session.status });
+    if (!canManageAccounts(session.data)) {
+      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    }
 
     if (!id) {
       return NextResponse.json({ error: "User ID required" }, { status: 400 });

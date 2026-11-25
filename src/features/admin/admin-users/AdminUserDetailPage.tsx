@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useParams } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 import AdminUserEditDialog from "@/features/admin/admin-users/AdminUserEditDialog";
@@ -44,6 +44,31 @@ export default function AdminUserDetailPage() {
   const [user, setUser] = useState<AdminUser | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isEditOpen, setIsEditOpen] = useState(false);
+  const [canManage, setCanManage] = useState(false);
+  const router = useRouter();
+
+  useEffect(() => {
+    // Direct-URL guard: managers with "settings" see any profile; everyone
+    // else may view their own profile page only.
+    fetch("/api/admin/me", { credentials: "include" })
+      .then((res) => res.json())
+      .then((data) => {
+        const a = data?.admin;
+        const ok =
+          a?.role === "SUPER_ADMIN" ||
+          !a?.permissions ||
+          (a.permissions.length === 0 ? true : a.permissions.includes("settings")) ||
+          a?.id === userId;
+        setCanManage(
+          (a?.role === "SUPER_ADMIN" ||
+            !a?.permissions ||
+            (a.permissions.length === 0 ? true : a.permissions.includes("settings"))) ??
+            false
+        );
+        if (!ok) router.push("/admin/dashboard");
+      })
+      .catch(() => {});
+  }, [router, userId]);
 
   useEffect(() => {
     fetch(`/api/admin/admin-users?id=${userId}`, { credentials: "include" })
@@ -182,6 +207,7 @@ export default function AdminUserDetailPage() {
         onOpenChange={setIsEditOpen}
         editingUser={user}
         rolePermissions={{}}
+        selfEdit={!canManage || undefined}
         onSaved={(updated) => {
           setUser((u) => ({ ...(u as AdminUser), ...updated, photoUrl: updated.photoUrl ?? null }));
         }}

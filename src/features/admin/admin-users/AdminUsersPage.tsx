@@ -25,6 +25,17 @@ export default function AdminUsersPage() {
   const [rolePermissions, setRolePermissions] = useState<Record<string, string[]>>({});
 
   useEffect(() => {
+    // Access guard mirrors the sidebar: needs SUPER_ADMIN, no restrictions, or
+    // the "settings" permission. Direct-URL visitors get bounced.
+    fetch("/api/admin/me", { credentials: "include" })
+      .then((res) => res.json())
+      .then((data) => {
+        const a = data?.admin;
+        const ok =
+          a?.role === "SUPER_ADMIN" || !a?.permissions || (a.permissions.length === 0 ? true : a.permissions.includes("settings"));
+        if (!ok) router.push("/admin/dashboard");
+      })
+      .catch(() => {});
     fetchUsers();
     fetch("/api/admin/roles", { credentials: "include" })
       .then((res) => (res.ok ? res.json() : Promise.reject(new Error("failed"))))

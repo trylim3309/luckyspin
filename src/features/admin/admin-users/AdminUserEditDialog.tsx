@@ -32,12 +32,14 @@ export default function AdminUserEditDialog({
   editingUser,
   rolePermissions,
   onSaved,
+  selfEdit = false,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   editingUser: AdminUser | null;
   rolePermissions: Record<string, string[]>;
   onSaved: (user: AdminUser) => void;
+  selfEdit?: boolean;
 }) {
   const [avatarPreview, setAvatarPreview] = useState<string | null>(null);
   const [isUploadingAvatar, setIsUploadingAvatar] = useState(false);
@@ -119,12 +121,14 @@ export default function AdminUserEditDialog({
         teams: formData.teams,
       };
       if (editingUser) body.id = editingUser.id;
-      body.photoUrl = formData.photoUrl ?? null;
+      body.photoUrl = selfEdit ? formData.photoUrl ?? null : (formData.photoUrl ?? null);
       if (formData.password) body.password = formData.password;
-      if (formData.permissions && formData.permissions.length > 0) {
-        body.permissions = formData.permissions;
+      if (!selfEdit) {
+        if (formData.permissions && formData.permissions.length > 0) {
+          body.permissions = formData.permissions;
+        }
+        body.isActive = formData.isActive;
       }
-      body.isActive = formData.isActive;
 
       const response = await fetch("/api/admin/admin-users", {
         method,
@@ -204,19 +208,23 @@ export default function AdminUserEditDialog({
                 />
               </label>
             </div>
-            <div className="grid grid-cols-1 gap-2 w-full">
-              <Input
-                value={formData.fullName}
-                onChange={(e) => setFormData({ ...formData, fullName: e.target.value })}
-                placeholder="Full name"
-                className="h-8.5 rounded-lg border-[#E5E7EF] focus:border-[#2563EB] focus:ring-2 focus:ring-[#2563EB]/10 text-[13px]"
-              />
-              <Input
-                value={formData.name}
-                onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                placeholder="Username * (login id)"
-                className="h-8.5 rounded-lg border-[#E5E7EF] focus:border-[#2563EB] focus:ring-2 focus:ring-[#2563EB]/10 text-[13px]"
-              />
+            <div className="flex flex-col gap-2 w-full">
+                <Input
+                  value={formData.fullName}
+                  onChange={(e) => setFormData({ ...formData, fullName: e.target.value })}
+                  placeholder="Full name"
+                  disabled={selfEdit}
+                  style={{ opacity: selfEdit ? 0.6 : 1, pointerEvents: selfEdit ? "none" : "auto" }}
+                  className="h-8.5 rounded-lg border-[#E5E7EF] focus:border-[#2563EB] focus:ring-2 focus:ring-[#2563EB]/10 text-[13px]"
+                />
+                <Input
+                  value={formData.name}
+                  onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+                  placeholder="Username * (login id)"
+                  disabled={selfEdit}
+                  style={{ opacity: selfEdit ? 0.6 : 1, pointerEvents: selfEdit ? "none" : "auto" }}
+                  className="h-8.5 rounded-lg border-[#E5E7EF] focus:border-[#2563EB] focus:ring-2 focus:ring-[#2563EB]/10 text-[13px]"
+                />
               <div className="flex items-center gap-2">
                 <Input
                   type="password"
@@ -238,7 +246,7 @@ export default function AdminUserEditDialog({
               </div>
             </div>
           </div>
-          <div className="flex items-center gap-2 mt-3">
+          <div style={{ opacity: selfEdit ? 0.6 : 1, pointerEvents: selfEdit ? "none" : "auto" }} className="flex items-center gap-2 mt-3">
             <select
               value={formData.role}
               onChange={(e) => handleRoleChange(e.target.value as Role)}
@@ -277,7 +285,7 @@ export default function AdminUserEditDialog({
               return (
                 <label
                   key={t}
-                  className="flex-1 inline-flex items-center justify-center h-8.5 rounded-lg cursor-pointer text-[12px] font-bold transition-all"
+                  className={`flex-1 inline-flex items-center justify-center h-8.5 rounded-lg text-[12px] font-bold transition-all ${selfEdit ? "cursor-default" : "cursor-pointer"}`}
                   style={{
                     background: on ? `${tc}14` : "#F8FAFC",
                     border: `1.5px solid ${on ? `${tc}66` : "#EAECF2"}`,
@@ -288,6 +296,7 @@ export default function AdminUserEditDialog({
                     type="checkbox"
                     className="hidden"
                     checked={on}
+                    disabled={selfEdit}
                     onChange={(e) => {
                       const current = formData.teams || [];
                       const updated = e.target.checked
@@ -306,10 +315,11 @@ export default function AdminUserEditDialog({
               {PERMISSIONS.map((perm) => {
                 const on = formData.permissions?.includes(perm.key) || false;
                 return (
-                  <label key={perm.key} className="inline-flex items-center gap-1.5 cursor-pointer group min-w-0">
+                  <label key={perm.key} style={{ cursor: selfEdit ? "default" : "pointer" }} className="inline-flex items-center gap-1.5 group min-w-0">
                     <input
                       type="checkbox"
                       checked={on}
+                      disabled={selfEdit}
                       onChange={(e) => {
                         const current = formData.permissions || [];
                         const updated = e.target.checked

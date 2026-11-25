@@ -117,12 +117,12 @@ export default function DashboardPage() {
     <div className="space-y-2.5">
       {/* Customers — New/Old tabs, period cards */}
       <div className="bg-white rounded-2xl border border-[#EAEBF1] shadow-[0_1px_2px_rgba(15,20,40,0.04)] p-4 sm:p-5">
-        <div className="flex items-center justify-between mb-2.5 flex-wrap gap-2">
-          <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-xl bg-[#EFF6FF] border border-[#DBEAFE] flex items-center justify-center">
-              <UserPlus className="w-4.5 h-4.5" style={{ width: 18, height: 18, color: "#2563EB" }} />
+        <div className="flex items-center justify-between mb-2.5 gap-1.5">
+          <div className="flex items-center gap-2.5 shrink-0">
+            <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-[#EFF6FF] border border-[#DBEAFE] flex items-center justify-center shrink-0">
+              <UserPlus className="w-4 h-4 sm:w-4.5 sm:h-4.5" style={{ width: 17, height: 17, color: "#2563EB" }} />
             </div>
-            <h2 className="text-[15px] font-semibold text-[#1A1D27]">Customers</h2>
+            <h2 className="text-[13.5px] sm:text-[15px] font-semibold text-[#1A1D27] whitespace-nowrap">Customers</h2>
           </div>
           <div className="flex items-center gap-0.5 rounded-xl bg-[#F3F4F8] border border-[#EAEBF1] p-0.5">
             {([
@@ -132,7 +132,7 @@ export default function DashboardPage() {
               <button
                 key={tab.key}
                 onClick={() => setCustomerType(tab.key)}
-                className={`px-3.5 py-1.5 rounded-[10px] text-[12.5px] font-medium transition-all ${
+                className={`px-2.5 sm:px-3.5 py-1.5 rounded-[10px] text-[11.5px] sm:text-[12.5px] font-medium whitespace-nowrap transition-all ${
                   customerType === tab.key
                     ? "bg-white text-[#2563EB] shadow-[0_1px_2px_rgba(15,20,40,0.08)]"
                     : "text-[#5A6072] hover:text-[#1A1D27]"
