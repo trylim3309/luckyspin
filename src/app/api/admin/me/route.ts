@@ -19,15 +19,30 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
 
-    // one indexed lookup for the live photoUrl (the session cookie predates edits)
-    let photoUrl: string | null = null;
+    // One indexed lookup for the live account fields — the session cookie
+    // predates permission/role edits, so DB row values stay authoritative.
     try {
       const u = await prisma.adminUser.findUnique({
         where: { id: session.id },
-        select: { photoUrl: true },
+        select: {
+          id: true, name: true, fullName: true, role: true,
+          permissions: true, teams: true, isActive: true, photoUrl: true,
+        },
       });
-      photoUrl = u?.photoUrl ?? null;
-    } catch { /* fall back to no avatar */ }
+      if (u) {
+        return NextResponse.json({
+          admin: {
+            id: u.id,
+            name: u.name,
+            fullName: u.fullName,
+            role: u.role,
+            permissions: u.permissions || [],
+            teams: u.teams || ["KING88"],
+            photoUrl: u.photoUrl ?? null,
+          },
+        });
+      }
+    } catch { /* fall back to the cookie values below */ }
 
     return NextResponse.json({
       admin: {
@@ -37,7 +52,7 @@ export async function GET(req: NextRequest) {
         role: session.role,
         permissions: session.permissions || [],
         teams: session.teams || ["KING88"],
-        photoUrl,
+        photoUrl: null,
       },
     });
   } catch {
