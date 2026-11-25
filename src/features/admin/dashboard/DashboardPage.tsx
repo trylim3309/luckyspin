@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useAdminData } from "@/features/admin/hooks/useAdminData";
 import { useLanguage } from "@/i18n/LanguageProvider";
 import { Badge } from "@/components/ui/badge";
@@ -31,6 +31,29 @@ export default function DashboardPage() {
   const [boardPeriod, setBoardPeriod] = useState<"today" | "yesterday" | "this" | "last">("this");
   const [teamPeriod, setTeamPeriod] = useState<"this" | "last">("this");
   const [customerType, setCustomerType] = useState<"new" | "old">("new");
+  const [sectionPermissions, setSectionPermissions] = useState<{
+    customers: boolean;
+    byTeam: boolean;
+  }>({ customers: true, byTeam: true });
+
+  // Section visibility by role permissions (set them on the Roles page /
+  // account permissions): "customers" gates the Customers cards, "team"
+  // gates By Team. SUPER_ADMIN and accounts without permission restrictions
+  // see everything.
+  useEffect(() => {
+    fetch("/api/admin/me", { credentials: "include" })
+      .then((res) => res.json())
+      .then((data) => {
+        const a = data?.admin;
+        const unrestricted =
+          a?.role === "SUPER_ADMIN" || !a?.permissions || a.permissions.length === 0;
+        setSectionPermissions({
+          customers: unrestricted || a.permissions.includes("customers"),
+          byTeam: unrestricted || a.permissions.includes("team"),
+        });
+      })
+      .catch(() => {});
+  }, []);
   const { data, isLoading, mutate } = useAdminData<{
     todayCustomers: number;
     weekCustomers: number;
@@ -115,7 +138,8 @@ export default function DashboardPage() {
 
   return (
     <div className="space-y-2.5">
-      {/* Customers — New/Old tabs, period cards */}
+      {/* Customers — New/Old tabs, period cards (perm: customers) */}
+      {sectionPermissions.customers && (
       <div className="bg-white rounded-2xl border border-[#EAEBF1] shadow-[0_1px_2px_rgba(15,20,40,0.04)] p-4 sm:p-5">
         <div className="flex items-center justify-between mb-2.5 gap-1.5">
           <div className="flex items-center gap-2.5 shrink-0">
@@ -221,9 +245,10 @@ export default function DashboardPage() {
           ))}
         </div>
       </div>
+      )}
 
-      {/* Team Stats - only for Admin/SUPER_ADMIN/MANAGER/TEAM_LEADER who can view all teams */}
-      {safeData.canViewAllTeams && (
+      {/* Team Stats - only for Admin/SUPER_ADMIN/MANAGER/TEAM_LEADER who can view all teams (perm: team) */}
+      {safeData.canViewAllTeams && sectionPermissions.byTeam && (
         <div className="bg-white rounded-2xl border border-[#EAEBF1] shadow-[0_1px_2px_rgba(15,20,40,0.04)] p-4 sm:p-5">
           <div className="flex items-center justify-between mb-2.5 flex-wrap gap-2">
             <div className="flex items-center gap-3">
