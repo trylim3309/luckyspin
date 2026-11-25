@@ -14,9 +14,25 @@ async function readSession(req: NextRequest): Promise<{ ok: boolean; status?: nu
   const v = req.cookies.get("admin_session");
   if (!v) return { ok: false, status: 401, error: "Unauthorized" };
   try {
-    const data = JSON.parse(Buffer.from(v.value, "base64").toString());
-    if (data.type !== "admin") return { ok: false, status: 403, error: "Forbidden" };
-    return { ok: true, data };
+    const cookie = JSON.parse(Buffer.from(v.value, "base64").toString());
+    if (cookie.type !== "admin") return { ok: false, status: 403, error: "Forbidden" };
+    // Permissions/role/teams from the DB row live (cookie is login-time frozen).
+    const dbUser = await prisma.adminUser.findUnique({
+      where: { id: cookie.id },
+      select: { id: true, name: true, role: true, permissions: true, teams: true, isActive: true },
+    });
+    if (!dbUser) return { ok: false, status: 403, error: "Account not found" };
+    if (dbUser.isActive === false) return { ok: false, status: 403, error: "Account is inactive" };
+    return {
+      ok: true,
+      data: {
+        id: dbUser.id,
+        name: cookie.name || dbUser.name,
+        role: dbUser.role,
+        permissions: dbUser.permissions || [],
+        teams: dbUser.teams || ["KING88"],
+      },
+    };
   } catch {
     return { ok: false, status: 401, error: "Invalid session" };
   }

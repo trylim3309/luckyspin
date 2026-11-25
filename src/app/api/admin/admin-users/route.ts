@@ -6,9 +6,26 @@ async function readAdminSession(req: NextRequest): Promise<{ ok: boolean; status
   const adminSession = req.cookies.get("admin_session");
   if (!adminSession) return { ok: false, status: 401, error: "Unauthorized" };
   try {
-    const data = JSON.parse(Buffer.from(adminSession.value, "base64").toString());
-    if (data.type !== "admin") return { ok: false, status: 403, error: "Forbidden" };
-    return { ok: true, data };
+    const cookie = JSON.parse(Buffer.from(adminSession.value, "base64").toString());
+    if (cookie.type !== "admin") return { ok: false, status: 403, error: "Forbidden" };
+    // Permissions/role/teams come from the DB row, not the login-time cookie:
+    // permission edits must apply without re-login.
+    const dbUser = await prisma.adminUser.findUnique({
+      where: { id: cookie.id },
+      select: { id: true, name: true, role: true, permissions: true, teams: true, isActive: true },
+    });
+    if (!dbUser) return { ok: false, status: 403, error: "Account not found" };
+    if (dbUser.isActive === false) return { ok: false, status: 403, error: "Account is inactive" };
+    return {
+      ok: true,
+      data: {
+        id: dbUser.id,
+        name: cookie.name || dbUser.name,
+        role: dbUser.role,
+        permissions: dbUser.permissions || [],
+        teams: dbUser.teams || ["KING88"],
+      },
+    };
   } catch {
     return { ok: false, status: 401, error: "Invalid session" };
   }
@@ -48,21 +65,11 @@ export async function GET(req: NextRequest) {
 
     // Session + team restriction: non-privileged roles only see accounts
     // sharing at least one of their teams (agents / team leaders / viewers).
-    const adminSession = req.cookies.get("admin_session");
-    if (!adminSession) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
-    let session: { id?: string; role?: string; type?: string; teams?: string[] };
-    try {
-      session = JSON.parse(Buffer.from(adminSession.value, "base64").toString());
-    } catch {
-      return NextResponse.json({ error: "Invalid session" }, { status: 401 });
-    }
-    if (session.type !== "admin") {
-      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-    }
-    const canManage = canManageAccounts(session as { role?: string; permissions?: string[] });
-    const isPrivileged = ["ADMIN", "SUPER_ADMIN", "MANAGER"].includes(session.role || "");
+    // Live account fields from the DB row (the cookie is login-time frozen).
+    const session = await readAdminSession(req);
+    if (!session.ok) return NextResponse.json({ error: session.error }, { status: session.status });
+    const canManage = canManageAccounts(session.data as { role?: string; permissions?: string[] });
+    const isPrivileged = ["ADMIN", "SUPER_ADMIN", "MANAGER"].includes(session.data.role || "");
     const restrictedWhere = isPrivileged
       ? null
       : { teams: { hasSome: session.teams && session.teams.length > 0 ? session.teams : ["KING88"] } };

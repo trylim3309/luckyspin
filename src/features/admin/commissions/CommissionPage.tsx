@@ -55,6 +55,7 @@ export default function CommissionPage() {
   const [editingPlan, setEditingPlan] = useState<Plan | null>(null);
   const [isDeleteOpen, setIsDeleteOpen] = useState(false);
   const [deletingPlan, setDeletingPlan] = useState<Plan | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [formData, setFormData] = useState<{
     title: string;
     teams: string[];
@@ -111,8 +112,12 @@ export default function CommissionPage() {
       if (res.ok) {
         const data = await res.json();
         setPlans(data.plans);
+        setLoadError(null);
+      } else {
+        setLoadError(`Failed to load plans (HTTP ${res.status})`);
       }
     } catch (err) {
+      setLoadError("Network error while loading plans");
       console.error("Failed to fetch plans:", err);
     } finally {
       setIsLoading(false);
@@ -242,8 +247,18 @@ export default function CommissionPage() {
         <div className="flex items-center justify-center h-96">
           <div className="animate-spin rounded-full h-11 w-11 border-[3px] border-[#2563EB]/25 border-t-[#2563EB]" />
         </div>
+      ) : loadError ? (
+        <div className="bg-white rounded-2xl border border-red-200 bg-red-50 p-6 flex flex-col items-center gap-2 text-center">
+          <p className="text-[14px] font-semibold text-red-600">{loadError}</p>
+          <p className="text-[12px] text-[#8A8FA3]">
+            Your account may not have the Sale Commission permission, or the request failed. Ask an admin to grant it.
+          </p>
+          <Button onClick={fetchPlans} className="h-9 rounded-lg text-white text-[13px] font-semibold" style={{ background: "linear-gradient(135deg, #2563EB 0%, #3B82F6 100%)" }}>
+            Retry
+          </Button>
+        </div>
       ) : plans.length === 0 ? (
-        <div className="bg-white rounded-2xl border border-[#EAEBF1] p-10 flex flex-col items-center gap-3 text-center">
+        <div className="rounded-2xl border border-[#EAEBF1] p-10 flex flex-col items-center gap-3 bg-white text-center">
           <div className="w-14 h-14 rounded-2xl bg-[#FFF7ED] border border-[#FED7AA] flex items-center justify-center">
             <Target style={{ width: 24, height: 24, color: "#F97316" }} />
           </div>
