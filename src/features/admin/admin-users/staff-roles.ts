@@ -35,6 +35,7 @@ export const PERMISSIONS = [
   { key: "users", label: "Accounts" },
   { key: "spin_history", label: "Spin History" },
   { key: "promotions", label: "Promotions" },
+  { key: "sale_commission", label: "Sale Commission" },
   { key: "team", label: "Team Management" },
   { key: "settings", label: "Settings" },
   { key: "customers", label: "Customers" },

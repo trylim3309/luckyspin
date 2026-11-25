@@ -7,7 +7,7 @@ function canManage(session: { role?: string; permissions?: string[] }): boolean 
   if (session.role === "SUPER_ADMIN" || !session.permissions || session.permissions.length === 0) {
     return true;
   }
-  return session.permissions.includes("promotions");
+  return session.permissions.includes("sale_commission");
 }
 
 async function readSession(req: NextRequest): Promise<{ ok: boolean; status?: number; error?: string; data?: any }> {

@@ -17,6 +17,7 @@ import {
   Atom,
   Check,
   Info,
+  Target,
 } from "lucide-react";
 
 type Role = "SUPER_ADMIN" | "ADMIN" | "AGENT" | "TEAM_LEADER" | "MANAGER" | "VIEWER";
@@ -55,6 +56,7 @@ const PERMISSION_ICONS: Record<string, React.ComponentType<{ className?: string 
   users: FileText,
   spin_history: History,
   promotions: Tag,
+  sale_commission: Target,
   team: Handshake,
   settings: Atom,
   customers: Users,
@@ -67,6 +69,7 @@ const PERMISSIONS = [
   { key: "users", label: "Accounts", description: "Manage admin user accounts" },
   { key: "spin_history", label: "Spin History", description: "View all spin records" },
   { key: "promotions", label: "Promotions", description: "Manage promotional campaigns" },
+  { key: "sale_commission", label: "Sale Commission", description: "Manage sale commission prize plans" },
   { key: "team", label: "Team Management", description: "View team stats and leaderboard" },
   { key: "settings", label: "Settings", description: "Configure system settings" },
   { key: "customers", label: "Customers", description: "Manage customer CRM" },

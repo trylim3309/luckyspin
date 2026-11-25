@@ -98,7 +98,7 @@ export default function CommissionPage() {
         const ok =
           a?.role === "SUPER_ADMIN" ||
           !a?.permissions ||
-          (a.permissions.length === 0 ? true : ["promotions", "settings"].some((g) => a.permissions.includes(g)));
+          (a.permissions.length === 0 ? true : ["sale_commission", "settings"].some((g) => a.permissions.includes(g)));
         if (!ok) router.push("/admin/dashboard");
       })
       .catch(() => {});
