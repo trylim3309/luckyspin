@@ -86,12 +86,10 @@ export async function GET(req: NextRequest) {
     // Filter by team if specified
     const teamFilter = team && team !== "all" ? [team as string] : null;
 
-    // Find all agents who share at least one team with current user (for restricted users)
-    // Admins/managers can see all teams and agents
+    // All agents are visible to everyone (per product decision: normal users
+    // see agents from other teams too). The team filter is purely a view filter.
     let teamAgentsWhere: any = {};
-    if (isRestricted) {
-      teamAgentsWhere = { teams: { hasSome: userTeams } };
-    } else if (teamFilter) {
+    if (teamFilter) {
       teamAgentsWhere = { teams: { hasSome: teamFilter } };
     }
     const teamAgents = await prisma.adminUser.findMany({
