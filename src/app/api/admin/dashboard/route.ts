@@ -204,11 +204,14 @@ export async function GET(req: NextRequest) {
       teamStatsLastMonthMap[t.team] = t._count;
     }
 
+    const totalCustomersAllTime = Object.values(agentAllTime).reduce((s, v) => s + v, 0);
+
     return NextResponse.json({
       todayCustomers,
       weekCustomers,
       monthCustomers,
       lastMonthCustomers,
+      totalCustomersAllTime,
       teamStats: teamStatsMap,
       teamStatsLastMonth: teamStatsLastMonthMap,
       agentStats: agentCustomerStats,

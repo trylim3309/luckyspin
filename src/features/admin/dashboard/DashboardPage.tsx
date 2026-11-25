@@ -4,7 +4,7 @@ import { useState } from "react";
 import { useAdminData } from "@/features/admin/hooks/useAdminData";
 import { useLanguage } from "@/i18n/LanguageProvider";
 import { Badge } from "@/components/ui/badge";
-import { Trophy, Users, TrendingUp, Award, Medal, ArrowUpRight, ArrowDownRight, UserRound, Sparkles } from "lucide-react";
+import { Trophy, Users, TrendingUp, Award, Medal, ArrowUpRight, ArrowDownRight, UserPlus, UserCheck } from "lucide-react";
 import PodiumCard from "@/features/admin/dashboard/PodiumCard";
 
 type Team = "KING88" | "SKY24" | "B88";
@@ -30,6 +30,7 @@ export default function DashboardPage() {
   const [selectedTeam, setSelectedTeam] = useState<string | null>(null);
   const [boardPeriod, setBoardPeriod] = useState<"today" | "yesterday" | "this" | "last">("this");
   const [teamPeriod, setTeamPeriod] = useState<"this" | "last">("this");
+  const [customerType, setCustomerType] = useState<"new" | "old">("new");
   const { data, isLoading, mutate } = useAdminData<{
     todayCustomers: number;
     weekCustomers: number;
@@ -42,6 +43,7 @@ export default function DashboardPage() {
     todayAgentStats: AgentStat[];
     yesterdayAgentStats: AgentStat[];
     agentAllTime: Record<string, number>;
+    totalCustomersAllTime: number;
     userTeams: string[];
     isRestricted: boolean;
     canViewAllTeams: boolean;
@@ -81,7 +83,18 @@ export default function DashboardPage() {
     userTeams: data?.userTeams || ["KING88"],
     isRestricted: data?.isRestricted || false,
     canViewAllTeams: data?.canViewAllTeams || false,
+    totalCustomersAllTime: data?.totalCustomersAllTime || 0,
   };
+
+  const allTimeTotal = Object.values(safeData.agentAllTime).reduce((s, v) => s + v, 0) || safeData.totalCustomersAllTime;
+  const newByPeriod = [
+    { key: "today" as const, value: safeData.todayCustomers },
+    { key: "week" as const, value: safeData.weekCustomers },
+    { key: "month" as const, value: safeData.monthCustomers },
+    { key: "last" as const, value: safeData.lastMonthCustomers },
+  ];
+  const cardValue = (key: "today" | "week" | "month" | "last", base: number) =>
+    customerType === "old" ? Math.max(0, allTimeTotal - base) : base;
 
   const leaderboard =
     boardPeriod === "today"
@@ -101,93 +114,118 @@ export default function DashboardPage() {
           : "Ranked by total customers";
 
   return (
-    <div className="space-y-6">
-      {/* Summary Cards — always one row (compact on mobile) */}
-      <div className="grid grid-cols-4 gap-2 sm:gap-3.5 lg:gap-5">
-        {[
-          {
-            label: "Today",
-            value: safeData.todayCustomers,
-            Icon: Users,
-            color: "#2563EB",
-          },
-          {
-            label: "This Week",
-            value: safeData.weekCustomers,
-            Icon: TrendingUp,
-            color: "#3B82F6",
-          },
-          {
-            label: "This Month",
-            value: safeData.monthCustomers,
-            Icon: Award,
-            color: "#10B981",
-            delta:
-              safeData.lastMonthCustomers > 0
-                ? Math.round(
-                    ((safeData.monthCustomers - safeData.lastMonthCustomers) /
-                      safeData.lastMonthCustomers) *
-                      100
-                  )
-                : null,
-          },
-          {
-            label: "Last Month",
-            value: safeData.lastMonthCustomers,
-            Icon: Trophy,
-            color: "#F97316",
-          },
-        ].map(({ label, value, Icon, color, delta }) => (
-          <div
-            key={label}
-            className="relative overflow-hidden bg-white rounded-[14px] p-3 border border-[#EDEEF3] shadow-[0_1px_2px_rgba(15,20,40,0.05)] sm:rounded-[20px] sm:p-4 lg:px-5 lg:py-4 transition-all duration-300 hover:-translate-y-1 hover:border-[#E2D9FA] hover:shadow-[0_18px_36px_-14px_rgba(15,20,40,0.14)]"
-          >
-            {/* subtle accent wash */}
+    <div className="space-y-2.5">
+      {/* Customers — New/Old tabs, period cards */}
+      <div className="bg-white rounded-2xl border border-[#EAEBF1] shadow-[0_1px_2px_rgba(15,20,40,0.04)] p-4 sm:p-5">
+        <div className="flex items-center justify-between mb-2.5 flex-wrap gap-2">
+          <div className="flex items-center gap-3">
+            <div className="w-9 h-9 rounded-xl bg-[#EFF6FF] border border-[#DBEAFE] flex items-center justify-center">
+              <UserPlus className="w-4.5 h-4.5" style={{ width: 18, height: 18, color: "#2563EB" }} />
+            </div>
+            <h2 className="text-[15px] font-semibold text-[#1A1D27]">Customers</h2>
+          </div>
+          <div className="flex items-center gap-0.5 rounded-xl bg-[#F3F4F8] border border-[#EAEBF1] p-0.5">
+            {([
+              { key: "new" as const, label: "New Customers" },
+              { key: "old" as const, label: "Old Customers" },
+            ]).map(tab => (
+              <button
+                key={tab.key}
+                onClick={() => setCustomerType(tab.key)}
+                className={`px-3.5 py-1.5 rounded-[10px] text-[12.5px] font-medium transition-all ${
+                  customerType === tab.key
+                    ? "bg-white text-[#2563EB] shadow-[0_1px_2px_rgba(15,20,40,0.08)]"
+                    : "text-[#5A6072] hover:text-[#1A1D27]"
+                }`}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
+        </div>
+        <div className="grid grid-cols-4 gap-2 sm:gap-3.5 lg:gap-5">
+          {[
+            {
+              label: "Today",
+              value: cardValue("today", newByPeriod[0].value),
+              Icon: Users,
+              color: "#2563EB",
+            },
+            {
+              label: "This Week",
+              value: cardValue("week", newByPeriod[1].value),
+              Icon: TrendingUp,
+              color: "#3B82F6",
+            },
+            {
+              label: "This Month",
+              value: cardValue("month", newByPeriod[2].value),
+              Icon: Award,
+              color: "#10B981",
+              delta:
+                customerType === "new" && safeData.lastMonthCustomers > 0
+                  ? Math.round(
+                      ((safeData.monthCustomers - safeData.lastMonthCustomers) /
+                        safeData.lastMonthCustomers) *
+                        100
+                    )
+                  : null,
+            },
+            {
+              label: "Last Month",
+              value: cardValue("last", newByPeriod[3].value),
+              Icon: Trophy,
+              color: "#F97316",
+            },
+          ].map(({ label, value, Icon, color, delta }) => (
             <div
-              className="absolute inset-x-0 top-0 h-10 sm:h-14 pointer-events-none"
-              style={{
-                background: `linear-gradient(180deg, ${color}0F 0%, rgba(255,255,255,0) 100%)`,
-              }}
-            />
-
-            <div className="relative flex items-center justify-between gap-2">
-              <div className="flex items-center gap-1.5 min-w-0 flex-1">
-                <Icon style={{ color }} className="h-3 w-3 sm:h-4 sm:w-4 flex-shrink-0" />
-                <p className="text-[9.5px] font-medium text-[#7A7F92] whitespace-nowrap truncate flex-1 min-w-0 sm:text-[12.5px]">
-                  {label}
+              key={label}
+              className="relative overflow-hidden bg-white rounded-[14px] p-3 border border-[#EDEEF3] shadow-[0_1px_2px_rgba(15,20,40,0.05)] sm:rounded-[20px] sm:p-4 lg:px-5 lg:py-4 transition-all duration-300 hover:-translate-y-1 hover:border-[#E2D9FA] hover:shadow-[0_18px_36px_-14px_rgba(15,20,40,0.14)]"
+            >
+              <div
+                className="absolute inset-x-0 top-0 h-10 sm:h-14 pointer-events-none"
+                style={{
+                  background: `linear-gradient(180deg, ${color}0F 0%, rgba(255,255,255,0) 100%)`,
+                }}
+              />
+              <div className="relative flex items-center justify-between gap-2">
+                <div className="flex items-center gap-1.5 min-w-0 flex-1">
+                  <Icon style={{ color }} className="h-3 w-3 sm:h-4 sm:w-4 flex-shrink-0" />
+                  <p className="text-[9.5px] font-medium text-[#7A7F92] whitespace-nowrap truncate flex-1 min-w-0 sm:text-[12.5px]">
+                    {label}
+                  </p>
+                </div>
+                {typeof delta === "number" && (
+                  <span
+                    className={`flex items-center gap-0.5 text-[9.5px] font-semibold pl-1 pr-1.5 py-0.5 rounded-full sm:text-[11.5px] sm:pl-1.5 sm:pr-2 sm:py-1 ${
+                      delta >= 0
+                        ? "bg-[#ECFDF5] text-[#059669]"
+                        : "bg-[#FEF2F2] text-[#DC2626]"
+                    }`}
+                  >
+                    {delta >= 0 ? (
+                      <ArrowUpRight className="h-3 w-3 sm:h-3.5 sm:w-3.5" />
+                    ) : (
+                      <ArrowDownRight className="h-3 w-3 sm:h-3.5 sm:w-3.5" />
+                    )}
+                    {Math.abs(delta)}%
+                  </span>
+                )}
+              </div>
+              <div className="relative mt-0.5 sm:mt-1.5">
+                <p className="text-[19px] leading-none font-bold tracking-tight text-[#12141C] tabular-nums sm:text-[26px]">
+                  {value}
                 </p>
               </div>
-              {typeof delta === "number" && (
-                <span
-                  className={`flex items-center gap-0.5 text-[9.5px] font-semibold pl-1 pr-1.5 py-0.5 rounded-full sm:text-[11.5px] sm:pl-1.5 sm:pr-2 sm:py-1 ${
-                    delta >= 0
-                      ? "bg-[#ECFDF5] text-[#059669]"
-                      : "bg-[#FEF2F2] text-[#DC2626]"
-                  }`}
-                >
-                  {delta >= 0 ? (
-                    <ArrowUpRight className="h-3 w-3 sm:h-3.5 sm:w-3.5" />
-                  ) : (
-                    <ArrowDownRight className="h-3 w-3 sm:h-3.5 sm:w-3.5" />
-                  )}
-                  {Math.abs(delta)}%
-                </span>
-              )}
             </div>
-
-            <div className="relative mt-0.5 sm:mt-1.5">
-              <p className="text-[19px] leading-none font-bold tracking-tight text-[#12141C] tabular-nums sm:text-[26px]">
-                {value}
-              </p>
-            </div>
-          </div>
-        ))}
+          ))}
+        </div>
       </div>
 
       {/* Team Stats - only for Admin/SUPER_ADMIN/MANAGER/TEAM_LEADER who can view all teams */}
       {safeData.canViewAllTeams && (
         <div className="bg-white rounded-2xl border border-[#EAEBF1] shadow-[0_1px_2px_rgba(15,20,40,0.04)] p-4 sm:p-5">
-          <div className="flex items-center justify-between mb-4 flex-wrap gap-2">
+          <div className="flex items-center justify-between mb-2.5 flex-wrap gap-2">
             <div className="flex items-center gap-3">
               <h2 className="text-[15px] font-semibold text-[#1A1D27]">By Team</h2>
               {selectedTeam && (

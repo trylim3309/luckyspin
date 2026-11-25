@@ -16,11 +16,11 @@ type Ring = { x: number; y: number; w: number; h: number };
 
 const LAYOUT: Record<
   Rank,
-  { aspect: string; nameCenter: number; nameLeft?: number; nameRight?: number; panelTop: number; panelBottom: number; pillTop: number; pillH: number; pillLeft: number; pillRight: number; shadow: string; pillBg: string; ring?: Ring }
+  { aspect: string; nameCenter: number; nameLeft?: number; nameRight?: number; panelTop: number; panelBottom: number; pillTop: number; pillH: number; pillLeft: number; pillRight: number; shadow: string; pillBg: string; ring?: Ring; nameColor: string; nameShadow: string }
 > = {
-  2: { aspect: "1024/733", nameCenter: 0.745, nameLeft: 0.06, nameRight: 0.06, panelTop: 0.0, panelBottom: 0.0, pillTop: 0.845, pillH: 0.1, pillLeft: 0.154, pillRight: 0.154, shadow: "none", pillBg: "rgba(255,255,255,1)", ring: { x: 0.3196, y: 0.0965, w: 0.36, h: 0.5029 } },
-  1: { aspect: "1024/899", nameCenter: 0.755, nameLeft: 0.06, nameRight: 0.06, panelTop: 0.0, panelBottom: 0.0, pillTop: 0.82, pillH: 0.125, pillLeft: 0.135, pillRight: 0.135, shadow: "none", pillBg: "rgba(255,255,255,1)", ring: { x: 0.3355, y: 0.2062, w: 0.358, h: 0.4079 } },
-  3: { aspect: "1024/706", nameCenter: 0.745, nameLeft: 0.06, nameRight: 0.06, panelTop: 0.0, panelBottom: 0.0, pillTop: 0.845, pillH: 0.1, pillLeft: 0.109, pillRight: 0.109, shadow: "none", pillBg: "rgba(255,255,255,1)", ring: { x: 0.3237, y: 0.091, w: 0.3511, h: 0.5096 } },
+  2: { aspect: "1024/733", nameCenter: 0.76, nameLeft: 0.06, nameRight: 0.06, panelTop: 0.0, panelBottom: 0.0, pillTop: 0.852, pillH: 0.08, pillLeft: 0.154, pillRight: 0.154, shadow: "none", pillBg: "rgba(255,255,255,1)", ring: { x: 0.3196, y: 0.0965, w: 0.36, h: 0.5029 }, nameColor: "#39424F", nameShadow: "0 2px 4px rgba(255,255,255,0.75), 0 -1px 2px rgba(40,50,70,0.25)" },
+  1: { aspect: "1024/899", nameCenter: 0.735, nameLeft: 0.06, nameRight: 0.06, panelTop: 0.0, panelBottom: 0.0, pillTop: 0.82, pillH: 0.125, pillLeft: 0.135, pillRight: 0.135, shadow: "none", pillBg: "rgba(255,255,255,1)", ring: { x: 0.3355, y: 0.2062, w: 0.358, h: 0.4079 }, nameColor: "#2B2308", nameShadow: "0 2px 4px rgba(255,240,150,0.85), 0 -1px 2px rgba(120,80,0,0.30)" },
+  3: { aspect: "1024/706", nameCenter: 0.76, nameLeft: 0.06, nameRight: 0.06, panelTop: 0.0, panelBottom: 0.0, pillTop: 0.852, pillH: 0.08, pillLeft: 0.109, pillRight: 0.109, shadow: "none", pillBg: "rgba(255,255,255,1)", ring: { x: 0.3237, y: 0.091, w: 0.3511, h: 0.5096 }, nameColor: "#3D1F0B", nameShadow: "0 2px 4px rgba(255,190,130,0.65), 0 -1px 2px rgba(90,30,0,0.35)" },
 };
 
 export default function PodiumCard({
@@ -85,16 +85,16 @@ export default function PodiumCard({
           position: "absolute",
           left: `${(L.nameLeft ?? 5) * 100}%`, right: `${(L.nameRight ?? 5) * 100}%`,
           top: `${L.nameCenter * 100}%`,
-          transform: "translateY(-56%)",
+          transform: "translateY(-45%)",
+          fontFamily: '"Noto Sans Khmer", var(--font-noto-sans-khmer), "Khmer Battambang", sans-serif !important',
           textAlign: "center",
-          fontWeight: 1000,
-          color: "#1A1F33",
-          letterSpacing: "-0.01em",
-          fontSize: center ? "9cqw" : "7.6cqw",
-          lineHeight: 1.15,
+          fontWeight: 900,
+          color: L.nameColor,
+          textShadow: L.nameShadow,
+          fontSize: center ? "9.4cqw" : "7.9cqw",
+          lineHeight: 1.6,
           whiteSpace: "nowrap",
-          overflow: "hidden",
-          textOverflow: "ellipsis",
+          overflow: "visible",
         }}
       >
         {name}
@@ -109,39 +109,29 @@ export default function PodiumCard({
           display: "flex",
           alignItems: "center",
           justifyContent: "center",
-          gap: "1.4cqw",
+          gap: "1cqw",
           width: "max-content",
-          padding: "0 3.2cqw",
+          padding: center ? "0 3.6cqw" : "0 4.2cqw",
           background: L.pillBg,
-          backgroundImage: "linear-gradient(180deg, #FFFFFF 0%, #EDF3FC 55%, #E2EBF9 100%)",
-          border: "1px solid rgba(255,255,255,0.85)",
+          backgroundImage: "linear-gradient(180deg, #FFFFFF 0%, #F4F8FE 48%, #E6EDF9 100%)",
+          border: "1.5px solid rgba(255,255,255,0.95)",
           borderRadius: "999px",
-          boxShadow: "0 12px 24px rgba(15,20,40,0.16), inset 0 2px 3px rgba(255,255,255,0.95), inset 0 -2px 4px rgba(30,60,120,0.07)",
+          boxShadow: "0 8px 18px rgba(15,20,40,0.14), 0 1.5px 0 rgba(255,255,255,0.9) inset, 0 -2px 5px rgba(30,60,120,0.08) inset",
         }}
       >
         <span
           style={{
             fontFamily: 'var(--font-geist-sans), "Segoe UI", system-ui, sans-serif',
-            fontSize: center ? "8.6cqw" : "7.8cqw",
+            fontSize: center ? "8.2cqw" : "7cqw",
             fontWeight: 800,
             color: "#2563EB",
             fontVariantNumeric: "tabular-nums",
+            letterSpacing: "-0.01em",
+            textShadow: "0 1px 1px rgba(255,255,255,0.7)",
             lineHeight: 1,
           }}
         >
           {count}
-        </span>
-        <span
-          style={{
-            fontFamily: 'var(--font-geist-sans), "Segoe UI", system-ui, sans-serif',
-            fontSize: center ? "5.4cqw" : "5cqw",
-            fontWeight: 600,
-            color: "#334155",
-            letterSpacing: "0.02em",
-            lineHeight: 1,
-          }}
-        >
-          Customers
         </span>
       </div>
     </div>

@@ -37,6 +37,16 @@ const nextConfig: NextConfig = {
       ],
     },
     {
+      // Safari aggressively caches font files; keep them fresh while iterating
+      source: "/_next/static/media/:path*",
+      headers: [
+        {
+          key: "Cache-Control",
+          value: "no-store, must-revalidate",
+        },
+      ],
+    },
+    {
       source: "/api/:path*",
       headers: [
         {
