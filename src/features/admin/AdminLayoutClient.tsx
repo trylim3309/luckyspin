@@ -9,7 +9,7 @@ export function AdminLayoutClient({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const [isLoading, setIsLoading] = useState(true);
   const [isAuthenticated, setIsAuthenticated] = useState(false);
-  const [currentUser, setCurrentUser] = useState<{ id: string; name: string; fullName?: string; role: string; permissions?: string[]; teams?: string[] } | null>(null);
+  const [currentUser, setCurrentUser] = useState<{ id: string; name: string; fullName?: string; role: string; permissions?: string[]; teams?: string[]; photoUrl?: string | null } | null>(null);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [isSmallScreen, setIsSmallScreen] = useState(false);
   const [sidebarHidden, setSidebarHidden] = useState(false);
@@ -48,6 +48,7 @@ export function AdminLayoutClient({ children }: { children: React.ReactNode }) {
             role: data.admin.role,
             permissions: data.admin.permissions || [],
             teams: data.admin.teams || [],
+            photoUrl: data.admin.photoUrl || null,
           });
           setIsAuthenticated(true);
           setIsLoading(false);

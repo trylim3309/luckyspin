@@ -6,7 +6,14 @@ export async function GET(req: NextRequest) {
   try {
     const searchParams = req.nextUrl.searchParams;
     const search = searchParams.get("search") || "";
+    const id = searchParams.get("id");
     const team = searchParams.get("team");
+
+    if (id) {
+      const user = await prisma.adminUser.findMany({ where: { id } });
+      if (user.length === 0) return NextResponse.json({ error: "User not found" }, { status: 404 });
+      return NextResponse.json({ user: { ...user[0], isActive: user[0].isActive ?? true } });
+    }
     const limit = parseInt(searchParams.get("limit") || "50", 10);
     const offset = parseInt(searchParams.get("offset") || "0", 10);
 
@@ -84,6 +91,7 @@ export async function POST(req: NextRequest) {
         role: body.role || "ADMIN",
         permissions: body.permissions || [],
         teams: body.teams || ["KING88"],
+        photoUrl: body.photoUrl || null,
         isActive: body.isActive !== undefined ? body.isActive : true,
       },
     });
@@ -147,6 +155,7 @@ export async function PUT(req: NextRequest) {
       }
     }
     if (body.fullName !== undefined) updateData.fullName = body.fullName || null;
+    if (body.photoUrl !== undefined) updateData.photoUrl = body.photoUrl || null;
     if (body.role) updateData.role = body.role;
     if (body.permissions) updateData.permissions = body.permissions;
     if (body.teams) updateData.teams = body.teams;

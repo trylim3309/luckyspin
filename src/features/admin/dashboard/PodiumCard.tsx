@@ -27,10 +27,12 @@ export default function PodiumCard({
   rank,
   name,
   count,
+  photo,
 }: {
   rank: Rank;
   name: string;
   count: number;
+  photo?: string | null;
 }) {
   const L = LAYOUT[rank];
   const center = rank === 1;
@@ -67,10 +69,15 @@ export default function PodiumCard({
           }}
           aria-hidden
         >
-          <svg viewBox="0 0 24 24" style={{ width: "92%", transform: "translateY(6%)" }}>
-            <circle cx="12" cy="8.2" r="4.6" fill="#94A3B8" />
-            <path d="M2.5 24 C2.5 15.5 21.5 15.5 21.5 24 Z" fill="#94A3B8" />
-          </svg>
+          {photo ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={photo} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+          ) : (
+            <svg viewBox="0 0 24 24" style={{ width: "92%", transform: "translateY(6%)" }}>
+              <circle cx="12" cy="8.2" r="4.6" fill="#94A3B8" />
+              <path d="M2.5 24 C2.5 15.5 21.5 15.5 21.5 24 Z" fill="#94A3B8" />
+            </svg>
+          )}
         </div>
       )}
       <div

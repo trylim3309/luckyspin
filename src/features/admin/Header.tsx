@@ -1,12 +1,14 @@
 "use client";
 
 import { LogOut, Settings, User, Menu, Sun, Moon } from "lucide-react";
+import Link from "next/link";
 import { useState, useRef, useEffect } from "react";
 import { useLanguage } from "@/i18n/LanguageProvider";
 import { applyAdminTheme, readStoredAdminTheme } from "@/lib/admin-theme";
 
 interface AdminUser {
   id: string;
+  photoUrl?: string | null;
   name: string;
   fullName?: string;
   role: string;
@@ -359,9 +361,14 @@ export function AdminHeader({ user, sidebarCollapsed, sidebarHidden, isSmallScre
                 flexShrink: 0,
               }}
             >
-              <span style={{ color: "#FFFFFF", fontSize: "13.5px", fontWeight: 650 }}>
-                {user?.name?.charAt(0)?.toUpperCase() || "A"}
-              </span>
+              {user?.photoUrl ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={user.photoUrl} alt="" style={{ width: "100%", height: "100%", objectFit: "cover", borderRadius: "50%" }} />
+              ) : (
+                <span style={{ color: "#FFFFFF", fontSize: "13.5px", fontWeight: 650 }}>
+                  {user?.name?.charAt(0)?.toUpperCase() || "A"}
+                </span>
+              )}
             </div>
             {!isSmallScreen && (
               <div style={{ textAlign: "left" }}>
@@ -404,8 +411,9 @@ export function AdminHeader({ user, sidebarCollapsed, sidebarHidden, isSmallScre
                 <div style={{ fontSize: "11.5px", color: "#6B7280" }}>{user?.role}</div>
               </div>
               <div style={{ padding: "8px 0" }}>
-                <a
-                  href="#"
+                <Link
+                  href={`/admin/admin-users/${user?.id || ""}`}
+                  onClick={() => setShowUserMenu(false)}
                   style={{
                     display: "flex",
                     alignItems: "center",
@@ -421,7 +429,7 @@ export function AdminHeader({ user, sidebarCollapsed, sidebarHidden, isSmallScre
                 >
                   <User style={{ width: "16px", height: "16px" }} />
                   <span>{t("common.profile")}</span>
-                </a>
+                </Link>
                 <a
                   href="#"
                   style={{

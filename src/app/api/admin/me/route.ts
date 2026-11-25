@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { prisma } from "@/lib/prisma";
 
 export async function GET(req: NextRequest) {
   try {
@@ -18,6 +19,16 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
 
+    // one indexed lookup for the live photoUrl (the session cookie predates edits)
+    let photoUrl: string | null = null;
+    try {
+      const u = await prisma.adminUser.findUnique({
+        where: { id: session.id },
+        select: { photoUrl: true },
+      });
+      photoUrl = u?.photoUrl ?? null;
+    } catch { /* fall back to no avatar */ }
+
     return NextResponse.json({
       admin: {
         id: session.id,
@@ -26,6 +37,7 @@ export async function GET(req: NextRequest) {
         role: session.role,
         permissions: session.permissions || [],
         teams: session.teams || ["KING88"],
+        photoUrl,
       },
     });
   } catch {

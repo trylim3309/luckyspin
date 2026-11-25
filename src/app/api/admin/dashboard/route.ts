@@ -96,7 +96,7 @@ export async function GET(req: NextRequest) {
     }
     const teamAgents = await prisma.adminUser.findMany({
       where: teamAgentsWhere,
-      select: { id: true, name: true, fullName: true, role: true, teams: true },
+      select: { id: true, name: true, fullName: true, role: true, teams: true, photoUrl: true },
     });
 
     const teamAgentIds = teamAgents.map(a => a.id);
@@ -174,6 +174,7 @@ export async function GET(req: NextRequest) {
             name: agent.fullName || agent.name || "Unknown",
             role: agent.role,
             teams: agent.teams,
+            photoUrl: agent.photoUrl || null,
             totalCustomers: stat._count,
           };
         })

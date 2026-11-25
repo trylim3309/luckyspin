@@ -1,67 +1,19 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
-import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { DataTable } from "@/features/admin/DataTable";
 import { Users, Trash2, Plus, Edit } from "lucide-react";
-
-type Role = "SUPER_ADMIN" | "ADMIN" | "AGENT" | "TEAM_LEADER" | "MANAGER" | "VIEWER";
-
-const ROLE_LABELS: Record<Role, string> = {
-  SUPER_ADMIN: "Super Admin",
-  ADMIN: "Admin",
-  AGENT: "Agent",
-  TEAM_LEADER: "Team Leader",
-  MANAGER: "Manager",
-  VIEWER: "Viewer",
-};
-
-const ROLE_COLORS: Record<Role, string> = {
-  SUPER_ADMIN: "#9333EA",
-  ADMIN: "#1D4ED8",
-  AGENT: "#3B82F6",
-  TEAM_LEADER: "#10B981",
-  MANAGER: "#F59E0B",
-  VIEWER: "#6B7280",
-};
-
-// Default permissions per role - can be overridden per user
-const ROLE_DEFAULT_PERMISSIONS: Record<Role, string[]> = {
-  SUPER_ADMIN: ["prizes", "conditions", "result_control", "users", "spin_history", "promotions", "team", "settings", "customers"],
-  ADMIN: ["prizes", "conditions", "result_control", "users", "spin_history", "promotions", "team", "settings", "customers"],
-  AGENT: ["customers", "spin_history"],
-  TEAM_LEADER: ["customers", "spin_history", "team"],
-  MANAGER: ["prizes", "conditions", "spin_history", "promotions", "team", "customers"],
-  VIEWER: ["spin_history"],
-};
-
-interface AdminUser {
-  id: string;
-  name: string;
-  fullName: string | null;
-  role: Role;
-  permissions: string[];
-  teams: string[];
-  isActive: boolean;
-  createdAt: string;
-}
-
-const PERMISSIONS = [
-  { key: "prizes", label: "Prizes Management" },
-  { key: "conditions", label: "Spin Conditions" },
-  { key: "result_control", label: "Result Control" },
-  { key: "users", label: "Accounts" },
-  { key: "spin_history", label: "Spin History" },
-  { key: "promotions", label: "Promotions" },
-  { key: "team", label: "Team Management" },
-  { key: "settings", label: "Settings" },
-  { key: "customers", label: "Customers" },
-];
+import AdminUserEditDialog, { type AdminUser } from "@/features/admin/admin-users/AdminUserEditDialog";
+import { ROLE_COLORS, ROLE_LABELS, roleInitials } from "@/features/admin/admin-users/staff-roles";
 
 export default function AdminUsersPage() {
+  const router = useRouter();
+  const searchParams = useSearchParams();
   const [users, setUsers] = useState<AdminUser[]>([]);
   const [total, setTotal] = useState(0);
   const [isLoading, setIsLoading] = useState(true);
@@ -70,28 +22,30 @@ export default function AdminUsersPage() {
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
   const [editingUser, setEditingUser] = useState<AdminUser | null>(null);
   const [deletingUser, setDeletingUser] = useState<AdminUser | null>(null);
-  const [rolePermissions, setRolePermissions] = useState<Record<string, string[]>>(ROLE_DEFAULT_PERMISSIONS);
-  const [formData, setFormData] = useState<{
-    name: string;
-    fullName: string;
-    password: string;
-    role: Role;
-    teams: string[];
-    permissions?: string[];
-    isActive: boolean;
-  }>({
-    name: "",
-    fullName: "",
-    password: "",
-    role: "AGENT",
-    teams: ["KING88"],
-    isActive: true,
-  });
+  const [rolePermissions, setRolePermissions] = useState<Record<string, string[]>>({});
 
   useEffect(() => {
     fetchUsers();
-    fetchRolePermissions();
+    fetch("/api/admin/roles", { credentials: "include" })
+      .then((res) => (res.ok ? res.json() : Promise.reject(new Error("failed"))))
+      .then((data) => setRolePermissions(data.roles))
+      .catch(() => {});
   }, [search]);
+
+  useEffect(() => {
+    const editId = searchParams.get("edit");
+    if (editId && users.length > 0) {
+      const target = users.find((u) => u.id === editId);
+      if (target) {
+        setEditingUser(target);
+        setIsDialogOpen(true);
+      } else {
+        router.push("/admin/admin-users");
+      }
+      router.replace("/admin/admin-users");
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [users]);
 
   const fetchUsers = async () => {
     try {
@@ -110,110 +64,9 @@ export default function AdminUsersPage() {
     }
   };
 
-  const fetchRolePermissions = async () => {
-    try {
-      const res = await fetch("/api/admin/roles", { credentials: "include" });
-      if (res.ok) {
-        const data = await res.json();
-        setRolePermissions(data.roles);
-      }
-    } catch (error) {
-      console.error("Failed to fetch role permissions:", error);
-    }
-  };
-
-  const handleOpenCreate = () => {
-    setEditingUser(null);
-    setFormData({
-      name: "",
-      fullName: "",
-      password: "",
-      role: "AGENT",
-      teams: ["KING88"],
-      permissions: rolePermissions["AGENT"] || [],
-      isActive: true,
-    });
-    setIsDialogOpen(true);
-  };
-
-  const handleOpenEdit = (user: AdminUser) => {
-    setEditingUser(user);
-    setFormData({
-      name: user.name,
-      fullName: user.fullName || "",
-      password: "",
-      role: user.role,
-      teams: user.teams && user.teams.length > 0 ? user.teams : ["KING88"],
-      permissions: user.permissions && user.permissions.length > 0 ? user.permissions : (rolePermissions[user.role] || []),
-      isActive: user.isActive ?? true,
-    });
-    setIsDialogOpen(true);
-  };
-
-  const handleRoleChange = (newRole: Role) => {
-    // When role changes, optionally update permissions to new role defaults
-    // Keep existing custom permissions if user has customized them
-    const currentPerms = formData.permissions || [];
-    const defaultPerms = rolePermissions[newRole] || [];
-    setFormData({
-      ...formData,
-      role: newRole,
-      permissions: currentPerms.length === 0 || (currentPerms.length === defaultPerms.length && currentPerms.every((p, i) => p === defaultPerms[i]))
-        ? defaultPerms
-        : currentPerms
-    });
-  };
-
   const handleOpenDelete = (user: AdminUser) => {
     setDeletingUser(user);
     setIsDeleteDialogOpen(true);
-  };
-
-  const handleSave = async () => {
-    if (!formData.name.trim()) {
-      alert("Username is required");
-      return;
-    }
-
-    if (!editingUser && !formData.password) {
-      alert("Password is required");
-      return;
-    }
-
-    try {
-      const method = editingUser ? "PUT" : "POST";
-      const body: Record<string, unknown> = {
-        name: formData.name.trim(),
-        fullName: formData.fullName.trim() || null,
-        role: formData.role,
-        teams: formData.teams,
-      };
-      if (editingUser) body.id = editingUser.id;
-      if (formData.password) body.password = formData.password;
-      if (formData.permissions && formData.permissions.length > 0) {
-        body.permissions = formData.permissions;
-      }
-      body.isActive = formData.isActive;
-
-      const response = await fetch("/api/admin/admin-users", {
-        method,
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(body),
-        credentials: "include",
-      });
-
-      if (!response.ok) {
-        const data = await response.json();
-        alert(data.error || "Failed to save user");
-        return;
-      }
-
-      setIsDialogOpen(false);
-      setFormData({ name: "", fullName: "", password: "", role: "AGENT", teams: ["KING88"], isActive: true });
-      fetchUsers();
-    } catch (error) {
-      console.error("Failed to save user:", error);
-    }
   };
 
   const handleDelete = async () => {
@@ -250,12 +103,52 @@ export default function AdminUsersPage() {
       key: "name",
       label: "Username",
       nowrap: true,
-      render: (user: AdminUser) => <span className="text-[13.5px] font-semibold text-[#1A1D27]">{user.name}</span>,
+      render: (user: AdminUser) => {
+        const color = ROLE_COLORS[user.role] || "#6B7280";
+        const initials = roleInitials(user);
+        const photo = user.photoUrl;
+        return (
+          <span className="inline-flex items-center gap-2.5">
+            {photo ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                src={photo}
+                alt=""
+                className="w-8 h-8 shrink-0 rounded-full object-cover"
+                style={{ border: `1.5px solid ${color}55` }}
+              />
+            ) : (
+              <span
+                className="w-8 h-8 shrink-0 rounded-full inline-flex items-center justify-center text-[12px] font-bold"
+                style={{
+                  background: `linear-gradient(135deg, ${color}26, ${color}45)`,
+                  border: `1.5px solid ${color}55`,
+                  color,
+                }}
+              >
+                {initials || "?"}
+              </span>
+            )}
+            <span className="text-[13.5px] font-semibold text-[#1A1D27]">{user.name}</span>
+          </span>
+        );
+      },
     },
     {
       key: "fullName",
       label: "Full Name",
-      render: (user: AdminUser) => <span className="text-[13.5px] text-[#3D4354]">{user.fullName || "-"}</span>,
+      render: (user: AdminUser) =>
+        user.fullName ? (
+          <Link
+            href={`/admin/admin-users/${user.id}`}
+            className="text-[13.5px] text-[#3D4354] hover:text-[#2563EB] hover:underline cursor-pointer"
+            title="Open profile"
+          >
+            {user.fullName}
+          </Link>
+        ) : (
+          <span className="text-[13.5px] text-[#3D4354]">-</span>
+        ),
     },
     {
       key: "role",
@@ -358,7 +251,7 @@ export default function AdminUsersPage() {
       nowrap: true,
       render: (user: AdminUser) => (
         <div className="flex items-center gap-0.5">
-          <Button variant="outline" size="sm" onClick={() => handleOpenEdit(user)} title="Edit" className="rounded-lg">
+          <Button variant="outline" size="sm" onClick={() => { setEditingUser(user); setIsDialogOpen(true); }} title="Edit" className="rounded-lg">
             <Edit className="w-4 h-4" />
           </Button>
           <Button variant="destructive" size="sm" onClick={() => handleOpenDelete(user)} title="Delete" className="rounded-lg">
@@ -382,7 +275,7 @@ export default function AdminUsersPage() {
           </div>
         </div>
         <Button
-          onClick={handleOpenCreate}
+          onClick={() => { setEditingUser(null); setIsDialogOpen(true); }}
           className="h-10 rounded-xl text-white font-semibold transition-all shadow-[0_6px_18px_rgba(37,99,235,0.28)] hover:shadow-[0_8px_22px_rgba(37,99,235,0.36)] hover:opacity-95"
           style={{ background: "linear-gradient(135deg, #2563EB 0%, #3B82F6 100%)" }}
         >
@@ -418,137 +311,13 @@ export default function AdminUsersPage() {
         </>
       )}
 
-      <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
-        <DialogContent className="max-w-md">
-          <DialogHeader>
-            <DialogTitle>{editingUser ? "Edit Admin User" : "Create Admin User"}</DialogTitle>
-          </DialogHeader>
-          <div className="space-y-4">
-            <div className="space-y-2">
-              <label className="text-sm font-medium">Username *</label>
-              <Input
-                value={formData.name}
-                onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                placeholder="Enter username"
-              />
-            </div>
-            <div className="space-y-2">
-              <label className="text-sm font-medium">Full Name</label>
-              <Input
-                value={formData.fullName}
-                onChange={(e) => setFormData({ ...formData, fullName: e.target.value })}
-                placeholder="Enter full name"
-              />
-            </div>
-            <div className="space-y-2">
-              <label className="text-sm font-medium">{editingUser ? "New Password" : "Password *"}</label>
-              <Input
-                type="password"
-                value={formData.password}
-                onChange={(e) => setFormData({ ...formData, password: e.target.value })}
-                placeholder={editingUser ? "Leave blank to keep current" : "Enter password"}
-              />
-            </div>
-            <div className="space-y-2">
-              <label className="text-sm font-medium">Role</label>
-              <select
-                value={formData.role}
-                onChange={(e) => handleRoleChange(e.target.value as Role)}
-                className="w-full p-2 border rounded-md"
-              >
-                {(Object.keys(ROLE_LABELS) as Role[]).map((r) => (
-                  <option key={r} value={r}>{ROLE_LABELS[r]}</option>
-                ))}
-              </select>
-            </div>
-            <div className="space-y-2">
-              <label className="text-sm font-medium">Teams</label>
-              <div className="grid grid-cols-3 gap-2 p-3 bg-slate-50 rounded-lg">
-                {["KING88", "SKY24", "B88"].map((t) => (
-                  <label key={t} className="flex items-center gap-2 cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={formData.teams?.includes(t) || false}
-                      onChange={(e) => {
-                        const current = formData.teams || [];
-                        const updated = e.target.checked
-                          ? [...current, t]
-                          : current.filter(tm => tm !== t);
-                        setFormData({ ...formData, teams: updated });
-                      }}
-                      className="rounded"
-                    />
-                    <span className="text-sm font-medium">{t}</span>
-                  </label>
-                ))}
-              </div>
-              <p className="text-xs text-[#868D9E]">Select one or more teams</p>
-            </div>
-            <div className="space-y-2">
-              <label className="text-sm font-medium">Permissions</label>
-              <div className="grid grid-cols-2 gap-2 p-3 bg-slate-50 rounded-lg">
-                {PERMISSIONS.map((perm) => (
-                  <label key={perm.key} className="flex items-center gap-2 cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={formData.permissions?.includes(perm.key) || false}
-                      onChange={(e) => {
-                        const current = formData.permissions || [];
-                        const updated = e.target.checked
-                          ? [...current, perm.key]
-                          : current.filter(p => p !== perm.key);
-                        setFormData({ ...formData, permissions: updated });
-                      }}
-                      className="rounded"
-                    />
-                    <span className="text-sm">{perm.label}</span>
-                  </label>
-                ))}
-              </div>
-              <p className="text-xs text-[#868D9E]">Role defaults are pre-selected. Uncheck any to customize for this user.</p>
-            </div>
-            <div className="space-y-2">
-              <label className="text-sm font-medium">Status</label>
-              <div className="flex items-center gap-3 p-3 bg-slate-50 rounded-lg">
-                <label className="flex items-center gap-2 cursor-pointer">
-                  <input
-                    type="radio"
-                    checked={formData.isActive === true}
-                    onChange={() => setFormData({ ...formData, isActive: true })}
-                    className="rounded"
-                  />
-                  <span className="text-sm font-medium text-green-700">Active</span>
-                </label>
-                <label className="flex items-center gap-2 cursor-pointer">
-                  <input
-                    type="radio"
-                    checked={formData.isActive === false}
-                    onChange={() => setFormData({ ...formData, isActive: false })}
-                    className="rounded"
-                  />
-                  <span className="text-sm font-medium text-red-700">Inactive</span>
-                </label>
-              </div>
-            </div>
-          </div>
-          <DialogFooter>
-            <Button
-              variant="outline"
-              onClick={() => setIsDialogOpen(false)}
-              className="h-10 rounded-lg border-[#E2E8F0]"
-            >
-              Cancel
-            </Button>
-            <Button
-              onClick={handleSave}
-              className="h-10 rounded-lg text-white font-medium transition-all hover:opacity-90"
-              style={{ background: "linear-gradient(135deg, #1D4ED8 0%, #8B5CF6 100%)" }}
-            >
-              {editingUser ? "Update" : "Create"}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      <AdminUserEditDialog
+        open={isDialogOpen}
+        onOpenChange={setIsDialogOpen}
+        editingUser={editingUser}
+        rolePermissions={rolePermissions}
+        onSaved={() => fetchUsers()}
+      />
 
       <Dialog open={isDeleteDialogOpen} onOpenChange={setIsDeleteDialogOpen}>
         <DialogContent>
