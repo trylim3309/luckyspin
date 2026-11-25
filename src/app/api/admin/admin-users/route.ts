@@ -70,14 +70,15 @@ export async function GET(req: NextRequest) {
     if (!session.ok) return NextResponse.json({ error: session.error }, { status: session.status });
     const canManage = canManageAccounts(session.data as { role?: string; permissions?: string[] });
     const isPrivileged = ["ADMIN", "SUPER_ADMIN", "MANAGER"].includes(session.data.role || "");
+    const sessionTeams: string[] = session.data.teams || ["KING88"];
     const restrictedWhere = isPrivileged
       ? null
-      : { teams: { hasSome: session.teams && session.teams.length > 0 ? session.teams : ["KING88"] } };
+      : { teams: { hasSome: sessionTeams && sessionTeams.length > 0 ? sessionTeams : ["KING88"] } };
 
     if (id) {
       // Viewing a profile: managers/privileged see all; restricted roles see
       // their own profile or accounts sharing a team (read-only).
-      const isSelf = session.id === id;
+      const isSelf = session.data?.id === id;
       if (canManage) {
         const user = await prisma.adminUser.findUnique({ where: { id }, ...GET_SELECT });
         if (!user) return NextResponse.json({ error: "User not found" }, { status: 404 });
