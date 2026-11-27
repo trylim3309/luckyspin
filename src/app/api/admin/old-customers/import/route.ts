@@ -189,13 +189,13 @@ export async function POST(req: NextRequest) {
           else if (val.includes("តូច")) type = "SMALL";
         }
 
-        // Map priority
-        let priority = "OCCASIONAL";
+        // Map priority — 2-value system: only an explicit "លេងជាប្រចាំ"
+        // (frequent) in the sheet marks FREQUENT; everything else (including
+        // blank) is LAPSED, since the import carries no play dates to verify.
+        let priority = "LAPSED";
         if (priorityIdx !== -1 && values[priorityIdx]) {
           const val = values[priorityIdx].toLowerCase();
           if (val.includes("លេងជាប្រចាំ")) priority = "FREQUENT";
-          else if (val.includes("ខាន")) priority = "LAPSED";
-          else if (val.includes("យូៗ")) priority = "OCCASIONAL";
         }
 
         const remarks = remarksIdx !== -1 && values[remarksIdx] ? values[remarksIdx] : null;

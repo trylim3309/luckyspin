@@ -21,7 +21,7 @@ type CallStatus = "NOT_CONTACTED" | "CALLED" | "CHATTED" | "NO_ANSWER" | "NOT_IN
 type Action = "" | "CHATTED_SUCCESS" | "CHATTED_FAILED" | "SPAM" | "BLOCKED";
 type OldResult = "REGULAR_PLAYER" | "RETURNED_PLAYER" | "NOT_PLAYED_YET";
 type CustomerType = "SMALL" | "BIG" | "NEVER_PLAYED";
-type Priority = "FREQUENT" | "OCCASIONAL" | "LAPSED";
+type Priority = "FREQUENT" | "LAPSED";
 type Team = "KING88" | "SKY24" | "B88";
 type DateFilter = "today" | "thisWeek" | "thisMonth" | "lastMonth" | "all" | "custom";
 
@@ -108,20 +108,27 @@ const TYPE_COLORS: Record<CustomerType, string> = {
   NEVER_PLAYED: "#EF4444",
 };
 
-const PRIORITY_LABELS: Partial<Record<Priority, string>> = {
+// 2-value system: FREQUENT លេងជាប្រចាំ, LAPSED ខានលេងយូ. Priority is
+// recomputed server-side when Result/Last Play are edited; direct priority
+// edits stay manual. OCCASIONAL was retired (see prisma/schema.prisma).
+const PRIORITY_LABELS: Record<Priority, string> = {
   FREQUENT: "លេងជាប្រចាំ",
   LAPSED: "ខានលេងយូ",
 };
 
 const PRIORITY_COLORS: Record<Priority, string> = {
   FREQUENT: "#10B981",
-  OCCASIONAL: "#3B82F6",
   LAPSED: "#EF4444",
 };
 
 const DATE_TABS: { key: DateFilter; label: string }[] = [
   { key: "today", label: "Today" },
 ];
+
+// Calendar-day steps for the daily results panel (Cambodia has no DST, so a
+// plain ±24h step on the ISO date string is correct)
+const shiftDay = (d: string, delta: number) =>
+  new Date(new Date(d + "T00:00:00Z").getTime() + delta * 86400000).toISOString().slice(0, 10);
 
 export default function OldCustomersPage() {
   const { t } = useLanguage();
@@ -179,12 +186,23 @@ export default function OldCustomersPage() {
   const [importTeam, setImportTeam] = useState<string>("");
   const [importResult, setImportResult] = useState<{ imported: number; skipped: number } | null>(null);
   const [showImportResult, setShowImportResult] = useState(false);
+  const [showLastPlayModal, setShowLastPlayModal] = useState(false);
+  const [isLastPlayUploading, setIsLastPlayUploading] = useState(false);
+  const lastPlayFileInputRef = useRef<HTMLInputElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const importFileInputRef = useRef<HTMLInputElement>(null);
 
   // Account ID filter state
   const [accountIdFilter, setAccountIdFilter] = useState<string[]>([]);
   const [showAccountIdFilterModal, setShowAccountIdFilterModal] = useState(false);
+
+  // Daily results panel — reads the activity log for one Cambodia day
+  const [dailyDate, setDailyDate] = useState<string>(() =>
+    new Date().toLocaleDateString("sv-SE", { timeZone: "Asia/Phnom_Penh" })
+  );
+  const [dailySummary, setDailySummary] = useState<{
+    date: string; contacted: number; returned: number; regular: number; blocked: number; spammed: number; byActor: Record<string, number>;
+  } | null>(null);
 
   // Rows just changed via inline edit: stay in place with their new values
   // until the next full reload, so the user can see and re-change them
@@ -202,6 +220,16 @@ export default function OldCustomersPage() {
       })
       .catch(console.error);
   }, [teamFilter]);
+
+  // Daily results summary (activity log) for the selected day + team
+  useEffect(() => {
+    const params = new URLSearchParams({ date: dailyDate });
+    if (teamFilter !== "all") params.set("team", teamFilter);
+    fetch(`/api/admin/old-customers/daily?${params}`, { credentials: "include" })
+      .then((r) => r.json())
+      .then((d) => setDailySummary(d.error ? null : d))
+      .catch(console.error);
+  }, [dailyDate, teamFilter]);
 
   // Fetch current user info and set team filter based on role
   useEffect(() => {
@@ -238,7 +266,7 @@ export default function OldCustomersPage() {
     result: "NOT_PLAYED_YET",
     followUpDate: null,
     type: "SMALL",
-    priority: "OCCASIONAL",
+    priority: "LAPSED",
     remarks: null,
     team: (currentAgent?.team as Team) || "KING88",
     createdAt: new Date().toISOString(),
@@ -505,12 +533,8 @@ export default function OldCustomersPage() {
     if (key === "result" && (value === "REGULAR_PLAYER" || value === "RETURNED_PLAYER")) {
       postData.lastPlayDate = new Date().toISOString();
     }
-    // Auto-update priority based on days since lastPlayDate
-    if (key === "lastPlayDate" || (key === "result" && (value === "REGULAR_PLAYER" || value === "RETURNED_PLAYER"))) {
-      const lpDate = key === "lastPlayDate" ? new Date(value) : new Date();
-      const daysSince = Math.floor((Date.now() - lpDate.getTime()) / (1000 * 60 * 60 * 24));
-      postData.priority = daysSince >= 15 ? "LAPSED" : "FREQUENT";
-    }
+    // Priority is computed server-side (one rule in one place);
+    // the client no longer duplicates it.
 
     try {
       const response = await fetch("/api/admin/old-customers", {
@@ -643,7 +667,7 @@ export default function OldCustomersPage() {
       result: "NOT_PLAYED_YET",
       followUpDate: null,
       type: "SMALL",
-      priority: "OCCASIONAL",
+      priority: "LAPSED",
       remarks: null,
       team: (currentAgent?.team || "KING88") as Team,
       createdAt: new Date().toISOString(),
@@ -749,6 +773,49 @@ export default function OldCustomersPage() {
     } finally {
       setIsUploading(false);
       if (importFileInputRef.current) importFileInputRef.current.value = "";
+    }
+  };
+
+  // Bulk-update Last Play dates from an uploaded file (matched by Account ID)
+  const handleLastPlayUpload = async (e: React.ChangeEvent<HTMLInputElement>, sheetName?: string) => {
+    const file = e.target.files?.[0];
+    if (!file) {
+      alert("No file selected");
+      return;
+    }
+
+    setIsLastPlayUploading(true);
+    try {
+      const formData = new FormData();
+      formData.append("file", file);
+      if (sheetName) formData.append("sheet", sheetName);
+
+      const res = await fetch("/api/admin/old-customers/import-lastplay", {
+        method: "POST",
+        credentials: "include",
+        body: formData,
+      });
+      const data = await res.json();
+
+      if (res.ok) {
+        const missingNote = data.notFoundCount > 0
+          ? `\n\nNot found (${data.notFoundCount}):\n${(data.notFound || []).join(", ")}${data.notFoundCount > (data.notFound || []).length ? " …" : ""}`
+          : "";
+        const invalidNote = (data.invalidRows || []).length > 0
+          ? `\nRows with no readable date: ${data.invalidRows.join(", ")}`
+          : "";
+        alert(`Last Play updated: ${data.updated}\nAlready correct: ${data.unchanged}${missingNote}${invalidNote}`);
+        setShowLastPlayModal(false);
+        fetchData();
+      } else {
+        alert(data.error || "Failed to update last play dates");
+      }
+    } catch (error) {
+      console.error("Last Play upload error:", error);
+      alert("Failed to update last play dates");
+    } finally {
+      setIsLastPlayUploading(false);
+      if (lastPlayFileInputRef.current) lastPlayFileInputRef.current.value = "";
     }
   };
 
@@ -1263,6 +1330,14 @@ export default function OldCustomersPage() {
                 Import Old
               </Button>
               <Button
+                onClick={() => setShowLastPlayModal(true)}
+                disabled={isLastPlayUploading}
+                className="rounded-xl text-white font-semibold shadow-[0_6px_18px_rgba(59,130,246,0.25)] hover:shadow-[0_8px_22px_rgba(59,130,246,0.35)] hover:opacity-95 transition-all bg-gradient-to-r from-blue-500 to-sky-500 hover:from-blue-600 hover:to-sky-600"
+              >
+                <Calendar className="w-4 h-4 mr-2" />
+                {isLastPlayUploading ? "Updating..." : "Last Play"}
+              </Button>
+              <Button
                 onClick={handleAutoAdd}
                 disabled={isAutoAdding}
                 className="rounded-xl text-white font-semibold shadow-[0_6px_18px_rgba(16,185,129,0.25)] hover:shadow-[0_8px_22px_rgba(16,185,129,0.35)] hover:opacity-95 transition-all bg-gradient-to-r from-green-500 to-emerald-500 hover:from-green-600 hover:to-emerald-600"
@@ -1388,6 +1463,66 @@ export default function OldCustomersPage() {
         </DialogContent>
       </Dialog>
 
+      {/* Last Play Update Modal */}
+      <Dialog open={showLastPlayModal} onOpenChange={setShowLastPlayModal}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle className="text-lg font-bold">Update Last Play Dates</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4">
+            <p className="text-sm text-gray-600">
+              Upload a file with an <b>Account ID</b> column and a <b>Last Play</b> date column.
+              Matching customers get their Last Play date updated, and Priority is recalculated automatically.
+            </p>
+            <div>
+              <label className="block text-sm font-medium mb-2">Select File</label>
+              <input
+                type="file"
+                ref={lastPlayFileInputRef}
+                accept=".csv,.xlsx,.xls"
+                className="w-full border rounded-lg p-2.5 text-sm file:mr-4 file:py-1 file:px-3 file:rounded file:border-0 file:text-sm file:font-medium file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100"
+              />
+            </div>
+            <div>
+              <label className="block text-sm font-medium mb-2">Sheet Name (for Excel)</label>
+              <input
+                type="text"
+                id="lastPlaySheetName"
+                className="w-full border rounded-lg p-2.5 text-sm"
+                placeholder="Leave empty for first sheet"
+                defaultValue=""
+              />
+            </div>
+            <p className="text-xs text-gray-500">
+              Dates may be written as 2026-11-27 or 27/11/2026. Excel date cells work too.
+            </p>
+          </div>
+          <DialogFooter className="gap-2 sm:gap-0">
+            <Button
+              variant="outline"
+              onClick={() => setShowLastPlayModal(false)}
+            >
+              Cancel
+            </Button>
+            <Button
+              onClick={() => {
+                const input = lastPlayFileInputRef.current;
+                const sheetInput = document.getElementById("lastPlaySheetName") as HTMLInputElement;
+                if (input?.files?.[0]) {
+                  handleLastPlayUpload({ target: input } as never, sheetInput?.value);
+                } else {
+                  alert("Please select a file");
+                }
+              }}
+              disabled={isLastPlayUploading}
+              className="bg-blue-500 hover:bg-blue-600"
+            >
+              {isLastPlayUploading ? "Updating..." : "Update"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
       {/* Import Result Notification */}
       {showImportResult && importResult && (
         <>
@@ -1476,6 +1611,60 @@ export default function OldCustomersPage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      {/* Daily Results — from the activity history (one save = one log row) */}
+      <div className="bg-white rounded-2xl border border-[#EAEBF1] shadow-[0_1px_3px_rgba(15,20,40,0.05)] p-4">
+        <div className="flex items-center justify-between gap-2 mb-3">
+          <h3 className="text-[12px] font-bold uppercase tracking-wide text-[#8A8FA3]">លទ្ធផលតាមថ្ងៃ · Daily Results</h3>
+          <div className="flex items-center gap-1.5">
+            <button
+              onClick={() => setDailyDate(shiftDay(dailyDate, -1))}
+              className="px-2 py-1 rounded-lg bg-[#F5F6FA] hover:bg-[#EAEBF1] text-sm text-[#5A6072]"
+              aria-label="Previous day"
+            >
+              ◀
+            </button>
+            <span className="text-sm font-semibold text-[#3A3F4B] tabular-nums min-w-[92px] text-center">{dailyDate}</span>
+            <button
+              onClick={() => setDailyDate(shiftDay(dailyDate, 1))}
+              disabled={dailyDate >= new Date().toLocaleDateString("sv-SE", { timeZone: "Asia/Phnom_Penh" })}
+              className="px-2 py-1 rounded-lg bg-[#F5F6FA] hover:bg-[#EAEBF1] text-sm text-[#5A6072] disabled:opacity-40 disabled:hover:bg-[#F5F6FA]"
+              aria-label="Next day"
+            >
+              ▶
+            </button>
+          </div>
+        </div>
+        {dailySummary ? (
+          <div className="space-y-2">
+            <div className="flex flex-wrap gap-2">
+              {([
+                { label: "តាមទាន់", value: dailySummary.contacted, color: "#3B82F6" },
+                { label: "លេងវិញ", value: dailySummary.returned, color: "#8B5CF6" },
+                { label: "លេងធម្មតា", value: dailySummary.regular, color: "#0EA5E9" },
+                { label: "ប្លុក", value: dailySummary.blocked, color: "#EF4444" },
+                { label: "ស្ពាម", value: dailySummary.spammed, color: "#F59E0B" },
+              ] as const).map((chip) => (
+                <div
+                  key={chip.label}
+                  className="flex items-center gap-2 px-3 py-1.5 rounded-lg border"
+                  style={{ backgroundColor: chip.color + "10", borderColor: chip.color + "40" }}
+                >
+                  <span className="text-xs text-[#5A6072]">{chip.label}</span>
+                  <span className="text-sm font-bold tabular-nums" style={{ color: chip.color }}>{chip.value}</span>
+                </div>
+              ))}
+            </div>
+            {Object.keys(dailySummary.byActor || {}).length > 0 && (
+              <p className="text-xs text-[#8A8FA3]">
+                {Object.entries(dailySummary.byActor).map(([name, n]) => `${name} ${n}`).join(" · ")}
+              </p>
+            )}
+          </div>
+        ) : (
+          <p className="text-sm text-[#8A8FA3]">—</p>
+        )}
+      </div>
 
       {/* Action, Result & Type Stats Cards */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">

@@ -8,29 +8,29 @@ datasource db {
 }
 
 model AdminUser {
-  id           String   @id @default(cuid())
+  id           String     @id @default(cuid())
   name         String
   fullName     String?
-  username     String   @unique
-  email        String   @unique
+  username     String     @unique
+  email        String     @unique
   passwordHash String
   photoUrl     String?
-  role         Role     @default(ADMIN)
-  permissions  String[] @default([])
-  teams        Team[]   @default([KING88])
-  isActive     Boolean  @default(true)
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
+  role         Role       @default(ADMIN)
+  permissions  String[]   @default([])
+  teams        Team[]     @default([KING88])
+  isActive     Boolean    @default(true)
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
   customers    Customer[]
 }
 
 model SaleCommissionPlan {
-  id         String    @id @default(cuid())
-  title      String
-  teams      String[]  @default([])
-  agentId    String?
-  targetType String    @default("balance")
-  targetValue Float    @default(0)
+  id          String    @id @default(cuid())
+  title       String
+  teams       String[]  @default([])
+  agentId     String?
+  targetType  String    @default("balance")
+  targetValue Float     @default(0)
   periodStart DateTime?
   periodEnd   DateTime?
   prizeType   String    @default("money")
@@ -46,45 +46,45 @@ model SaleCommissionPlan {
 }
 
 model User {
-  id               String           @id @default(cuid())
-  username         String           @unique
+  id               String                @id @default(cuid())
+  username         String                @unique
   firstName        String
   lastName         String?
   photoUrl         String?
-  balance          Float            @default(0)
-  isBlocked        Boolean          @default(false)
-  isOnline         Boolean          @default(false)
+  balance          Float                 @default(0)
+  isBlocked        Boolean               @default(false)
+  isOnline         Boolean               @default(false)
   // bumped by admin "logout user" and by each login: any older session
   // cookie (epoch mismatch) is rejected on the player's next request
-  sessionEpoch     Int              @default(0)
-  totalSpins       Int              @default(0)
-  totalWins        Int              @default(0)
-  createdAt        DateTime         @default(now())
-  updatedAt        DateTime         @updatedAt
-  email            String?          @unique
+  sessionEpoch     Int                   @default(0)
+  totalSpins       Int                   @default(0)
+  totalWins        Int                   @default(0)
+  createdAt        DateTime              @default(now())
+  updatedAt        DateTime              @updatedAt
+  email            String?               @unique
   passwordHash     String
-  phone            String?          @unique
-  telegramChatId   String?          @unique
+  phone            String?               @unique
+  telegramChatId   String?               @unique
   telegramUsername String?
-  team             Team             @default(SKY24)
+  team             Team                  @default(SKY24)
   dailySpins       DailySpinCount[]
   spinResults      SpinResult[]
   transactions     SpinTransaction[]
   spinConditionId  String?
-  spinCondition    SpinCondition?   @relation(fields: [spinConditionId], references: [id])
+  spinCondition    SpinCondition?        @relation(fields: [spinConditionId], references: [id])
   pendingLinks     PendingTelegramLink[]
 }
 
 model PendingTelegramLink {
-  id               String   @id @default(cuid())
-  telegramChatId   String   @unique
+  id               String    @id @default(cuid())
+  telegramChatId   String    @unique
   telegramUsername String?
   firstName        String?
-  team             Team     @default(KING88)
-  linked           Boolean  @default(false)
+  team             Team      @default(KING88)
+  linked           Boolean   @default(false)
   linkedAt         DateTime?
-  createdAt        DateTime @default(now())
-  user             User?   @relation(fields: [userId], references: [id])
+  createdAt        DateTime  @default(now())
+  user             User?     @relation(fields: [userId], references: [id])
   userId           String?
 }
 
@@ -117,26 +117,26 @@ model Prize {
 }
 
 model SpinCondition {
-  id                 String    @id @default(cuid())
+  id                 String      @id @default(cuid())
   name               String
-  spinType           SpinType  @default(FIXED)
-  maxSpins           Int       @default(0) // Total spins for FIXED type
-  maxSpinsPerDay     Int       @default(10) // Spins per day for DAILY type
-  minBalanceRequired Float     @default(0)
-  zeroBalanceCanSpin Boolean   @default(false)
-  freeSpinEnabled    Boolean   @default(true)
-  ipLimitEnabled     Boolean   @default(false)
-  deviceLimitEnabled Boolean   @default(false)
-  winCooldownMinutes Int       @default(0)
-  startDate         DateTime?
-  endDate           DateTime?
-  isActive          Boolean   @default(true)
-  promotionId       String?    // set = dedicated rules owned by one game
-  owner             Promotion? @relation("OwnedSpinCondition", fields: [promotionId], references: [id])
-  spinConditions    Promotion[] @relation("PromotionSpinCondition")
-  createdAt         DateTime  @default(now())
-  updatedAt         DateTime  @updatedAt
-  users             User[]
+  spinType           SpinType    @default(FIXED)
+  maxSpins           Int         @default(0) // Total spins for FIXED type
+  maxSpinsPerDay     Int         @default(10) // Spins per day for DAILY type
+  minBalanceRequired Float       @default(0)
+  zeroBalanceCanSpin Boolean     @default(false)
+  freeSpinEnabled    Boolean     @default(true)
+  ipLimitEnabled     Boolean     @default(false)
+  deviceLimitEnabled Boolean     @default(false)
+  winCooldownMinutes Int         @default(0)
+  startDate          DateTime?
+  endDate            DateTime?
+  isActive           Boolean     @default(true)
+  promotionId        String? // set = dedicated rules owned by one game
+  owner              Promotion?  @relation("OwnedSpinCondition", fields: [promotionId], references: [id])
+  spinConditions     Promotion[] @relation("PromotionSpinCondition")
+  createdAt          DateTime    @default(now())
+  updatedAt          DateTime    @updatedAt
+  users              User[]
 }
 
 enum SpinType {
@@ -211,40 +211,40 @@ model DailySpinCount {
 }
 
 model SpinTransaction {
-  id        String   @id @default(cuid())
+  id        String          @id @default(cuid())
   userId    String
   type      TransactionType
   amount    Int
   note      String?
-  createdAt DateTime @default(now())
-  user      User     @relation(fields: [userId], references: [id])
+  createdAt DateTime        @default(now())
+  user      User            @relation(fields: [userId], references: [id])
 
   @@index([userId])
 }
 
 model Promotion {
-  id           String   @id @default(cuid())
-  title        String
-  description  String?
-  remarks      String?
-  imageUrl     String?
-  type         PromotionType @default(DISCOUNT)
-  discount     Float    @default(0) // percentage or fixed amount
-  gameType     GameType?                          // set = this promotion is a playable lucky game
-  slug         String?  @unique                   // player-facing URL for game promotions: /promo/[slug]
-  spinConditionId String?                         // per-promotion spin budget rules
-  spinCondition   SpinCondition? @relation("PromotionSpinCondition", fields: [spinConditionId], references: [id])
-  team         Team     @default(KING88)
-  startDate    DateTime
-  endDate      DateTime
-  isActive     Boolean  @default(true)
-  isClosed     Boolean  @default(false)
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
-  prizes       Prize[]
-  spinResults  SpinResult[]
-  resultControls ResultControl[]
-  conditions    SpinCondition[] @relation("OwnedSpinCondition")
+  id              String          @id @default(cuid())
+  title           String
+  description     String?
+  remarks         String?
+  imageUrl        String?
+  type            PromotionType   @default(DISCOUNT)
+  discount        Float           @default(0) // percentage or fixed amount
+  gameType        GameType? // set = this promotion is a playable lucky game
+  slug            String?         @unique // player-facing URL for game promotions: /promo/[slug]
+  spinConditionId String? // per-promotion spin budget rules
+  spinCondition   SpinCondition?  @relation("PromotionSpinCondition", fields: [spinConditionId], references: [id])
+  team            Team            @default(KING88)
+  startDate       DateTime
+  endDate         DateTime
+  isActive        Boolean         @default(true)
+  isClosed        Boolean         @default(false)
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
+  prizes          Prize[]
+  spinResults     SpinResult[]
+  resultControls  ResultControl[]
+  conditions      SpinCondition[] @relation("OwnedSpinCondition")
 }
 
 model Customer {
@@ -273,7 +273,7 @@ model Customer {
 }
 
 model OldCustomer {
-  id           String        @id @default(cuid())
+  id           String       @id @default(cuid())
   accountId    String
   name         String
   phone        String?
@@ -284,7 +284,10 @@ model OldCustomer {
   result       OldResult    @default(NOT_PLAYED_YET)
   followUpDate DateTime?
   type         CustomerType @default(SMALL)
-  priority     Priority     @default(OCCASIONAL)
+  // 2-value system (user decision): FREQUENT = played <15d, LAPSED = older or
+  // unknown. OCCASIONAL stays in the Postgres enum (values cannot be removed)
+  // but is no longer written; rows are migrated to LAPSED by the backfill.
+  priority     Priority     @default(LAPSED)
   remarks      String?
   team         Team
   createdAt    DateTime     @default(now())
@@ -296,14 +299,38 @@ model OldCustomer {
   @@index([createdAt])
 }
 
-model TelegramContact {
+// Follow-up history for OldCustomer: one row per save, written automatically
+// by the API. The customer card holds only current state (every edit
+// overwrites), so day-by-day results live here. Snapshots carry the team/name
+// so daily summaries can group without a join.
+model OldCustomerActivity {
   id           String   @id @default(cuid())
-  name         String
-  username     String?
-  phone        String?
+  customerId   String
+  accountId    String
+  customerName String
   team         Team
+  actor        String // admin who made the change (session name)
+  changed      String // comma-joined changed field keys, e.g. "result,lastPlayDate"
+  callStatus   String?
+  action       String?
+  result       String?
+  priority     String?
+  remarks      String?
   createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
+
+  @@index([customerId])
+  @@index([team, createdAt])
+  @@index([createdAt])
+}
+
+model TelegramContact {
+  id        String   @id @default(cuid())
+  name      String
+  username  String?
+  phone     String?
+  team      Team
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 }
 
 // Imported legacy CRM leads (tele system was removed 2026-11-19).
@@ -334,30 +361,30 @@ enum ResultStatus {
 }
 
 enum Action {
-  CHATTED_SUCCESS  // ឆាតរួច
-  CHATTED_FAILED   // អត់ឆាត
-  SPAM            // ស្ពាម
-  BLOCKED         // ប្លុក
+  CHATTED_SUCCESS // ឆាតរួច
+  CHATTED_FAILED // អត់ឆាត
+  SPAM // ស្ពាម
+  BLOCKED // ប្លុក
 }
 
 enum OldResult {
-  REGULAR_PLAYER     // លេងធម្មតា
-  FREQUENT_PLAYER    // លេងជាប្រចាំ
-  RETURNED_PLAYER    // លេងវិញ
-  NOT_PLAYED_YET     // អត់ទាន់លេង
+  REGULAR_PLAYER // លេងធម្មតា
+  FREQUENT_PLAYER // លេងជាប្រចាំ
+  RETURNED_PLAYER // លេងវិញ
+  NOT_PLAYED_YET // អត់ទាន់លេង
 }
 
 enum CustomerType {
-  SMALL           // តូច
-  BIG             // ធំ
-  NEVER_PLAYED    // អត់ធ្លាប់លេង
+  SMALL // តូច
+  BIG // ធំ
+  NEVER_PLAYED // អត់ធ្លាប់លេង
   ACCOUNT_OPEN_NO_DEPOSIT // បើកអាខោនអត់ទាន់ដាក់លុយ
 }
 
 enum Priority {
-  FREQUENT         // លេងជាប្រចាំ
-  OCCASIONAL       // យូៗម្តង
-  LAPSED           // ខានលេងយូ
+  FREQUENT // លេងជាប្រចាំ
+  OCCASIONAL // យូៗម្តង
+  LAPSED // ខានលេងយូ
 }
 
 enum PromotionType {

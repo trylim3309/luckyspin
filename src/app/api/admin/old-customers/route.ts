@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { Prisma } from "@prisma/client";
+import { computePriority } from "@/lib/priority";
 
 // Helper: get admin session from cookie
 function getAdminSession(req: NextRequest) {
@@ -11,6 +12,35 @@ function getAdminSession(req: NextRequest) {
   } catch {
     return null;
   }
+}
+
+// Best-effort history logging: a save never fails because logging failed.
+function logActivity(
+  customer: {
+    id: string; accountId: string; name: string; team: string;
+    callStatus: string; action: string; result: string; priority: string; remarks: string | null;
+  },
+  changed: string[],
+  actor: string
+) {
+  if (changed.length === 0) return;
+  prisma.oldCustomerActivity
+    .create({
+      data: {
+        customerId: customer.id,
+        accountId: customer.accountId,
+        customerName: customer.name,
+        team: customer.team as never,
+        actor,
+        changed: changed.join(","),
+        callStatus: customer.callStatus,
+        action: customer.action,
+        result: customer.result,
+        priority: customer.priority,
+        remarks: customer.remarks,
+      },
+    })
+    .catch((err: unknown) => console.error("Activity log failed:", err));
 }
 
 export async function GET(req: NextRequest) {
@@ -344,7 +374,7 @@ export async function POST(req: NextRequest) {
             telegramId: c.telegramId,
             result: "NOT_PLAYED_YET",
             type: "SMALL",
-            priority: "FREQUENT",
+            priority: "LAPSED", // no play date known for auto-added rows
             team: c.team,
             createdAt: c.createdAt,
           },
@@ -369,12 +399,19 @@ export async function POST(req: NextRequest) {
         result: body.result || "NOT_PLAYED_YET",
         followUpDate: body.followUpDate ? new Date(body.followUpDate) : null,
         type: body.type || "SMALL",
-        priority: body.priority || "OCCASIONAL",
+        priority: body.priority || "LAPSED",
         remarks: body.remarks || null,
         team: body.team || "KING88",
         // action is omitted so DB default is used
       },
     });
+
+    // History: log the creation itself so the daily view includes it
+    logActivity(
+      customer as never,
+      ["created"],
+      session.fullName || session.name || "admin"
+    );
 
     // Manually resolve telegramContact (no relation defined in schema)
     const telegramContact = customer.telegramId
@@ -417,17 +454,29 @@ export async function PUT(req: NextRequest) {
       updateData.telegramId = null;
     }
 
-    // Auto-update priority based on lastPlayDate
-    if (body.lastPlayDate) {
-      const lpDate = new Date(body.lastPlayDate);
-      const daysSince = Math.floor((Date.now() - lpDate.getTime()) / (1000 * 60 * 60 * 24));
-      updateData.priority = daysSince >= 15 ? "LAPSED" : "FREQUENT";
+    // Auto-update priority — one server-side rule (see computePriority).
+    // Triggered only by these edits; a direct priority edit is manual and is
+    // passed through untouched (manual editing stays supported).
+    if ("lastPlayDate" in updateData) {
+      updateData.priority = computePriority(updateData.lastPlayDate);
+    } else if (updateData.result === "REGULAR_PLAYER" || updateData.result === "RETURNED_PLAYER") {
+      // Marking someone as playing without a date implies a play today
+      updateData.lastPlayDate = new Date();
+      updateData.priority = computePriority(updateData.lastPlayDate);
     }
 
     const updatedCustomer = await prisma.oldCustomer.update({
       where: { id: body.id },
       data: updateData,
     });
+
+    // History: log what changed (values as they now stand) — never blocks the save
+    const changed = Object.keys(updateData);
+    logActivity(
+      updatedCustomer as never,
+      changed,
+      session.fullName || session.name || "admin"
+    );
 
     // Manually resolve telegramContact (no relation defined in schema)
     const telegramContact = updatedCustomer.telegramId
@@ -459,6 +508,7 @@ export async function DELETE(req: NextRequest) {
     if (deleteAll) {
       // Delete all old customers
       const result = await prisma.oldCustomer.deleteMany({});
+      await prisma.oldCustomerActivity.deleteMany({});
       return NextResponse.json({ success: true, deleted: result.count });
     }
 
@@ -467,6 +517,7 @@ export async function DELETE(req: NextRequest) {
     }
 
     await prisma.oldCustomer.delete({ where: { id } });
+    await prisma.oldCustomerActivity.deleteMany({ where: { customerId: id } });
     return NextResponse.json({ success: true });
   } catch (error) {
     console.error("Old Customers DELETE error:", error);
