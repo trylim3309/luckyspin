@@ -1309,7 +1309,7 @@ export default function OldCustomersPage() {
               <Button
                 onClick={() => setShowLastPlayModal(true)}
                 disabled={isLastPlayUploading}
-                className="rounded-xl text-white font-semibold shadow-[0_6px_18px_rgba(59,130,246,0.25)] hover:shadow-[0_8px_22px_rgba(59,130,246,0.35)] hover:opacity-95 transition-all bg-gradient-to-r from-blue-500 to-sky-500 hover:from-blue-600 hover:to-sky-600"
+                className="rounded-xl text-white font-semibold shadow-[0_6px_18px_rgba(99,102,241,0.25)] hover:shadow-[0_8px_22px_rgba(99,102,241,0.35)] hover:opacity-95 transition-all bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700"
               >
                 <Calendar className="w-4 h-4 mr-2" />
                 {isLastPlayUploading ? "Updating..." : "Last Play"}
