@@ -207,6 +207,9 @@ export async function GET(req: NextRequest) {
       list.slice(0, 3).forEach((agent, i) => {
         const plan = planForAgentRank(agent.teams, i);
         if (!plan) return;
+        // Below the plan's target value, the podium card shows no amount at all
+        const target = Number((plan as any).targetValue) || 0;
+        if (target > 0 && (agent.totalCustomers || 0) < target) return;
         const label = PRIZE_TYPE_LABEL[plan.prizeType] || plan.prizeType;
         if ((plan as any).prizeMode === "perNumber" && (plan as any).prizeValue > 0) {
           // Commission accrues automatically from the agent's real numbers
