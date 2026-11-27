@@ -16,7 +16,7 @@ export default function WheelLogin({
   brand: TeamBrand;
   fallbackLogo?: string;
 }) {
-  const { username, setUsername, password, setPassword, isLoading, error, submit } = useLoginSubmit();
+  const { username, setUsername, password, setPassword, isLoading, error, submit } = useLoginSubmit(brand.slug ? brand.team : null);
   const logoSrc = brand.logo || fallbackLogo;
 
   return (

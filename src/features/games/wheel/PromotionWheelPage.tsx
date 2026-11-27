@@ -2,7 +2,6 @@
 
 import { useState, useEffect, useCallback, useRef } from "react";
 import { useParams } from "next/navigation";
-import { teamToBrandSlug } from "@/lib/team-brand";
 import Link from "next/link";
 import { Wheel3D } from "@/features/games/wheel/Wheel3D";
 import { PrizePopup } from "@/features/games/shared/PrizePopup";
@@ -134,7 +133,7 @@ export default function PromotionGamePage({
         setIsSpinning(false);
         if (data.error === "Not authenticated") window.location.href = loginPath;
         else if (data.error.includes("another team"))
-          setLastResult({ prize: null, isWin: false, message: `🎮 This game is for ${promotion?.team} members — log in at /login/${teamToBrandSlug(promotion?.team ?? "")} to play.` });
+          setLastResult({ prize: null, isWin: false, message: "🎮 You cannot play on this page. Please use the login link you were given, or contact our support." });
         else alert(data.error || "Spin failed. Please try again.");
         return;
       }
@@ -292,7 +291,7 @@ export default function PromotionGamePage({
                 </div>
                 <div className="flex flex-col min-w-0">
                   <span className="text-[10px] sm:text-xs text-yellow-300 font-medium truncate">
-                    {promotion.team} • {lastResultDate || "Good luck today!"}
+                    {lastResultDate || "Good luck today!"}
                   </span>
                   <span className="text-sm sm:text-base font-bold text-white truncate">
                     {user?.username || promotion.title}

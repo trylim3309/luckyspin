@@ -16,7 +16,7 @@ export default function HeroLogin({
   brand: TeamBrand;
   fallbackLogo?: string;
 }) {
-  const { username, setUsername, password, setPassword, rememberMe, setRememberMe, isLoading, error, submit } = useLoginSubmit();
+  const { username, setUsername, password, setPassword, rememberMe, setRememberMe, isLoading, error, submit } = useLoginSubmit(brand.slug ? brand.team : null);
   const [showPassword, setShowPassword] = useState(false);
   const logoSrc = brand.logo || fallbackLogo;
 

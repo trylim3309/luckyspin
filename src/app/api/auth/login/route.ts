@@ -5,7 +5,7 @@ import { setPlayerSessionCookies } from "@/lib/player-session";
 
 export async function POST(request: NextRequest) {
   try {
-    const { username, password } = await request.json();
+    const { username, password, team: gateTeam } = await request.json();
 
     if (!username || !password) {
       return NextResponse.json(
@@ -31,6 +31,18 @@ export async function POST(request: NextRequest) {
       return NextResponse.json(
         { error: "Invalid credentials" },
         { status: 401 }
+      );
+    }
+
+    // Branded team login (/login/<slug>): only that team's members may use
+    // it. Players are never told about teams — the message stays generic.
+    if (gateTeam && user.team !== gateTeam) {
+      return NextResponse.json(
+        {
+          error:
+            "You cannot log in from this page. Please use the login link you were given, or contact our support.",
+        },
+        { status: 403 }
       );
     }
 
