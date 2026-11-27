@@ -125,11 +125,6 @@ const DATE_TABS: { key: DateFilter; label: string }[] = [
   { key: "today", label: "Today" },
 ];
 
-// Calendar-day steps for the daily results panel (Cambodia has no DST, so a
-// plain ±24h step on the ISO date string is correct)
-const shiftDay = (d: string, delta: number) =>
-  new Date(new Date(d + "T00:00:00Z").getTime() + delta * 86400000).toISOString().slice(0, 10);
-
 export default function OldCustomersPage() {
   const { t } = useLanguage();
 
@@ -196,14 +191,6 @@ export default function OldCustomersPage() {
   const [accountIdFilter, setAccountIdFilter] = useState<string[]>([]);
   const [showAccountIdFilterModal, setShowAccountIdFilterModal] = useState(false);
 
-  // Daily results panel — reads the activity log for one Cambodia day
-  const [dailyDate, setDailyDate] = useState<string>(() =>
-    new Date().toLocaleDateString("sv-SE", { timeZone: "Asia/Phnom_Penh" })
-  );
-  const [dailySummary, setDailySummary] = useState<{
-    date: string; contacted: number; returned: number; regular: number; blocked: number; spammed: number; byActor: Record<string, number>;
-  } | null>(null);
-
   // Rows just changed via inline edit: stay in place with their new values
   // until the next full reload, so the user can see and re-change them
   const [justChangedIds, setJustChangedIds] = useState<Set<string>>(new Set());
@@ -220,16 +207,6 @@ export default function OldCustomersPage() {
       })
       .catch(console.error);
   }, [teamFilter]);
-
-  // Daily results summary (activity log) for the selected day + team
-  useEffect(() => {
-    const params = new URLSearchParams({ date: dailyDate });
-    if (teamFilter !== "all") params.set("team", teamFilter);
-    fetch(`/api/admin/old-customers/daily?${params}`, { credentials: "include" })
-      .then((r) => r.json())
-      .then((d) => setDailySummary(d.error ? null : d))
-      .catch(console.error);
-  }, [dailyDate, teamFilter]);
 
   // Fetch current user info and set team filter based on role
   useEffect(() => {
@@ -1611,60 +1588,6 @@ export default function OldCustomersPage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
-
-      {/* Daily Results — from the activity history (one save = one log row) */}
-      <div className="bg-white rounded-2xl border border-[#EAEBF1] shadow-[0_1px_3px_rgba(15,20,40,0.05)] p-4">
-        <div className="flex items-center justify-between gap-2 mb-3">
-          <h3 className="text-[12px] font-bold uppercase tracking-wide text-[#8A8FA3]">លទ្ធផលតាមថ្ងៃ · Daily Results</h3>
-          <div className="flex items-center gap-1.5">
-            <button
-              onClick={() => setDailyDate(shiftDay(dailyDate, -1))}
-              className="px-2 py-1 rounded-lg bg-[#F5F6FA] hover:bg-[#EAEBF1] text-sm text-[#5A6072]"
-              aria-label="Previous day"
-            >
-              ◀
-            </button>
-            <span className="text-sm font-semibold text-[#3A3F4B] tabular-nums min-w-[92px] text-center">{dailyDate}</span>
-            <button
-              onClick={() => setDailyDate(shiftDay(dailyDate, 1))}
-              disabled={dailyDate >= new Date().toLocaleDateString("sv-SE", { timeZone: "Asia/Phnom_Penh" })}
-              className="px-2 py-1 rounded-lg bg-[#F5F6FA] hover:bg-[#EAEBF1] text-sm text-[#5A6072] disabled:opacity-40 disabled:hover:bg-[#F5F6FA]"
-              aria-label="Next day"
-            >
-              ▶
-            </button>
-          </div>
-        </div>
-        {dailySummary ? (
-          <div className="space-y-2">
-            <div className="flex flex-wrap gap-2">
-              {([
-                { label: "តាមទាន់", value: dailySummary.contacted, color: "#3B82F6" },
-                { label: "លេងវិញ", value: dailySummary.returned, color: "#8B5CF6" },
-                { label: "លេងធម្មតា", value: dailySummary.regular, color: "#0EA5E9" },
-                { label: "ប្លុក", value: dailySummary.blocked, color: "#EF4444" },
-                { label: "ស្ពាម", value: dailySummary.spammed, color: "#F59E0B" },
-              ] as const).map((chip) => (
-                <div
-                  key={chip.label}
-                  className="flex items-center gap-2 px-3 py-1.5 rounded-lg border"
-                  style={{ backgroundColor: chip.color + "10", borderColor: chip.color + "40" }}
-                >
-                  <span className="text-xs text-[#5A6072]">{chip.label}</span>
-                  <span className="text-sm font-bold tabular-nums" style={{ color: chip.color }}>{chip.value}</span>
-                </div>
-              ))}
-            </div>
-            {Object.keys(dailySummary.byActor || {}).length > 0 && (
-              <p className="text-xs text-[#8A8FA3]">
-                {Object.entries(dailySummary.byActor).map(([name, n]) => `${name} ${n}`).join(" · ")}
-              </p>
-            )}
-          </div>
-        ) : (
-          <p className="text-sm text-[#8A8FA3]">—</p>
-        )}
-      </div>
 
       {/* Action, Result & Type Stats Cards */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
