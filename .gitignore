@@ -58,3 +58,4 @@ tele/**/.env.local
 # (a 109MB swc binary in here once blocked the push to GitHub)
 tele/**/node_modules/
 tele/**/*.pyc
+.backups/
