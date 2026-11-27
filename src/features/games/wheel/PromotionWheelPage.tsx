@@ -45,7 +45,7 @@ export default function PromotionGamePage({
   const [spinType, setSpinType] = useState<string>("FIXED");
   const [targetSegment, setTargetSegment] = useState<number | undefined>(undefined);
   const [targetPrizeId, setTargetPrizeId] = useState<string | undefined>(undefined);
-  const [user, setUser] = useState<{ username?: string; firstName?: string } | null>(null);
+  const [user, setUser] = useState<{ id?: string; username?: string; firstName?: string } | null>(null);
   const [showPopup, setShowPopup] = useState(false);
   const [showConfetti, setShowConfetti] = useState(false);
   const [lastResult, setLastResult] = useState<{
@@ -63,7 +63,7 @@ export default function PromotionGamePage({
   const fetchRemaining = useCallback(() => {
     fetch(`/api/spin/remaining?promotion=${encodeURIComponent(slug || "")}`, { credentials: "include" })
       .then((res) => res.json())
-      .then((data) => { if (data?.error === "Not authenticated") { window.location.href = loginPath; }
+      .then((data) => { if (data?.error) { setRemainingSpins(0); return data; }
         return data; })
       .then((data) => {
         if (data.remaining !== undefined) {
@@ -102,18 +102,36 @@ export default function PromotionGamePage({
           setIsLoading(false);
           return;
         }
+        if (!data.user) {
+          // Members only: no session for this game's team → this game's login
+          window.location.href = loginPath;
+          return Promise.reject("require-login");
+        }
         setPromotion(data.promotion);
         setPrizes(data.promotion.prizes || []);
-        setUser(data.user || null);
+        setUser(data.user);
         setIsLoading(false);
         fetchRemaining();
       })
       .catch((e) => {
-        if (e !== "unauthenticated") setPageError("Failed to load promotion");
+        if (e !== "unauthenticated" && e !== "require-login") setPageError("Failed to load promotion");
         setIsLoading(false);
       });
 
   }, [slug, fetchRemaining]);
+
+  // Game-bound logout: ends THIS game's session and returns to this game's
+  // own login — other teams' games in the same browser stay signed in.
+  const handleLogout = useCallback(() => {
+    fetch("/api/auth/logout", {
+      method: "POST",
+      credentials: "include",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ userId: user?.id ?? null, team: promotion?.team ?? null }),
+    }).catch(() => {}).finally(() => {
+      window.location.href = loginPath;
+    });
+  }, [user?.id, promotion?.team, loginPath]);
 
   const handleSpin = useCallback(async () => {
     if (isSpinning || remainingSpins === 0 || prizes.length === 0) return;
@@ -195,7 +213,7 @@ export default function PromotionGamePage({
           <span className="text-5xl">🎰</span>
           <p className="mt-4 text-xl font-bold text-white">{pageError || "Promotion not found"}</p>
           <Link
-            href="/games"
+            href="/"
             className="mt-6 inline-block px-6 py-2.5 rounded-full text-sm font-bold text-slate-900 bg-gradient-to-r from-yellow-400 to-amber-500"
           >
             Back to games
@@ -308,12 +326,18 @@ export default function PromotionGamePage({
               </div>
             </div>
           </div>
-          <Link
-            href="/games"
-            className="ml-2 flex-shrink-0 px-3 sm:px-4 py-2 rounded-full bg-white/10 backdrop-blur-md border border-white/20 text-xs sm:text-sm font-semibold text-white hover:bg-white/20 transition-colors"
+          <button
+            onClick={handleLogout}
+            aria-label="Log out"
+            title="Log out"
+            className="flex-shrink-0 grid h-8 w-8 sm:h-9 sm:w-9 place-items-center rounded-full bg-white/10 backdrop-blur-md border border-white/20 text-white/80 hover:bg-white/20 hover:text-white transition-colors"
           >
-            ← Games
-          </Link>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="h-4 w-4">
+              <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+              <polyline points="16 17 21 12 16 7" />
+              <line x1="21" x2="9" y1="12" y2="12" />
+            </svg>
+          </button>
         </div>
       </header>
 

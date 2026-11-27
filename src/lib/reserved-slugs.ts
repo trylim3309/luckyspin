@@ -5,6 +5,8 @@ const RESERVED = new Set([
   // app routes
   "admin", "admin-login", "api", "login", "games", "spin", "promo", "telegram", "settings",
   "realtime", "auth", "prizes", "promotions",
+  // team shortcut URLs (/king88, /sky24, /b88 → team login or that team's game)
+  "king88", "sky24", "b88",
   // root-level pages & files
   "favicon.ico", "robots.txt", "sitemap.xml", "manifest.json", "logo.png", "login.png",
   // misc

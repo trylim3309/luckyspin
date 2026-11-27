@@ -23,12 +23,6 @@ const GAME_META: Record<string, { label: string; icon: string; gradient: string 
   PUZZLE: { label: "Puzzle", icon: "🧩", gradient: "linear-gradient(135deg, #065F46 0%, #34D399 100%)" },
 };
 
-const TEAM_DOT: Record<string, string> = {
-  KING88: "#FBBF24",
-  SKY24: "#38BDF8",
-  B88: "#34D399",
-};
-
 export default function GamesPage() {
   const [promotions, setPromotions] = useState<GamePromotion[]>([]);
   const [upcoming, setUpcoming] = useState<GamePromotion[]>([]);
@@ -104,13 +98,7 @@ export default function GamesPage() {
             </div>
             <div className="min-w-0 leading-tight">
               <span className="block text-xs font-bold truncate">{user?.username || "Player"}</span>
-              <span className="flex items-center gap-1.5 text-[10.5px] text-white/55">
-                <span
-                  className="inline-block h-1.5 w-1.5 rounded-full"
-                  style={{ background: TEAM_DOT[user?.team || ""] || "#A1A1AA" }}
-                />
-                {user?.team}
-              </span>
+              <span className="text-[10.5px] text-white/55">Member</span>
             </div>
           </div>
           <span
@@ -135,11 +123,7 @@ export default function GamesPage() {
             Lucky Games
           </h1>
           <p className="mx-auto mt-3 max-w-md text-sm text-white/55 sm:text-[15px]">
-            Exclusively for{" "}
-            <span className="font-semibold" style={{ color: TEAM_DOT[user?.team || ""] || "#A1A1AA" }}>
-              {user?.team}
-            </span>{" "}
-            members — win real rewards, instantly.
+            Exclusively for our members — win real rewards, instantly.
           </p>
         </section>
 
@@ -267,13 +251,13 @@ export default function GamesPage() {
             >
               <Dices className="h-9 w-9 text-amber-300/80" />
             </div>
-            <p className="mt-5 font-semibold text-white/75">No games running for {user?.team} right now</p>
+            <p className="mt-5 font-semibold text-white/75">No games running right now</p>
             <p className="mt-1.5 text-sm text-white/40">Check back soon — new promotions are on the way.</p>
           </div>
         )}
 
         <p className="mt-16 text-center text-[10.5px] tracking-wide text-white/25">
-          {user?.team ? `${user.team} · ` : ""}Lucky Games
+          Lucky Games
         </p>
       </main>
     </div>

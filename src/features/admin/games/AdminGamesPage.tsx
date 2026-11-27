@@ -166,6 +166,11 @@ export default function GamesAdminPage() {
       });
       const data = await res.json().catch(() => ({}));
       if (res.ok) {
+        if (editingGame && (editingGame.slug || "") !== (formData.slug.trim() || "")) {
+          const from = editingGame.slug ? `/${editingGame.slug}` : "(no URL)";
+          const to = data.promotion?.slug ? `/${data.promotion.slug}` : "(none)";
+          alert(`Game URL changed: ${from} → ${to}\n\nThe old link no longer works. Update anywhere it was shared.`);
+        }
         mutate();
         setIsDialogOpen(false);
       } else {

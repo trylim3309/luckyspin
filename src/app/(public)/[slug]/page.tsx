@@ -21,7 +21,9 @@ export default async function VanityGamePage({ params }: { params: Promise<{ slu
   const brand = TEAM_BRANDS[slug.toLowerCase()];
   if (brand) {
     const hasPlayerSession = Boolean((await cookies()).get(`spin_session_token_${slug.toLowerCase()}`)?.value);
-    redirect(hasPlayerSession ? "/games" : `/login/${brand.slug}`);
+    // Signed in to this team → land directly on its game (root routes the
+    // signed-in player to their team's live game); signed out → its login.
+    redirect(hasPlayerSession ? "/" : `/login/${brand.slug}`);
   }
 
   return <GameDispatcher slug={slug} />;

@@ -47,7 +47,7 @@ export default function SlotPromotionPage({
   const [remainingSpins, setRemainingSpins] = useState<number | null>(null);
   const [spinType, setSpinType] = useState<string>("FIXED");
   const [pending, setPending] = useState<PendingSpin | null>(null);
-  const [user, setUser] = useState<{ username?: string; firstName?: string } | null>(null);
+  const [user, setUser] = useState<{ id?: string; username?: string; firstName?: string } | null>(null);
   const [showPopup, setShowPopup] = useState(false);
   const [showConfetti, setShowConfetti] = useState(false);
   const [lastResult, setLastResult] = useState<{
@@ -65,7 +65,7 @@ export default function SlotPromotionPage({
   const fetchRemaining = useCallback(() => {
     fetch(`/api/spin/remaining?promotion=${encodeURIComponent(slug)}`, { credentials: "include" })
       .then((res) => res.json())
-      .then((data) => { if (data?.error === "Not authenticated") { window.location.href = loginPath; }
+      .then((data) => { if (data?.error) { setRemainingSpins(0); return data; }
         return data; })
       .then((data) => {
         if (data.remaining !== undefined) {
@@ -103,17 +103,35 @@ export default function SlotPromotionPage({
           setIsLoading(false);
           return;
         }
+        if (!data.user) {
+          // Members only: no session for this game's team → this game's login
+          window.location.href = loginPath;
+          return Promise.reject("require-login");
+        }
         setPromotion(data.promotion);
         setPrizes(data.promotion.prizes || []);
-        setUser(data.user || null);
+        setUser(data.user);
         setIsLoading(false);
         fetchRemaining();
       })
       .catch((e) => {
-        if (e !== "unauthenticated") setPageError("Failed to load promotion");
+        if (e !== "unauthenticated" && e !== "require-login") setPageError("Failed to load promotion");
         setIsLoading(false);
       });
   }, [slug, fetchRemaining, loginPath]);
+
+  // Game-bound logout: ends THIS game's session and returns to this game's
+  // own login — other teams' games in the same browser stay signed in.
+  const handleLogout = useCallback(() => {
+    fetch("/api/auth/logout", {
+      method: "POST",
+      credentials: "include",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ userId: user?.id ?? null, team: promotion?.team ?? null }),
+    }).catch(() => {}).finally(() => {
+      window.location.href = loginPath;
+    });
+  }, [user?.id, promotion?.team, loginPath]);
 
   const handleSpin = useCallback(async () => {
     if (isSpinning || remainingSpins === 0 || prizes.length === 0) return;
@@ -192,7 +210,7 @@ export default function SlotPromotionPage({
           <span className="text-5xl">🎰</span>
           <p className="mt-4 text-xl font-bold text-white">{pageError || "Promotion not found"}</p>
           <Link
-            href="/games"
+            href="/"
           className="mt-6 inline-block px-6 py-2.5 rounded-full text-sm font-bold text-slate-900 bg-gradient-to-r from-yellow-400 to-amber-500"
           >
             Back to games
@@ -232,13 +250,6 @@ export default function SlotPromotionPage({
       {/* Header — Games button left, player pill right */}
       <header className="relative z-50 py-2.5 px-3 sm:py-3 sm:px-4">
         <div className="mx-auto flex max-w-lg items-center justify-between gap-2">
-          <Link
-            href="/games"
-            className="group flex shrink-0 items-center gap-1.5 rounded-full border border-white/15 bg-white/10 px-3.5 sm:px-4 py-2 text-xs sm:text-sm font-semibold text-white backdrop-blur-md transition-all hover:gap-2.5 hover:bg-white/20"
-          >
-            <span className="transition-transform group-hover:-translate-x-0.5">←</span>
-            Games
-          </Link>
           <div className="flex min-w-0 items-center gap-2.5 rounded-full border border-white/20 bg-black/25 px-2 py-1.5 sm:px-3 sm:py-2 backdrop-blur-md">
             <div className="grid h-7 w-7 sm:h-8 sm:w-8 place-items-center rounded-full flex-shrink-0 text-xs sm:text-sm font-black text-white"
               style={{ background: "linear-gradient(135deg, #4D94FF, #0f5cec)", boxShadow: "0 2px 8px rgba(15,92,236,0.5)" }}>
@@ -256,6 +267,18 @@ export default function SlotPromotionPage({
               </span>
             </div>
           </div>
+          <button
+            onClick={handleLogout}
+            aria-label="Log out"
+            title="Log out"
+            className="flex-shrink-0 grid h-8 w-8 sm:h-9 sm:w-9 place-items-center rounded-full bg-white/10 border border-white/20 text-white/80 hover:bg-white/20 hover:text-white transition-colors"
+          >
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="h-4 w-4">
+              <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+              <polyline points="16 17 21 12 16 7" />
+              <line x1="21" x2="9" y1="12" y2="12" />
+            </svg>
+          </button>
         </div>
       </header>
 

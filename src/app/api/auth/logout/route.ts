@@ -1,25 +1,32 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { clearPlayerSessionCookies } from "@/lib/player-session";
+import { clearPlayerSessionCookies, clearTeamSessionCookies, playerIdCookie, sessionTokenCookie, PLAYER_TEAMS } from "@/lib/player-session";
 
 export async function POST(request: NextRequest) {
+  const { userId, team } = await request.json().catch(() => ({}) as { userId?: string; team?: string });
+
   const response = NextResponse.json({ success: true });
 
-  // Always clear admin_session cookie on logout
-  response.cookies.set("admin_session", "", {
-    httpOnly: true,
-    secure: process.env.NODE_ENV === "production",
-    sameSite: "lax",
-    maxAge: 0,
-    path: "/",
-  });
-
-  // Sign out of EVERY team session (legacy pair included)
-  clearPlayerSessionCookies(response);
+  if (team && (PLAYER_TEAMS as readonly string[]).includes(team)) {
+    // Game-bound logout: clear ONLY this game's team session — other teams'
+    // games in the same browser stay signed in. The legacy scratch pair goes
+    // too (it would otherwise resurrect the logged-out team's session).
+    response.cookies.set(playerIdCookie(team), "", {
+      httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "lax", maxAge: 0, path: "/",
+    });
+    response.cookies.set(sessionTokenCookie(team), "", {
+      httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "lax", maxAge: 0, path: "/",
+    });
+    clearTeamSessionCookies(response);
+  } else {
+    // Global logout (admin / generic): clear every team session
+    response.cookies.set("admin_session", "", {
+      httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "lax", maxAge: 0, path: "/",
+    });
+    clearPlayerSessionCookies(response);
+  }
 
   try {
-    const { userId } = await request.json().catch(() => ({}));
-
     if (userId) {
       // Verify user exists and update online status
       const user = await prisma.user
@@ -46,11 +53,7 @@ export async function POST(request: NextRequest) {
 export async function GET(request: NextRequest) {
   const response = NextResponse.redirect(new URL("/", request.url));
   response.cookies.set("admin_session", "", {
-    httpOnly: true,
-    secure: process.env.NODE_ENV === "production",
-    sameSite: "lax",
-    maxAge: 0,
-    path: "/",
+    httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "lax", maxAge: 0, path: "/",
   });
   clearPlayerSessionCookies(response);
   return response;

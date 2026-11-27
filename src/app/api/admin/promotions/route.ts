@@ -147,8 +147,12 @@ export async function POST(req: NextRequest) {
 }
 
 // Player-facing URL identifiers must be unique and URL-safe
+function normalizeSlug(raw: string): string {
+  return raw.trim().toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+}
+
 async function uniqueSlug(raw: string): Promise<string> {
-  const base = raw.trim().toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "") || "game";
+  const base = normalizeSlug(raw) || "game";
   let slug = base;
   for (let i = 0; i < 10; i++) {
     const clash = await prisma.promotion.findUnique({ where: { slug }, select: { id: true } });
@@ -181,10 +185,21 @@ export async function PUT(req: NextRequest) {
     if (body.type !== undefined) updateData.type = body.type;
     if (body.discount !== undefined) updateData.discount = body.discount;
     if (body.gameType !== undefined) updateData.gameType = body.gameType || null;
-    if (body.gameType)
-      updateData.slug = body.slug ? body.slug : undefined; // keep existing slug unless provided
-    if (body.gameType && body.slug && isReservedSlug(body.slug)) {
-      return NextResponse.json({ error: "That URL is reserved by the app — pick a different name" }, { status: 400 });
+    if (body.gameType && body.slug) {
+      // Game URL change: normalize, refuse app-reserved names, and refuse
+      // slugs already owned by another promotion (clean 400, not a raw
+      // Prisma unique-constraint 500)
+      const slug = normalizeSlug(body.slug);
+      if (!slug) updateData.slug = undefined;
+      else if (isReservedSlug(slug)) {
+        return NextResponse.json({ error: "That URL is reserved by the app — pick a different name" }, { status: 400 });
+      } else {
+        const clash = await prisma.promotion.findUnique({ where: { slug }, select: { id: true, title: true } });
+        if (clash && clash.id !== body.id) {
+          return NextResponse.json({ error: `/${slug} is already used by "${clash.title}" — pick a different URL` }, { status: 400 });
+        }
+        updateData.slug = slug;
+      }
     }
     if (body.spinConditionId !== undefined) updateData.spinConditionId = body.spinConditionId || null;
     if (body.team !== undefined) updateData.team = body.team;

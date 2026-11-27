@@ -133,3 +133,22 @@ export function clearPlayerSessionCookies(response: NextResponse): void {
     response.cookies.set(name, "", { httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "lax", maxAge: 0, path: "/" });
   }
 }
+
+const CLEAR_OPTS = {
+  httpOnly: true,
+  secure: process.env.NODE_ENV === "production",
+  sameSite: "lax" as const,
+  maxAge: 0,
+  path: "/",
+};
+
+/** Log out of ONE team's session only: other teams' games in the same
+ *  browser keep the player signed in. The legacy pair is ALWAYS cleared —
+ *  it is a "last login wins" scratch pair, so leaving it after a scoped
+ *  logout would resurrect a stale session for the logged-out team. */
+export function clearTeamSessionCookies(
+  response: NextResponse,
+): void {
+  response.cookies.set(LEGACY_ID, "", CLEAR_OPTS);
+  response.cookies.set(LEGACY_TOKEN, "", CLEAR_OPTS);
+}
