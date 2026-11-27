@@ -82,6 +82,9 @@ export const GENERIC_BRAND: TeamBrand = {
   name: "Lucky Spin",
   team: "KING88",
   tagline: "LUCKY SPIN LOGIN",
+  // Generic /login is the Lucky Spin wheel game's front door, so it wears the
+  // wheel design system — not king88's slot theme inherited by the spread.
+  theme: "wheel",
 };
 
 export function resolveTeamBrand(slug: string): TeamBrand | null {
