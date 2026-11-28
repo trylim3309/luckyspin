@@ -223,6 +223,8 @@ export default function NewCustomersPage() {
   }, []);
 
   // Fetch agents list for filter (filtered by team if selected)
+  // Uses the dedicated agent-picker endpoint — /api/admin/admin-users is the
+  // admin-account manage list (settings permission) and 403s for managers.
   useEffect(() => {
     if (!isAdmin) return;
     // When teamFilter is "all", only show agents from user's teams
@@ -230,13 +232,13 @@ export default function NewCustomersPage() {
       // Fetch agents for each of user's teams
       Promise.all(
         currentAgent.teams.map((t) =>
-          fetch(`/api/admin/admin-users?team=${t}&isActive=true`, { credentials: "include" }).then((r) => r.json())
+          fetch(`/api/admin/agents?team=${t}`, { credentials: "include" }).then((r) => r.json())
         )
       ).then((results) => {
         const allAgents: any[] = [];
         results.forEach((data) => {
-          if (data.users) {
-            data.users.forEach((u: any) => {
+          if (data.agents) {
+            data.agents.forEach((u: any) => {
               if (!allAgents.find((a) => a.id === u.id)) {
                 allAgents.push({ id: u.id, name: u.name, fullName: u.fullName });
               }
@@ -246,12 +248,12 @@ export default function NewCustomersPage() {
         setAgents(allAgents);
       }).catch(console.error);
     } else {
-      const url = teamFilter !== "all" ? `/api/admin/admin-users?team=${teamFilter}&isActive=true` : "/api/admin/admin-users?isActive=true";
+      const url = teamFilter !== "all" ? `/api/admin/agents?team=${teamFilter}` : "/api/admin/agents";
       fetch(url, { credentials: "include" })
         .then((r) => r.json())
         .then((data) => {
-          if (data.users) {
-            setAgents(data.users.map((u: any) => ({ id: u.id, name: u.name, fullName: u.fullName })));
+          if (data.agents) {
+            setAgents(data.agents.map((u: any) => ({ id: u.id, name: u.name, fullName: u.fullName })));
           }
         })
         .catch(console.error);
