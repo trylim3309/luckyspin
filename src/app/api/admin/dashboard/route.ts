@@ -94,7 +94,7 @@ export async function GET(req: NextRequest) {
     }
     const teamAgents = await prisma.adminUser.findMany({
       where: teamAgentsWhere,
-      select: { id: true, name: true, fullName: true, role: true, teams: true, photoUrl: true },
+      select: { id: true, name: true, fullName: true, role: true, teams: true, photoUrl: true, isActive: true },
     });
 
     const teamAgentIds = teamAgents.map(a => a.id);
@@ -234,11 +234,13 @@ export async function GET(req: NextRequest) {
 
     const lastMonthAgentCustomerStats = attachRankPrizes(rankedAgents(lastMonthAgentStats));
 
-    // Today and Yesterday tabs list EVERY agent of the viewer's scope —
+    // Today and Yesterday tabs list EVERY ACTIVE agent of the viewer's scope —
     // agents without results that day appear with 0 (user request
-    // 2026-11-28). Other tabs keep showing only agents with results.
+    // 2026-11-28; active-only added the same day). Inactive accounts are
+    // excluded. Other tabs keep showing only agents with results.
     const zeroFilledAgents = (stats: { agentId: string | null; _count: number }[]) =>
       teamAgents
+        .filter(a => a.isActive !== false)
         .map(a => {
           const stat = stats.find(s => s.agentId === a.id);
           return {
