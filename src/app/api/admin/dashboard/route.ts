@@ -234,9 +234,28 @@ export async function GET(req: NextRequest) {
 
     const lastMonthAgentCustomerStats = attachRankPrizes(rankedAgents(lastMonthAgentStats));
 
-    const todayAgentCustomerStats = attachRankPrizes(rankedAgents(todayAgentStats));
+    // Today and Yesterday tabs list EVERY agent of the viewer's scope —
+    // agents without results that day appear with 0 (user request
+    // 2026-11-28). Other tabs keep showing only agents with results.
+    const zeroFilledAgents = (stats: { agentId: string | null; _count: number }[]) =>
+      teamAgents
+        .map(a => {
+          const stat = stats.find(s => s.agentId === a.id);
+          return {
+            id: a.id,
+            name: a.fullName || a.name || "Unknown",
+            role: a.role,
+            teams: a.teams,
+            photoUrl: a.photoUrl || null,
+            totalCustomers: stat?._count || 0,
+            rankPrize: "" as string,
+          };
+        })
+        .sort((a, b) => b.totalCustomers - a.totalCustomers);
 
-    const yesterdayAgentCustomerStats = attachRankPrizes(rankedAgents(yesterdayAgentStats));
+    const todayAgentCustomerStats = attachRankPrizes(zeroFilledAgents(todayAgentStats));
+
+    const yesterdayAgentCustomerStats = attachRankPrizes(zeroFilledAgents(yesterdayAgentStats));
 
     // All-time totals as a lookup for the Today tab (agentId → lifetime count)
     const agentAllTime: Record<string, number> = {};
