@@ -234,13 +234,14 @@ export async function GET(req: NextRequest) {
 
     const lastMonthAgentCustomerStats = attachRankPrizes(rankedAgents(lastMonthAgentStats));
 
-    // Today and Yesterday tabs list EVERY ACTIVE agent of the viewer's scope —
-    // agents without results that day appear with 0 (user request
+    // Today and Yesterday tabs list EVERY ACTIVE SALES agent of the viewer's
+    // scope — agents without results that day appear with 0 (user request
     // 2026-11-28; active-only added the same day). Inactive accounts are
-    // excluded. Other tabs keep showing only agents with results.
+    // excluded, and ADMIN/SUPER_ADMIN accounts never appear on a sales agent
+    // leaderboard. Other tabs keep showing only agents with results.
     const zeroFilledAgents = (stats: { agentId: string | null; _count: number }[]) =>
       teamAgents
-        .filter(a => a.isActive !== false)
+        .filter(a => a.isActive !== false && !["ADMIN", "SUPER_ADMIN"].includes(a.role || ""))
         .map(a => {
           const stat = stats.find(s => s.agentId === a.id);
           return {
