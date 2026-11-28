@@ -781,7 +781,10 @@ export default function OldCustomersPage() {
         const invalidNote = (data.invalidRows || []).length > 0
           ? `\nRows with no readable date: ${data.invalidRows.join(", ")}`
           : "";
-        alert(`Last Play updated: ${data.updated}\nAlready correct: ${data.unchanged}${missingNote}${invalidNote}`);
+        const resultNote = data.updated > 0
+          ? `\nលេងធម្មតា: ${data.regular || 0} · លេងវិញ: ${data.returned || 0}`
+          : "";
+        alert(`Last Play updated: ${data.updated}\nAlready correct: ${data.unchanged}${resultNote}${missingNote}${invalidNote}`);
         setShowLastPlayModal(false);
         fetchData();
       } else {
@@ -1309,7 +1312,15 @@ export default function OldCustomersPage() {
               <Button
                 onClick={() => setShowLastPlayModal(true)}
                 disabled={isLastPlayUploading}
-                className="rounded-xl text-white font-semibold shadow-[0_6px_18px_rgba(99,102,241,0.25)] hover:shadow-[0_8px_22px_rgba(99,102,241,0.35)] hover:opacity-95 transition-all bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700"
+                className="rounded-xl text-white font-semibold hover:opacity-95 transition-all"
+                // Inline style (not Tailwind gradient classes): this button must
+                // never lose its color to a CSS purge, a stale cached chunk, or
+                // Safari-family rejections of Tailwind v4's `in oklab` gradient
+                // syntax — plain sRGB hex can't fail any of those ways.
+                style={{
+                  backgroundImage: "linear-gradient(90deg, #2563EB, #4F46E5)",
+                  boxShadow: "0 6px 18px rgba(99,102,241,0.25)",
+                }}
               >
                 <Calendar className="w-4 h-4 mr-2" />
                 {isLastPlayUploading ? "Updating..." : "Last Play"}
@@ -1449,7 +1460,8 @@ export default function OldCustomersPage() {
           <div className="space-y-4">
             <p className="text-sm text-gray-600">
               Upload a file with an <b>Account ID</b> column and a <b>Last Play</b> date column.
-              Matching customers get their Last Play date updated, and Priority is recalculated automatically.
+              Matching customers get their Last Play date updated, Priority is recalculated automatically,
+              and the result follows the date: played &lt;3 days ago → លេងធម្មតា, 3 or more days → លេងវិញ.
             </p>
             <div>
               <label className="block text-sm font-medium mb-2">Select File</label>

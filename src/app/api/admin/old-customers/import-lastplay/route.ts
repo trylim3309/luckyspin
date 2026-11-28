@@ -6,8 +6,11 @@ import * as XLSX from "xlsx";
 // Bulk update of OldCustomer lastPlayDate from an uploaded file (admin).
 // One column in the sheet must contain the Account ID, one the Last Play
 // date. Everything else in the row is ignored. Priority is recomputed by the
-// same single rule as inline edits (src/lib/priority.ts), and each changed
-// row is logged to the activity history so the daily view counts it.
+// same single rule as inline edits (src/lib/priority.ts) and the result is
+// derived from the same date (user rule):
+//   stopped playing < 3 days  -> លេងធម្មតា (REGULAR_PLAYER)
+//   stopped playing >= 3 days -> លេងវិញ (RETURNED_PLAYER)
+// Every changed row is logged to the activity history.
 //
 // Accepted date formats: real Excel date cells, plain strings "YYYY-MM-DD",
 // "DD/MM/YYYY". Excel serial numbers (e.g. 45123) are converted too.
@@ -44,6 +47,13 @@ function parseDateCell(value: unknown): Date | null {
   }
   const fallback = new Date(s);
   return Number.isNaN(fallback.getTime()) ? null : new Date(Date.UTC(fallback.getFullYear(), fallback.getMonth(), fallback.getDate(), 12));
+}
+
+// Result follows the uploaded Last Play date (user rule 2026-11-28):
+// played <3 days ago = លេងធម្មតា (regular), <3-day streak broken = លេងវិញ (returned)
+function resultForPlayDate(date: Date): "REGULAR_PLAYER" | "RETURNED_PLAYER" {
+  const daysSince = Math.floor((Date.now() - date.getTime()) / (1000 * 60 * 60 * 24));
+  return daysSince < 3 ? "REGULAR_PLAYER" : "RETURNED_PLAYER";
 }
 
 export async function POST(req: NextRequest) {
@@ -131,6 +141,7 @@ export async function POST(req: NextRequest) {
 
     const actor = session.fullName || session.name || "admin";
     let updated = 0;
+    const results = { regular: 0, returned: 0 };
     // Chunked transactions keep memory/sizes sane for big sheets
     const chunk = 200;
     for (let i = 0; i < toUpdate.length; i += chunk) {
@@ -139,29 +150,38 @@ export async function POST(req: NextRequest) {
         ...slice.map((u) =>
           prisma.oldCustomer.update({
             where: { id: u.id },
-            data: { lastPlayDate: u.date, priority: computePriority(u.date) },
+            data: {
+              lastPlayDate: u.date,
+              priority: computePriority(u.date),
+              result: resultForPlayDate(u.date),
+            },
           })
         ),
         prisma.oldCustomerActivity.createMany({
           data: slice.map((u) => {
             // Snapshot is already known (found above) — reuse the fetched row
             const row = existing.find((c) => c.id === u.id)!;
+            const result = resultForPlayDate(u.date);
             return {
               customerId: u.id,
               accountId: row.accountId,
               customerName: row.name,
               team: row.team,
               actor,
-              changed: "lastPlayDate,priority",
+              changed: "lastPlayDate,result,priority",
               callStatus: row.callStatus,
               action: row.action,
-              result: row.result,
+              result,
               priority: computePriority(u.date),
               remarks: row.remarks,
             };
           }),
         }),
       ]);
+      for (const u of slice) {
+        if (resultForPlayDate(u.date) === "REGULAR_PLAYER") results.regular++;
+        else results.returned++;
+      }
       updated += slice.length;
     }
 
@@ -169,6 +189,8 @@ export async function POST(req: NextRequest) {
       matched: wanted.size,
       updated,
       unchanged: unchanged.count,
+      regular: results.regular,
+      returned: results.returned,
       notFoundCount: notFound.length,
       notFound: notFound.slice(0, 30),
       invalidRows: invalidRows.slice(0, 10),
