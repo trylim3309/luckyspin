@@ -781,10 +781,13 @@ export default function OldCustomersPage() {
         const invalidNote = (data.invalidRows || []).length > 0
           ? `\nRows with no readable date: ${data.invalidRows.join(", ")}`
           : "";
+        const olderNote = data.skippedOlderCount > 0
+          ? `\nSkipped (file date older than recorded): ${data.skippedOlderCount}${(data.skippedOlder || []).length ? `\n${(data.skippedOlder || []).join(", ")}` : ""}`
+          : "";
         const resultNote = data.updated > 0
           ? `\nលេងធម្មតា: ${data.regular || 0} · លេងវិញ: ${data.returned || 0}`
           : "";
-        alert(`Last Play updated: ${data.updated}\nAlready correct: ${data.unchanged}${resultNote}${missingNote}${invalidNote}`);
+        alert(`Last Play updated: ${data.updated}\nAlready correct: ${data.unchanged}${resultNote}${olderNote}${missingNote}${invalidNote}`);
         setShowLastPlayModal(false);
         fetchData();
       } else {
@@ -1460,8 +1463,9 @@ export default function OldCustomersPage() {
           <div className="space-y-4">
             <p className="text-sm text-gray-600">
               Upload a file with an <b>Account ID</b> column and a <b>Last Play</b> date column.
-              Matching customers get their Last Play date updated, Priority is recalculated automatically,
-              and the result follows the date: played &lt;3 days ago → លេងធម្មតា, 3 or more days → លេងវិញ.
+              Date, result and priority are set together: the result comes from the gap since the previous
+              play — <b>under 3 days → លេងធម្មតា</b>, <b>3 or more → លេងវិញ</b> (no previous date → លេងវិញ).
+              Rows whose file date is older than the recorded one are skipped for safety.
             </p>
             <div>
               <label className="block text-sm font-medium mb-2">Select File</label>

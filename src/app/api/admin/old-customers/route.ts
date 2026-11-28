@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { Prisma } from "@prisma/client";
-import { computePriority } from "@/lib/priority";
+import { computePriority, resultForPlayDate } from "@/lib/priority";
 
 // Helper: get admin session from cookie
 function getAdminSession(req: NextRequest) {
@@ -438,6 +438,15 @@ export async function PUT(req: NextRequest) {
       return NextResponse.json({ error: "Customer ID required" }, { status: 400 });
     }
 
+    // Needed for the stop-gap result rule (previous last play date)
+    const existing = await prisma.oldCustomer.findUnique({
+      where: { id: body.id },
+      select: { id: true, lastPlayDate: true },
+    });
+    if (!existing) {
+      return NextResponse.json({ error: "Customer not found" }, { status: 404 });
+    }
+
     const updateData: Record<string, unknown> = {};
     const allowed = ["accountId", "name", "phone", "callStatus", "telegramId", "action", "lastPlayDate", "result", "followUpDate", "type", "priority", "remarks", "team"];
     for (const field of allowed) {
@@ -454,11 +463,20 @@ export async function PUT(req: NextRequest) {
       updateData.telegramId = null;
     }
 
-    // Auto-update priority — one server-side rule (see computePriority).
-    // Triggered only by these edits; a direct priority edit is manual and is
-    // passed through untouched (manual editing stays supported).
+    // Auto-rules — one server-side source (src/lib/priority.ts). Triggered
+    // only by these edits; direct priority/result edits stay manual.
     if ("lastPlayDate" in updateData) {
       updateData.priority = computePriority(updateData.lastPlayDate);
+      // Stop-gap rule: setting a play date implies a result. Gap = previous
+      // play -> new play (see resultForPlayDate). No previous date on record
+      // -> old customer coming back -> លេងវិញ. If the agent explicitly picks a
+      // result in the same save, that choice wins. Clearing the date never
+      // touches the result.
+      if (updateData.lastPlayDate && !(body.result === "REGULAR_PLAYER" || body.result === "RETURNED_PLAYER")) {
+        updateData.result = existing.lastPlayDate
+          ? resultForPlayDate(updateData.lastPlayDate as Date, new Date(existing.lastPlayDate))
+          : "RETURNED_PLAYER";
+      }
     } else if (updateData.result === "REGULAR_PLAYER" || updateData.result === "RETURNED_PLAYER") {
       // Marking someone as playing without a date implies a play today
       updateData.lastPlayDate = new Date();

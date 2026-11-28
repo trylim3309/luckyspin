@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { computePriority } from "@/lib/priority";
+import { computePriority, resultForPlayDate } from "@/lib/priority";
 import * as XLSX from "xlsx";
 
 // Bulk update of OldCustomer lastPlayDate from an uploaded file (admin).
@@ -49,12 +49,8 @@ function parseDateCell(value: unknown): Date | null {
   return Number.isNaN(fallback.getTime()) ? null : new Date(Date.UTC(fallback.getFullYear(), fallback.getMonth(), fallback.getDate(), 12));
 }
 
-// Result follows the uploaded Last Play date (user rule 2026-11-28):
-// played <3 days ago = លេងធម្មតា (regular), <3-day streak broken = លេងវិញ (returned)
-function resultForPlayDate(date: Date): "REGULAR_PLAYER" | "RETURNED_PLAYER" {
-  const daysSince = Math.floor((Date.now() - date.getTime()) / (1000 * 60 * 60 * 24));
-  return daysSince < 3 ? "REGULAR_PLAYER" : "RETURNED_PLAYER";
-}
+// Result from the stop-gap rule: days between the previous last play and
+// this one (src/lib/priority.ts). <3 days = លេងធម្មតា, >=3 days = លេងវិញ.
 
 export async function POST(req: NextRequest) {
   try {
@@ -121,9 +117,10 @@ export async function POST(req: NextRequest) {
     });
     const byAccount = new Map(existing.map((c) => [c.accountId?.toUpperCase().trim(), c]));
 
-    const toUpdate: { id: string; date: Date }[] = [];
+    const toUpdate: { id: string; date: Date; result: "REGULAR_PLAYER" | "RETURNED_PLAYER" }[] = [];
     const notFound: string[] = [];
     const unchanged = { count: 0 };
+    const skippedOlder: string[] = [];
 
     for (const [acct, date] of wanted) {
       const customer = byAccount.get(acct);
@@ -136,7 +133,22 @@ export async function POST(req: NextRequest) {
         unchanged.count++;
         continue;
       }
-      toUpdate.push({ id: customer.id, date });
+      const oldDate = customer.lastPlayDate ? new Date(customer.lastPlayDate) : null;
+      if (oldDate && date.getTime() < oldDate.getTime()) {
+        // Sheet date older than what's already recorded — likely a stale
+        // row; skip rather than downgrade the customer's last play info
+        skippedOlder.push(acct);
+        continue;
+      }
+      // Result from the stop-gap rule: days between the previous play and
+      // this play. No previous date on record -> old customer coming back -> លេងវិញ.
+      let result: "REGULAR_PLAYER" | "RETURNED_PLAYER";
+      if (!oldDate) {
+        result = "RETURNED_PLAYER";
+      } else {
+        result = resultForPlayDate(date, oldDate);
+      }
+      toUpdate.push({ id: customer.id, date, result });
     }
 
     const actor = session.fullName || session.name || "admin";
@@ -153,7 +165,7 @@ export async function POST(req: NextRequest) {
             data: {
               lastPlayDate: u.date,
               priority: computePriority(u.date),
-              result: resultForPlayDate(u.date),
+              result: u.result,
             },
           })
         ),
@@ -161,7 +173,6 @@ export async function POST(req: NextRequest) {
           data: slice.map((u) => {
             // Snapshot is already known (found above) — reuse the fetched row
             const row = existing.find((c) => c.id === u.id)!;
-            const result = resultForPlayDate(u.date);
             return {
               customerId: u.id,
               accountId: row.accountId,
@@ -171,7 +182,7 @@ export async function POST(req: NextRequest) {
               changed: "lastPlayDate,result,priority",
               callStatus: row.callStatus,
               action: row.action,
-              result,
+              result: u.result,
               priority: computePriority(u.date),
               remarks: row.remarks,
             };
@@ -179,7 +190,7 @@ export async function POST(req: NextRequest) {
         }),
       ]);
       for (const u of slice) {
-        if (resultForPlayDate(u.date) === "REGULAR_PLAYER") results.regular++;
+        if (u.result === "REGULAR_PLAYER") results.regular++;
         else results.returned++;
       }
       updated += slice.length;
@@ -191,6 +202,8 @@ export async function POST(req: NextRequest) {
       unchanged: unchanged.count,
       regular: results.regular,
       returned: results.returned,
+      skippedOlderCount: skippedOlder.length,
+      skippedOlder: skippedOlder.slice(0, 10),
       notFoundCount: notFound.length,
       notFound: notFound.slice(0, 30),
       invalidRows: invalidRows.slice(0, 10),
