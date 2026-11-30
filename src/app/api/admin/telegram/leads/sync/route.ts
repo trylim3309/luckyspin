@@ -110,9 +110,15 @@ async function loginToMdm(apiUrl: string): Promise<string> {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ username: user, password: pass }),
   });
-  const data = await res.json().catch(() => ({}));
+  const bodyText = (await res.text().catch(() => "")).slice(0, 160);
+  let data: { token?: { access_token?: string }; access_token?: string } = {};
+  try {
+    data = JSON.parse(bodyText);
+  } catch {
+    data = {};
+  }
   const token = data?.token?.access_token || data?.access_token;
-  if (!res.ok || !token) throw new Error("MDM_LOGIN_FAILED");
+  if (!res.ok || !token) throw new Error(`MDM_LOGIN_FAILED status=${res.status} body=${bodyText}`);
   return token as string;
 }
 
