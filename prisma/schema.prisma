@@ -335,15 +335,31 @@ model TelegramContact {
 
 // Imported legacy CRM leads (tele system was removed 2026-11-19).
 model TelegramLead {
-  id             String   @id @default(cuid())
-  telegramUserId String   @unique
-  firstName      String?
-  lastName       String?
-  username       String?
-  phone          String?
-  status         String   @default("new")
-  createdAt      DateTime @default(now())
-  updatedAt      DateTime @updatedAt
+  id                    String    @id @default(cuid())
+  telegramUserId        String    @unique
+  firstName             String?
+  lastName              String?
+  username              String?
+  phone                 String?
+  status                String    @default("new")
+  // Synced from the MDM (tele_crm) leads page — see sync route. Statuses,
+  // tags and groups are plain strings synced at pull time; notes are local.
+  accessHash            String?
+  mdmId                 String?
+  hasPhone              Boolean   @default(false)
+  leadScore             Int       @default(0)
+  lastActive            String?
+  telegramContactStatus String?
+  companyGroupStatus    String?
+  sourceGroups          String?
+  tags                  String?
+  notes                 String?
+  syncedAt              DateTime?
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+
+  @@index([status])
+  @@index([leadScore])
 }
 
 enum CallStatus {

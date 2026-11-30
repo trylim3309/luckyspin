@@ -1,8 +1,10 @@
 "use client";
 
-import { useState, useEffect, useCallback, useMemo } from "react";
-import { Spreadsheet, Column } from "@/features/admin/Spreadsheet";
-import { Users, RefreshCw } from "lucide-react";
+import { useState, useEffect, useCallback } from "react";
+import { useRouter } from "next/navigation";
+import { Users, RefreshCw, Download, ChevronLeft, ChevronRight } from "lucide-react";
+import { openTelegram } from "@/lib/telegram-link";
+import { LeadAvatar } from "@/features/admin/telegram/LeadAvatar";
 
 interface TelegramLead {
   id: string;
@@ -12,272 +14,350 @@ interface TelegramLead {
   username: string | null;
   phone: string | null;
   status: string;
+  leadScore: number;
+  lastActive: string | null;
+  telegramContactStatus: string | null;
+  companyGroupStatus: string | null;
+  sourceGroups: string | null;
+  tags: string | null;
   createdAt: string;
   updatedAt: string;
+  syncedAt: string | null;
 }
 
 const LEAD_STATUSES = [
-  { key: "new", label: "New", color: "#3B82F6", soft: "rgba(59,130,246,0.08)", text: "#1D4ED8" },
-  { key: "contacted", label: "Contacted", color: "#F97316", soft: "rgba(249,115,22,0.08)", text: "#C2410C" },
-  { key: "interested", label: "Interested", color: "#F59E0B", soft: "rgba(245,158,11,0.08)", text: "#B45309" },
-  { key: "follow_up", label: "Follow Up", color: "#8B5CF6", soft: "rgba(139,92,246,0.08)", text: "#6D28D9" },
-  { key: "customer", label: "Customer", color: "#10B981", soft: "rgba(16,185,129,0.08)", text: "#047857" },
-  { key: "not_interested", label: "Not Interested", color: "#6B7280", soft: "rgba(107,114,128,0.08)", text: "#4B5563" },
-  { key: "blocked", label: "Blocked", color: "#EF4444", soft: "rgba(239,68,68,0.08)", text: "#B91C1C" },
-  { key: "archived", label: "Archived", color: "#9CA3AF", soft: "rgba(156,163,175,0.08)", text: "#6B7280" },
+  { key: "new", label: "New", color: "#3B82F6", text: "#1D4ED8" },
+  { key: "contacted", label: "Contacted", color: "#F97316", text: "#C2410C" },
+  { key: "interested", label: "Interested", color: "#F59E0B", text: "#B45309" },
+  { key: "follow_up", label: "Follow Up", color: "#8B5CF6", text: "#6D28D9" },
+  { key: "customer", label: "Customer", color: "#10B981", text: "#047857" },
+  { key: "not_interested", label: "Not Interested", color: "#6B7280", text: "#4B5563" },
+  { key: "blocked", label: "Blocked", color: "#EF4444", text: "#B91C1C" },
+  { key: "archived", label: "Archived", color: "#9CA3AF", text: "#6B7280" },
 ] as const;
 
 const STATUS_META: Record<string, (typeof LEAD_STATUSES)[number]> = Object.fromEntries(
   LEAD_STATUSES.map((s) => [s.key, s])
 );
 
-const displayStatus = (s: string) =>
-  LEAD_STATUSES.find((x) => x.key === s)?.label ?? s;
+const STATUS_PILL = (status: string) => {
+  const meta = STATUS_META[String(status ?? "")];
+  if (!meta) return <span className="text-[12px] text-[#A0A0B2]">{String(status ?? "")}</span>;
+  return (
+    <span
+      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold w-fit"
+      style={{ background: meta.color + "14", color: meta.text }}
+    >
+      <span className="w-1.5 h-1.5 rounded-full flex-shrink-0" style={{ background: meta.color }} />
+      {meta.label}
+    </span>
+  );
+};
+
+const LAST_ACTIVE_OPTIONS = [
+  { key: "all", label: "All Activity" },
+  { key: "online", label: "Online" },
+  { key: "recently", label: "Recently" },
+  { key: "last_week", label: "Last Week" },
+  { key: "last_month", label: "Last Month" },
+  { key: "long_ago", label: "Long Ago" },
+  { key: "hidden", label: "Hidden" },
+];
+
+
+// Presence chips: Telegram's own presence buckets, with the colors the
+// status system already speaks (online = green, recently = teal, …)
+const PRESENCE_STYLES: Record<string, { label: string; bg: string; text: string } | undefined> = {
+  online: { label: "Online", bg: "#ECFDF5", text: "#059669" },
+  recently: { label: "Recently", bg: "#ECFEFF", text: "#0E7490" },
+  last_week: { label: "Last Week", bg: "#EFF6FF", text: "#2563EB" },
+  last_month: { label: "Last Month", bg: "#FEF3C7", text: "#B45309" },
+  long_ago: { label: "Long Ago", bg: "#F3F4F6", text: "#6B7280" },
+  hidden: { label: "Hidden", bg: "#FEF2F2", text: "#DC2626" },
+};
+
+const PRESENCE_PILL = (value: string | null | undefined) => {
+  const key = String(value ?? "").trim().toLowerCase().replace(/ /g, "_");
+  const meta = PRESENCE_STYLES[key];
+  if (!meta) {
+    return <span className="text-[12px] text-[#A0A0B2]">—</span>;
+  }
+  return (
+    <span
+      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11.5px] font-semibold w-fit whitespace-nowrap"
+      style={{ background: meta.bg, color: meta.text }}
+    >
+      <span className="w-1.5 h-1.5 rounded-full flex-shrink-0" style={{ background: meta.text }} />
+      {meta.label}
+    </span>
+  );
+};
 
 export default function TelegramLeadsPage() {
+  const router = useRouter();
   const [leads, setLeads] = useState<TelegramLead[]>([]);
   const [isLoading, setIsLoading] = useState(true);
-  const [searchQuery, setSearchQuery] = useState("");
-  const [statusFilter, setStatusFilter] = useState<string>("all");
+  const [isSyncing, setIsSyncing] = useState(false);
+  const [lastSyncedAt, setLastSyncedAt] = useState<string | null>(null);
+  const [total, setTotal] = useState(0);
+  const [pages, setPages] = useState(1);
+  const [page, setPage] = useState(1);
+  const [counts, setCounts] = useState<Record<string, number>>({});
+  const [groups, setGroups] = useState<string[]>([]);
 
-  // Fetch all leads once; filtering is done client-side
-  const fetchData = useCallback(async () => {
-    setIsLoading(true);
+  // Filters
+  const [search, setSearch] = useState("");
+  const [status, setStatus] = useState("all");
+  const [hasUsername, setHasUsername] = useState("all");
+  const [hasPhone, setHasPhone] = useState("all");
+  const [lastActive, setLastActive] = useState("all");
+  const [sourceGroup, setSourceGroup] = useState("");
+
+  const fetchData = useCallback(async (opts?: { silent?: boolean }) => {
+    if (!opts?.silent) setIsLoading(true);
     try {
-      const res = await fetch("/api/admin/telegram/leads", { credentials: "include" });
+      const params = new URLSearchParams({ page: String(page), limit: "50", status, hasUsername, hasPhone, lastActive });
+      if (search.trim()) params.set("search", search.trim());
+      if (sourceGroup.trim()) params.set("sourceGroup", sourceGroup.trim());
+      const res = await fetch(`/api/admin/telegram/leads?${params}`, { credentials: "include" });
       const data = await res.json();
       setLeads(data.leads || []);
+      setTotal(data.total || 0);
+      setPages(data.pages || 1);
+      setCounts(data.counts || {});
+      setLastSyncedAt(data.lastSyncedAt || null);
+      setGroups(data.groups || []);
     } catch (e) {
       console.error(e);
     } finally {
       setIsLoading(false);
     }
-  }, []);
+  }, [page, status, hasUsername, hasPhone, lastActive, search, sourceGroup]);
 
   useEffect(() => {
-    fetchData();
+    // Deferred: keeps the loading state change out of the effect's sync path
+    const t = setTimeout(() => fetchData(), 0);
+    return () => clearTimeout(t);
   }, [fetchData]);
 
-  const displayLeads = useMemo(() => {
-    let visible = statusFilter === "all" ? leads : leads.filter((l) => l.status === statusFilter);
-    const q = searchQuery.trim().toLowerCase();
-    if (q) {
-      visible = visible.filter((l) =>
-        [l.firstName, l.lastName, l.username, l.phone, l.telegramUserId].some((v) =>
-          v?.toLowerCase().includes(q)
-        )
-      );
+  // MDM -> luckyspin sync (the "Refresh leads" button)
+  const handleSync = async () => {
+    setIsSyncing(true);
+    try {
+      const res = await fetch("/api/admin/telegram/leads/sync", { method: "POST", credentials: "include" });
+      const data = await res.json();
+      if (!res.ok) {
+        alert(data.error || "Sync failed");
+        return;
+      }
+      setPage(1);
+      await fetchData({ silent: true });
+      const created = typeof data.created === "number" ? data.created : 0;
+      const updated = typeof data.updated === "number" ? data.updated : 0;
+      const seconds = typeof data.seconds === "number" ? data.seconds : "?";
+      alert(`Leads synced from MDM in ${seconds}s\nNew: ${created} · Updated: ${updated}\nTotal in luckyspin: ${total + created || data.synced}`);
+    } catch (e) {
+      console.error(e);
+      alert("Sync failed");
+    } finally {
+      setIsSyncing(false);
     }
-    return visible;
-  }, [leads, statusFilter, searchQuery]);
+  };
 
-  const statusCounts = useMemo(() => {
-    const counts: Record<string, number> = {};
-    for (const s of LEAD_STATUSES) counts[s.key] = 0;
-    for (const l of leads) counts[l.status] = (counts[l.status] ?? 0) + 1;
-    return counts;
-  }, [leads]);
+  // Live Telegram presence via the MDM backend (Telethon) for the visible rows
+  const [isRefreshingPresence, setIsRefreshingPresence] = useState(false);
+  const handleRefreshPresence = async () => {
+    const ids = leads.map((l) => l.id);
+    if (ids.length === 0) return;
+    setIsRefreshingPresence(true);
+    try {
+      const res = await fetch("/api/admin/telegram/leads/refresh-presence", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ leadIds: ids }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        alert(data.error || "Presence refresh failed");
+        return;
+      }
+      await fetchData({ silent: true });
+    } catch (e) {
+      console.error(e);
+      alert("Presence refresh failed");
+    } finally {
+      setIsRefreshingPresence(false);
+    }
+  };
 
-  // Spreadsheet columns (read-only data — no editable columns)
-  const columns: Column<TelegramLead>[] = [
-    {
-      key: "firstName",
-      label: "Name",
-      width: 200,
-      render: (_value, row) => {
-        const name = [row.firstName, row.lastName].filter(Boolean).join(" ");
-        if (!name) return <span className="text-[13px] text-[#A0A0B2] italic">—</span>;
-        return (
-          <div className="flex items-center gap-2">
-            <div
-              className="w-7 h-7 rounded-full flex items-center justify-center text-[11px] font-semibold text-white flex-shrink-0"
-              style={{ background: "linear-gradient(135deg, #1D4ED8, #8B5CF6)" }}
-            >
-              {name.charAt(0).toUpperCase()}
-            </div>
-            <span className="text-[13px] font-medium text-[#495057] truncate">{name}</span>
-          </div>
-        );
-      },
-    },
-    {
-      key: "username",
-      label: "Username",
-      width: 150,
-      render: (value) => {
-        const u = String(value ?? "");
-        if (!u) return <span className="text-[13px] text-[#A0A0B2] italic">—</span>;
-        return (
-          <a
-            href={`https://t.me/${u}`}
-            target="_blank"
-            rel="noreferrer"
-            className="text-[13px] text-[#1D4ED8] hover:underline font-mono truncate"
-          >
-            @{u}
-          </a>
-        );
-      },
-    },
-    {
-      key: "phone",
-      label: "Phone",
-      width: 150,
-      render: (value) => {
-        const p = String(value ?? "");
-        if (!p) return <span className="text-[13px] text-[#A0A0B2] italic">—</span>;
-        return <span className="text-[13px] text-[#495057] font-mono">{p}</span>;
-      },
-    },
-    {
-      key: "status",
-      label: "Status",
-      width: 140,
-      render: (value) => {
-        const meta = STATUS_META[String(value ?? "")];
-        if (!meta) return <span className="text-[13px] text-[#A0A0B2]">{String(value ?? "")}</span>;
-        return (
-          <span
-            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold"
-            style={{ background: meta.soft, color: meta.text }}
-          >
-            <span className="w-1.5 h-1.5 rounded-full flex-shrink-0" style={{ background: meta.color }} />
-            {meta.label}
-          </span>
-        );
-      },
-    },
-    {
-      key: "createdAt",
-      label: "Created",
-      width: 110,
-      render: (value) => (
-        <span className="text-[12px] text-[#6B7280]">
-          {value
-            ? new Date(value as string).toLocaleDateString(undefined, {
-                year: "numeric",
-                month: "short",
-                day: "numeric",
-              })
-            : "-"}
-        </span>
-      ),
-    },
-  ];
+  const exportCsv = () => {
+    const header = ["Telegram User ID", "First Name", "Last Name", "Username", "Phone", "Status", "Last Active", "Groups"];
+    const rows = leads.map((l) => [
+      l.telegramUserId, l.firstName ?? "", l.lastName ?? "", l.username ?? "", l.phone ?? "",
+      l.status, l.lastActive ?? "", l.sourceGroups ?? "",
+    ]);
+    const csv = [header, ...rows].map((r) => r.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(",")).join("\n");
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = `telegram-leads-p${page}.csv`;
+    a.click();
+  };
 
-  const noOp = async () => {};
 
   return (
-    <div className="space-y-5">
-      {/* Page Header */}
-      <div className="flex items-center justify-between">
+    <div className="space-y-4">
+      {/* Page header */}
+      <div className="flex items-center justify-between flex-wrap gap-3">
         <div className="flex items-center gap-3">
           <div className="w-11 h-11 rounded-xl bg-gradient-to-br from-[#1D4ED8] to-[#8B5CF6] flex items-center justify-center shadow-[0_6px_16px_rgba(29,78,216,0.28)]">
             <Users className="w-5 h-5 text-white" />
           </div>
           <div>
             <h1 className="text-[22px] font-bold text-[#212529]">Telegram Leads</h1>
-            <p className="text-[14px] text-[#6B7280] mt-0.5">
-              Leads imported from the Telegram CRM {searchQuery && ""}
+            <p className="text-[13px] text-[#6B7280]">
+              {total.toLocaleString()} leads · {lastSyncedAt ? `last synced ${new Date(lastSyncedAt).toLocaleString()}` : "not synced yet"}
             </p>
           </div>
         </div>
         <div className="flex items-center gap-2">
           <button
-            onClick={() => fetchData()}
-            disabled={isLoading}
+            onClick={handleRefreshPresence}
+            disabled={isRefreshingPresence || leads.length === 0}
             className="flex items-center gap-2 px-4 py-2 bg-white border border-[#E2E8F0] rounded-lg text-[13px] font-medium text-[#495057] hover:bg-[#F8F9FA] transition-all disabled:opacity-50"
+            title="Read live Telegram presence (online / recently / …) for this page's leads via the MDM system"
           >
-            <RefreshCw className={`w-4 h-4 ${isLoading ? "animate-spin" : ""}`} />
-            Refresh
+            <RefreshCw className={`w-4 h-4 ${isRefreshingPresence ? "animate-spin" : ""}`} />
+            {isRefreshingPresence ? "Reading presence..." : "Refresh presence"}
           </button>
-        </div>
-      </div>
-
-      {/* Stats */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-        {/* Total */}
-        <button
-          onClick={() => setStatusFilter("all")}
-          className={`text-left p-4 bg-white rounded-xl border shadow-sm transition-all hover:shadow-md ${
-            statusFilter === "all" ? "border-[#1D4ED8] ring-2 ring-[#1D4ED8]/15" : "border-[#E2E8F0]"
-          }`}
-        >
-          <div className="flex items-center justify-between">
-            <div className="w-9 h-9 rounded-lg bg-gradient-to-br from-[#1D4ED8] to-[#8B5CF6] flex items-center justify-center">
-              <Users className="text-white" style={{ width: "18px", height: "18px" }} />
-            </div>
-            <span className="text-[22px] font-bold text-[#212529]">{leads.length}</span>
-          </div>
-          <p className="mt-2 text-[12px] font-medium text-[#6B7280]">Total Leads</p>
-        </button>
-
-        {LEAD_STATUSES.slice(0, 3).map((s) => (
           <button
-            key={s.key}
-            onClick={() => setStatusFilter(s.key)}
-            className={`text-left p-4 bg-white rounded-xl border shadow-sm transition-all hover:shadow-md ${
-              statusFilter === s.key ? "border-[#1D4ED8] ring-2 ring-[#1D4ED8]/15" : "border-[#E2E8F0]"
-            }`}
+            onClick={exportCsv}
+            className="flex items-center gap-2 px-4 py-2 bg-white border border-[#E2E8F0] rounded-lg text-[13px] font-medium text-[#495057] hover:bg-[#F8F9FA] transition-all"
           >
-            <div className="flex items-center justify-between">
-              <div className="w-9 h-9 rounded-lg flex items-center justify-center" style={{ background: s.soft }}>
-                <span className="w-2.5 h-2.5 rounded-full flex-shrink-0" style={{ background: s.color }} />
-              </div>
-              <span className="text-[22px] font-bold text-[#212529]">{statusCounts[s.key] ?? 0}</span>
-            </div>
-            <p className="mt-2 text-[12px] font-medium text-[#6B7280]">{s.label}</p>
+            <Download className="w-4 h-4" />
+            Export CSV
           </button>
-        ))}
+          <button
+            onClick={handleSync}
+            disabled={isSyncing}
+            className="flex items-center gap-2 px-4 py-2 text-white rounded-lg text-[13px] font-semibold transition-all disabled:opacity-60 shadow-[0_6px_16px_rgba(29,78,216,0.28)]"
+            style={{ background: "linear-gradient(135deg, #1D4ED8, #2563EB)" }}
+            title="Pull the latest leads from the MDM (tele_crm) system — MDM must be running"
+          >
+            <RefreshCw className={`w-4 h-4 ${isSyncing ? "animate-spin" : ""}`} />
+            {isSyncing ? "Syncing from MDM..." : "Sync from MDM"}
+          </button>
+        </div>
       </div>
 
-      {/* Leads Table */}
-      <div className="bg-white rounded-xl border border-[#E2E8F0] overflow-hidden shadow-sm">
-        {/* Card header */}
-        <div className="px-5 py-4 border-b border-[#E2E8F0] flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h2 className="text-[14px] font-semibold text-[#495057]">Leads Directory</h2>
-            <p className="text-[12px] text-[#6B7280]">Search by name, username or phone</p>
-          </div>
-
-          {/* Status tabs */}
-          <div className="flex items-center flex-wrap gap-1 bg-[#F4F5F7] rounded-lg p-1 max-w-full">
-            {statusFilter !== "all" && (
-              <button
-                onClick={() => setStatusFilter("all")}
-                className="flex items-center gap-1 px-3 py-1.5 rounded-md text-[12.5px] font-medium text-[#6B7280] hover:text-[#495057] whitespace-nowrap"
-              >
-                × Status: {displayStatus(statusFilter)}
-              </button>
-            )}
-            {LEAD_STATUSES.filter((s) => s.key === statusFilter).map((s) => (
-              <button
-                key={s.key}
-                className="flex items-center gap-1.5 px-3 py-1.5 rounded-md text-[12.5px] font-medium bg-white text-[#1D4ED8] shadow-sm whitespace-nowrap"
-              >
-                {s.label}
-                <span className="text-[10.5px] px-1.5 py-0.5 rounded-full font-semibold bg-[#F0EAFE] text-[#1D4ED8]">
-                  {statusCounts[s.key] ?? 0}
-                </span>
-              </button>
-            ))}
-          </div>
+      {/* Table */}
+      <div className="bg-white rounded-2xl border border-[#EAEBF1] shadow-[0_1px_3px_rgba(15,20,40,0.05)] overflow-hidden">
+        {/* Filters toolbar — inside the table card */}
+        <div className="px-4 py-3 border-b border-[#EAEBF1] bg-white flex items-center gap-2 overflow-x-auto overflow-y-hidden">
+        <div className="relative flex-1 min-w-[140px]">
+          <input
+            type="text"
+            value={search}
+            onChange={(e) => { setSearch(e.target.value); setPage(1); }}
+            placeholder="Search name, username, phone..."
+            className="w-full h-9 rounded-lg border border-[#E5E7EF] px-3 text-[13px] bg-[#FAFBFD] outline-none focus:border-[#2563EB] focus:bg-white"
+          />
+        </div>
+        <select value={status} onChange={(e) => { setStatus(e.target.value); setPage(1); }} className="h-9 rounded-lg border border-[#E5E7EF] px-2 text-[12.5px] bg-white flex-shrink-0 whitespace-nowrap">
+          <option value="all">Status: All ({counts.all ?? total})</option>
+          {LEAD_STATUSES.map((s) => (
+            <option key={s.key} value={s.key}>{s.label} ({counts[s.key] ?? 0})</option>
+          ))}
+        </select>
+        <select value={hasUsername} onChange={(e) => { setHasUsername(e.target.value); setPage(1); }} className="h-9 rounded-lg border border-[#E5E7EF] px-2 text-[12.5px] bg-white flex-shrink-0 whitespace-nowrap">
+          <option value="all">Username: All</option>
+          <option value="yes">Has username</option>
+          <option value="no">No username</option>
+        </select>
+        <select value={hasPhone} onChange={(e) => { setHasPhone(e.target.value); setPage(1); }} className="h-9 rounded-lg border border-[#E5E7EF] px-2 text-[12.5px] bg-white flex-shrink-0 whitespace-nowrap">
+          <option value="all">Phone: All</option>
+          <option value="yes">Has phone</option>
+          <option value="no">No phone</option>
+        </select>
+        <select value={lastActive} onChange={(e) => { setLastActive(e.target.value); setPage(1); }} className="h-9 rounded-lg border border-[#E5E7EF] px-2 text-[12.5px] bg-white flex-shrink-0 whitespace-nowrap">
+          {LAST_ACTIVE_OPTIONS.map((o) => (
+            <option key={o.key} value={o.key}>{o.label}</option>
+          ))}
+        </select>
+        <select value={sourceGroup} onChange={(e) => { setSourceGroup(e.target.value); setPage(1); }} className="h-9 rounded-lg border border-[#E5E7EF] px-2 text-[12.5px] bg-white max-w-[220px] truncate" title={sourceGroup || "Filter by source group"}>
+          <option value="all">Group: All</option>
+          {groups.map((g) => (
+            <option key={g} value={g}>{g}</option>
+          ))}
+        </select>
         </div>
 
-        {/* Table body */}
-        <div className="p-4">
-          <Spreadsheet
-            data={displayLeads}
-            columns={columns}
-            onUpdate={noOp}
-            onAdd={noOp}
-            onDelete={noOp}
-            search={searchQuery}
-            onSearch={setSearchQuery}
-            searchPlaceholder="Search name, username, phone..."
-            isLoading={isLoading}
-            emptyMessage="No leads found."
-          />
+        <div className="overflow-x-auto">
+          <table className="w-full">
+            <thead>
+              <tr className="border-b border-[#EAEBF1] text-left">
+                {["Name", "Username", "Phone", "Last Active", "Groups"].map((h) => (
+                  <th key={h} className="px-3 py-2.5 text-[11px] font-bold uppercase tracking-wide text-[#8A8FA3] bg-[#FAFBFD] whitespace-nowrap">{h}</th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {isLoading ? (
+                <tr><td colSpan={5} className="text-center py-16"><div className="animate-spin rounded-full h-9 w-9 border-[3px] border-[#2563EB]/25 border-t-[#2563EB] mx-auto" /></td></tr>
+              ) : leads.length === 0 ? (
+                <tr><td colSpan={5} className="text-center py-16 text-[#A0A0B2] text-[13px]">No leads match the filters.</td></tr>
+              ) : (
+                leads.map((l) => {
+                  const name = [l.firstName, l.lastName].filter(Boolean).join(" ");
+                  return (
+                    <tr
+                      key={l.id}
+                      onClick={() => router.push(`/admin/telegram/leads/${l.id}`)}
+                      className="border-b border-[#F3F4F8] hover:bg-[#F8F9FF] cursor-pointer transition-colors"
+                    >
+                      <td className="px-3 py-2.5">
+                        <div className="flex items-center gap-2">
+                          <LeadAvatar telegramUserId={l.telegramUserId} name={name} />
+                          <span className="text-[13px] font-medium text-[#333A45] truncate max-w-[180px]">{name || "—"}</span>
+                        </div>
+                      </td>
+                      <td className="px-3 py-2.5">
+                        {l.username ? (
+                          <a
+                            href={`https://t.me/${l.username}`}
+                            target="_blank"
+                            rel="noreferrer"
+                            onClick={(e) => { e.preventDefault(); e.stopPropagation(); openTelegram({ username: l.username, userId: l.telegramUserId }); }}
+                            className="text-[12.5px] text-[#1D4ED8] hover:underline font-mono"
+                          >
+                            @{l.username}
+                          </a>
+                        ) : (
+                          <span className="text-[12.5px] text-[#A0A0B2]">—</span>
+                        )}
+                      </td>
+                      <td className="px-3 py-2.5">
+                        {l.phone ? <span className="text-[12.5px] text-[#495057] font-mono">{l.phone}</span> : <span className="text-[12.5px] text-[#A0A0B2]">—</span>}
+                      </td>
+                      <td className="px-3 py-2.5">{PRESENCE_PILL(l.lastActive)}</td>
+                      <td className="px-3 py-2.5"><span className="text-[11.5px] text-[#7A7F92] truncate max-w-[160px] block" title={l.sourceGroups || ""}>{l.sourceGroups || "—"}</span></td>
+                    </tr>
+                  );
+                })
+              )}
+            </tbody>
+          </table>
+        </div>
+        {/* Pagination */}
+        <div className="px-4 py-3 border-t border-[#EAEBF1] flex items-center justify-between text-[12.5px] text-[#5A6072]">
+          <span>Page {page} of {pages} · {total.toLocaleString()} leads</span>
+          <div className="flex items-center gap-1.5">
+            <button onClick={() => setPage(1)} disabled={page === 1} className="px-2.5 py-1 rounded border border-[#E5E7EF] disabled:opacity-40 hover:bg-[#F5F6FA]">First</button>
+            <button onClick={() => setPage(p => Math.max(1, p - 1))} disabled={page === 1} className="px-2 py-1 rounded border border-[#E5E7EF] disabled:opacity-40 hover:bg-[#F5F6FA]"><ChevronLeft className="w-3.5 h-3.5" /></button>
+            <span className="px-2">{page} / {pages}</span>
+            <button onClick={() => setPage(p => Math.min(pages, p + 1))} disabled={page >= pages} className="px-2 py-1 rounded border border-[#E5E7EF] disabled:opacity-40 hover:bg-[#F5F6FA]"><ChevronRight className="w-3.5 h-3.5" /></button>
+          </div>
         </div>
       </div>
     </div>
