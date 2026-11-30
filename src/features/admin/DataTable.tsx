@@ -22,6 +22,8 @@ interface DataTableProps<T> {
   onEdit?: (item: T) => void;
   onDelete?: (item: T) => void;
   emptyMessage?: string;
+  /** Optional controls rendered at the toolbar's right side (tabs, buttons) */
+  actions?: React.ReactNode;
 }
 
 export function DataTable<T extends { id: string }>({
@@ -33,6 +35,7 @@ export function DataTable<T extends { id: string }>({
   onEdit,
   onDelete,
   emptyMessage = "No data available",
+  actions,
 }: DataTableProps<T>) {
   const [search, setSearch] = useState("");
 
@@ -106,6 +109,7 @@ export function DataTable<T extends { id: string }>({
               }}
             />
           </div>
+          {actions && <div style={{ flexShrink: 0 }}>{actions}</div>}
         </div>
       )}
 

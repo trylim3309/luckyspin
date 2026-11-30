@@ -5,7 +5,6 @@ import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
 import { DataTable } from "@/features/admin/DataTable";
 import { Users, Trash2, Plus, Edit } from "lucide-react";
 import AdminUserEditDialog, { type AdminUser } from "@/features/admin/admin-users/AdminUserEditDialog";
@@ -17,7 +16,8 @@ export default function AdminUsersPage() {
   const [users, setUsers] = useState<AdminUser[]>([]);
   const [total, setTotal] = useState(0);
   const [isLoading, setIsLoading] = useState(true);
-  const [search, setSearch] = useState("");
+  // Active / Inactive tabs — the list fetch passes isActive accordingly
+  const [statusTab, setStatusTab] = useState<"active" | "inactive">("active");
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
   const [editingUser, setEditingUser] = useState<AdminUser | null>(null);
@@ -41,7 +41,7 @@ export default function AdminUsersPage() {
       .then((res) => (res.ok ? res.json() : Promise.reject(new Error("failed"))))
       .then((data) => setRolePermissions(data.roles))
       .catch(() => {});
-  }, [search]);
+  }, [statusTab]);
 
   useEffect(() => {
     const editId = searchParams.get("edit");
@@ -60,9 +60,12 @@ export default function AdminUsersPage() {
 
   const fetchUsers = async () => {
     try {
-      const response = await fetch(`/api/admin/admin-users?search=${encodeURIComponent(search)}`, {
-        credentials: "include",
-      });
+      const response = await fetch(
+        `/api/admin/admin-users?isActive=${statusTab === "active" ? "true" : "false"}`,
+        {
+          credentials: "include",
+        }
+      );
       if (response.ok) {
         const data = await response.json();
         setUsers(data.users);
@@ -295,30 +298,42 @@ export default function AdminUsersPage() {
         </Button>
       </div>
 
-      <div className="flex flex-wrap items-center gap-3 bg-white rounded-2xl p-2.5 border border-[#EAEBF1] shadow-[0_1px_3px_rgba(15,20,40,0.05)]">
-        <div className="relative flex-1 min-w-[220px] max-w-md">
-          <svg className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[#9BA0B2]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
-          </svg>
-          <Input
-            placeholder="Search by name..."
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            className="pl-10 h-9 rounded-lg border-[#E5E7EF] focus:border-[#2563EB] focus:ring-2 focus:ring-[#2563EB]/15"
-          />
-        </div>
-      </div>
-
       {isLoading ? (
         <div className="flex items-center justify-center h-96">
           <div className="animate-spin rounded-full h-11 w-11 border-[3px] border-[#2563EB]/25 border-t-[#2563EB]" />
         </div>
       ) : (
         <>
-          <div style={{ display: "flex", flexDirection: "column", height: "calc(100vh - 280px)", minHeight: "500px" }}>
-            <DataTable data={users} columns={columns} searchPlaceholder="Search users..." />
+          <div style={{ display: "flex", flexDirection: "column", height: "calc(100vh - 215px)", minHeight: "500px" }}>
+            <DataTable
+              data={users}
+              columns={columns}
+              searchPlaceholder="Search users..."
+              actions={
+                /* Active / Inactive tabs — the list itself follows this tab */
+                <div className="flex items-center gap-0.5 rounded-xl bg-[#F3F4F8] border border-[#EAEBF1] p-0.5">
+                  {([
+                    { key: "active" as const, label: "Active", dot: "#22C55E" },
+                    { key: "inactive" as const, label: "Inactive", dot: "#EF4444" },
+                  ]).map(tab => (
+                    <button
+                      key={tab.key}
+                      onClick={() => setStatusTab(tab.key)}
+                      className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-[10px] text-[12px] font-medium transition-all ${
+                        statusTab === tab.key
+                          ? "bg-white text-[#1A1D27] shadow-[0_1px_2px_rgba(15,20,40,0.08)]"
+                          : "text-[#5A6072] hover:text-[#1A1D27]"
+                      }`}
+                    >
+                      <span className="w-1.5 h-1.5 rounded-full" style={{ background: tab.dot }} />
+                      {tab.label}
+                    </button>
+                  ))}
+                </div>
+              }
+            />
           </div>
-          <p className="text-[12.5px] text-[#8A8FA3]">Total: {total} users</p>
+          <p className="text-[12.5px] text-[#8A8FA3]">Total: {total} {statusTab === "active" ? "active" : "inactive"} users</p>
         </>
       )}
 
