@@ -50,7 +50,7 @@ const permissionMap: Record<string, string[]> = {
   prizes: ["/admin/prizes"],
   conditions: ["/admin/conditions"],
   result_control: ["/admin/result-control"],
-  users: ["/admin/users", "/admin/spin-history", "/admin/customers", "/admin/telegram", "/admin/telegram/leads"],
+  users: ["/admin/users", "/admin/spin-history", "/admin/customers", "/admin/telegram/leads"],
   spin_history: ["/admin/spin-history"],
   promotions: ["/admin/promotions"],
   sale_commission: ["/admin/sale-commissions"],
