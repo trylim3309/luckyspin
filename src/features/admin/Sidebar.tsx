@@ -50,12 +50,12 @@ const permissionMap: Record<string, string[]> = {
   prizes: ["/admin/prizes"],
   conditions: ["/admin/conditions"],
   result_control: ["/admin/result-control"],
-  users: ["/admin/users", "/admin/spin-history", "/admin/customers", "/admin/telegram", "/admin/telegram/leads", "/admin/telegram/contacts"],
+  users: ["/admin/users", "/admin/spin-history", "/admin/customers", "/admin/telegram", "/admin/telegram/leads"],
   spin_history: ["/admin/spin-history"],
   promotions: ["/admin/promotions"],
   sale_commission: ["/admin/sale-commissions"],
   team: ["/admin/team"],
-  settings: ["/admin/settings", "/admin/admin-users", "/admin/roles", "/admin/games", "/admin/telegram", "/admin/telegram/leads", "/admin/telegram/contacts"],
+  settings: ["/admin/settings", "/admin/admin-users", "/admin/roles", "/admin/games", "/admin/team", "/admin/telegram/contacts"],
   customers: ["/admin/customers/new", "/admin/customers/old"],
   telegram: ["/admin/telegram", "/admin/telegram/leads", "/admin/telegram/contacts"],
   games: ["/admin/games"],
@@ -95,7 +95,7 @@ export function AdminSidebar({ collapsed, hidden, onCollapsedChange, onHiddenCha
   );
 
   const settingItems = navItems.filter(item =>
-    ["/admin/settings", "/admin/admin-users", "/admin/roles", "/admin/games", "/admin/team"].includes(item.href)
+    ["/admin/settings", "/admin/admin-users", "/admin/roles", "/admin/games", "/admin/team", "/admin/telegram/contacts"].includes(item.href)
   );
 
   const marketingItems = navItems.filter(item =>
@@ -104,7 +104,7 @@ export function AdminSidebar({ collapsed, hidden, onCollapsedChange, onHiddenCha
 
   // Customer section: the Telegram pages moved under Old Customers
   // (user request 2026-11-30 — leads are used to find new customers)
-  const CUSTOMER_ORDER = ["/admin/customers/new", "/admin/customers/old", "/admin/telegram", "/admin/telegram/leads", "/admin/telegram/contacts"];
+  const CUSTOMER_ORDER = ["/admin/customers/new", "/admin/customers/old", "/admin/telegram/leads"];
   const customerItems = navItems
     .filter(item => CUSTOMER_ORDER.includes(item.href))
     .sort((a, b) => CUSTOMER_ORDER.indexOf(a.href) - CUSTOMER_ORDER.indexOf(b.href));
