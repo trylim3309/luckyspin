@@ -51,7 +51,7 @@ export async function GET(req: NextRequest) {
     if (hasPhone === "no") where.phone = null;
     if (lastActive !== "all") where.lastActive = lastActive;
     if (contactStatus !== "all") where.telegramContactStatus = contactStatus;
-    if (sourceGroup) where.sourceGroups = { contains: sourceGroup, mode: "insensitive" };
+    if (sourceGroup && sourceGroup.toLowerCase() !== "all") where.sourceGroups = { contains: sourceGroup, mode: "insensitive" };
 
     const [total, statuses, leads, groupRows] = await Promise.all([
       prisma.telegramLead.count({ where }),

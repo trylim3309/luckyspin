@@ -107,7 +107,6 @@ export default function TelegramLeadsPage() {
 
   // Filters
   const [search, setSearch] = useState("");
-  const [status, setStatus] = useState("all");
   const [hasUsername, setHasUsername] = useState("all");
   const [hasPhone, setHasPhone] = useState("all");
   const [lastActive, setLastActive] = useState("all");
@@ -116,7 +115,7 @@ export default function TelegramLeadsPage() {
   const fetchData = useCallback(async (opts?: { silent?: boolean }) => {
     if (!opts?.silent) setIsLoading(true);
     try {
-      const params = new URLSearchParams({ page: String(page), limit: "50", status, hasUsername, hasPhone, lastActive });
+      const params = new URLSearchParams({ page: String(page), limit: "50", hasUsername, hasPhone, lastActive });
       if (search.trim()) params.set("search", search.trim());
       if (sourceGroup.trim()) params.set("sourceGroup", sourceGroup.trim());
       const res = await fetch(`/api/admin/telegram/leads?${params}`, { credentials: "include" });
@@ -132,7 +131,7 @@ export default function TelegramLeadsPage() {
     } finally {
       setIsLoading(false);
     }
-  }, [page, status, hasUsername, hasPhone, lastActive, search, sourceGroup]);
+  }, [page, hasUsername, hasPhone, lastActive, search, sourceGroup]);
 
   useEffect(() => {
     // Deferred: keeps the loading state change out of the effect's sync path
@@ -264,12 +263,6 @@ export default function TelegramLeadsPage() {
             className="w-full h-9 rounded-lg border border-[#E5E7EF] px-3 text-[13px] bg-[#FAFBFD] outline-none focus:border-[#2563EB] focus:bg-white"
           />
         </div>
-        <select value={status} onChange={(e) => { setStatus(e.target.value); setPage(1); }} className="h-9 rounded-lg border border-[#E5E7EF] px-2 text-[12.5px] bg-white flex-shrink-0 whitespace-nowrap">
-          <option value="all">Status: All ({counts.all ?? total})</option>
-          {LEAD_STATUSES.map((s) => (
-            <option key={s.key} value={s.key}>{s.label} ({counts[s.key] ?? 0})</option>
-          ))}
-        </select>
         <select value={hasUsername} onChange={(e) => { setHasUsername(e.target.value); setPage(1); }} className="h-9 rounded-lg border border-[#E5E7EF] px-2 text-[12.5px] bg-white flex-shrink-0 whitespace-nowrap">
           <option value="all">Username: All</option>
           <option value="yes">Has username</option>
@@ -285,7 +278,7 @@ export default function TelegramLeadsPage() {
             <option key={o.key} value={o.key}>{o.label}</option>
           ))}
         </select>
-        <select value={sourceGroup} onChange={(e) => { setSourceGroup(e.target.value); setPage(1); }} className="h-9 rounded-lg border border-[#E5E7EF] px-2 text-[12.5px] bg-white max-w-[220px] truncate" title={sourceGroup || "Filter by source group"}>
+        <select value={sourceGroup || "all"} onChange={(e) => { setSourceGroup(e.target.value === "all" ? "" : e.target.value); setPage(1); }} className="w-44 rounded-lg border border-[#E5E7EF] px-2 text-[12.5px] bg-white flex-shrink-0 overflow-hidden text-ellipsis" title={sourceGroup || "Filter by source group"}>
           <option value="all">Group: All</option>
           {groups.map((g) => (
             <option key={g} value={g}>{g}</option>
