@@ -50,7 +50,7 @@ const permissionMap: Record<string, string[]> = {
   prizes: ["/admin/prizes"],
   conditions: ["/admin/conditions"],
   result_control: ["/admin/result-control"],
-  users: ["/admin/users", "/admin/spin-history", "/admin/customers"],
+  users: ["/admin/users", "/admin/spin-history", "/admin/customers", "/admin/telegram", "/admin/telegram/leads", "/admin/telegram/contacts"],
   spin_history: ["/admin/spin-history"],
   promotions: ["/admin/promotions"],
   sale_commission: ["/admin/sale-commissions"],
@@ -95,16 +95,19 @@ export function AdminSidebar({ collapsed, hidden, onCollapsedChange, onHiddenCha
   );
 
   const settingItems = navItems.filter(item =>
-    ["/admin/settings", "/admin/admin-users", "/admin/roles", "/admin/games", "/admin/team", "/admin/telegram", "/admin/telegram/leads", "/admin/telegram/contacts"].includes(item.href)
+    ["/admin/settings", "/admin/admin-users", "/admin/roles", "/admin/games", "/admin/team"].includes(item.href)
   );
 
   const marketingItems = navItems.filter(item =>
     ["/admin/promotions", "/admin/sale-commissions"].includes(item.href)
   );
 
-  const customerItems = navItems.filter(item =>
-    ["/admin/customers/new", "/admin/customers/old"].includes(item.href)
-  );
+  // Customer section: the Telegram pages moved under Old Customers
+  // (user request 2026-11-30 — leads are used to find new customers)
+  const CUSTOMER_ORDER = ["/admin/customers/new", "/admin/customers/old", "/admin/telegram", "/admin/telegram/leads", "/admin/telegram/contacts"];
+  const customerItems = navItems
+    .filter(item => CUSTOMER_ORDER.includes(item.href))
+    .sort((a, b) => CUSTOMER_ORDER.indexOf(a.href) - CUSTOMER_ORDER.indexOf(b.href));
 
   // Filter nav items based on permissions
   const canAccess = (href: string): boolean => {
