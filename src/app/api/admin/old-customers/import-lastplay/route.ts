@@ -87,23 +87,86 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "File is empty or has no data rows" }, { status: 400 });
     }
 
-    // Header detection: an account column and a last-play column
-    const headers = rows[0].map((h) => String(h ?? "").trim().toLowerCase());
-    const accountIdx = headers.findIndex((h) => h.includes("account") || h.includes("id") || h.includes("សំគាល់អាខោន"));
-    const playIdx = headers.findIndex((h) => h.includes("last") || h.includes("play") || h.includes("ថ្ងៃលេង") || h.includes("លេងចុងក្រោយ"));
+    // The file may carry a big title row above the real table header (merged
+    // report title, date stamp…). Find the first row within the top 12 that
+    // contains an account-style header — that row is the real header.
+    let headerIdx = -1;
+    const scanLimit = Math.min(rows.length, 12);
+    for (let i = 0; i < scanLimit; i++) {
+      const cells = rows[i].map((c) => String(c ?? "").trim().toLowerCase());
+      const hasAccountHeader = cells.some(
+        (c) =>
+          c === "account id" ||
+          c === "accountid" ||
+          c === "account_id" ||
+          c.includes("account") ||
+          c.includes("សំគាល់អាខោន") ||
+          (c.includes("id") && c.length <= 12)
+      );
+      if (hasAccountHeader) {
+        headerIdx = i;
+        break;
+      }
+    }
+    if (headerIdx === -1 || headerIdx >= rows.length - 1) {
+      return NextResponse.json(
+        { error: "No Account ID column found in the first rows. First row: " + rows[0].map((h) => String(h ?? "")).join(", ") },
+        { status: 400 }
+      );
+    }
+
+    // Header detection. Account column: an exact "account id" header wins;
+    // otherwise we fall back to contains-matching. The date column is
+    // OPTIONAL: files that list accounts with no recognizable date column
+    // simply count as "played today" (user request 2026-11-30).
+    const headers = rows[headerIdx].map((h) => String(h ?? "").trim().toLowerCase());
+    let accountIdx = headers.findIndex((h) => h === "account id" || h === "accountid" || h === "account_id");
+    if (accountIdx === -1) {
+      accountIdx = headers.findIndex((h) => h.includes("account") || h.includes("id") || h.includes("សំគាល់អាខោន"));
+    }
+    // Date column: prefer an explicit "last play"-style header; only fall back
+    // to a generic "date" header when no strong match exists
+    let playIdx = headers.findIndex((h) =>
+      h.includes("last") || h.includes("play") || h.includes("ថ្ងៃលេង") || h.includes("លេងចុងក្រោយ")
+    );
+    if (playIdx === -1) {
+      // Weak fallback: a generic "date"-titled column — but never register /
+      // created / deposit columns, which describe the account, not the play
+      playIdx = headers.findIndex(
+        (h) =>
+          (h.includes("date") || h.includes("ថ្ងៃ")) &&
+          !h.includes("regist") &&
+          !h.includes("creat") &&
+          !h.includes("join") &&
+          !h.includes("deposit") &&
+          !h.includes("កាន់កាប់")
+      );
+    }
     if (accountIdx === -1) {
       return NextResponse.json({ error: "No Account ID column found. Headers: " + headers.join(", ") }, { status: 400 });
     }
-    if (playIdx === -1) {
-      return NextResponse.json({ error: "No Last Play column found. Headers: " + headers.join(", ") }, { status: 400 });
-    }
+    const usingToday = playIdx === -1;
+    // Dialog override wins over the file's date column (empty = not set)
+    const overrideDate = parseDateCell(formData.get("date") as string | null);
+    const usingDialogDate = !!overrideDate;
+    const fallbackDate = usingToday
+      ? new Date(Date.UTC(new Date().getUTCFullYear(), new Date().getUTCMonth(), new Date().getUTCDate(), 12))
+      : null;
 
     // Collect wanted updates: accountId -> date (later rows win)
     const wanted = new Map<string, Date>();
     const invalidRows: string[] = [];
-    for (let i = 1; i < rows.length; i++) {
+    for (let i = headerIdx + 1; i < rows.length; i++) {
       const accountId = String(rows[i][accountIdx] ?? "").toUpperCase().trim();
       if (!accountId) continue;
+      if (overrideDate) {
+        wanted.set(accountId, overrideDate);
+        continue;
+      }
+      if (usingToday) {
+        wanted.set(accountId, fallbackDate!);
+        continue;
+      }
       const date = parseDateCell(rows[i][playIdx]);
       if (!date) {
         invalidRows.push(accountId);
@@ -202,6 +265,8 @@ export async function POST(req: NextRequest) {
       unchanged: unchanged.count,
       regular: results.regular,
       returned: results.returned,
+      usedTodayDate: usingToday && !usingDialogDate,
+      dateSource: usingDialogDate ? "dialog" : usingToday ? "today" : "file",
       skippedOlderCount: skippedOlder.length,
       skippedOlder: skippedOlder.slice(0, 10),
       notFoundCount: notFound.length,

@@ -765,6 +765,9 @@ export default function OldCustomersPage() {
     try {
       const formData = new FormData();
       formData.append("file", file);
+      // Dialog-set play date wins over any date column in the file
+      const dlg = document.getElementById("lastPlayDateInput") as HTMLInputElement | null;
+      if (dlg?.value) formData.append("date", dlg.value);
       if (sheetName) formData.append("sheet", sheetName);
 
       const res = await fetch("/api/admin/old-customers/import-lastplay", {
@@ -787,7 +790,12 @@ export default function OldCustomersPage() {
         const resultNote = data.updated > 0
           ? `\nលេងធម្មតា: ${data.regular || 0} · លេងវិញ: ${data.returned || 0}`
           : "";
-        alert(`Last Play updated: ${data.updated}\nAlready correct: ${data.unchanged}${resultNote}${olderNote}${missingNote}${invalidNote}`);
+        const todayNote = data.dateSource === "dialog"
+          ? `\n\n(Play date from the dialog was used for every listed account)`
+          : data.dateSource === "today"
+            ? "\n\n(No date column and no dialog date — today's date was used)"
+            : "";
+        alert(`Last Play updated: ${data.updated}\nAlready correct: ${data.unchanged}${resultNote}${todayNote}${olderNote}${missingNote}${invalidNote}`);
         setShowLastPlayModal(false);
         fetchData();
       } else {
@@ -1462,10 +1470,10 @@ export default function OldCustomersPage() {
           </DialogHeader>
           <div className="space-y-4">
             <p className="text-sm text-gray-600">
-              Upload a file with an <b>Account ID</b> column and a <b>Last Play</b> date column.
-              Date, result and priority are set together: the result comes from the gap since the previous
-              play — <b>under 3 days → លេងធម្មតា</b>, <b>3 or more → លេងវិញ</b> (no previous date → លេងវិញ).
-              Rows whose file date is older than the recorded one are skipped for safety.
+              Upload a file with an <b>Account ID</b> column — other columns are ignored.
+              If the file also has a <b>Last Play</b>/<b>Date</b> column, that date is used; with no date
+              column, every listed account counts as played <b>today</b>. Priority and result recalculate
+              automatically, and rows older than what's recorded are skipped for safety.
             </p>
             <div>
               <label className="block text-sm font-medium mb-2">Select File</label>
@@ -1475,6 +1483,19 @@ export default function OldCustomersPage() {
                 accept=".csv,.xlsx,.xls"
                 className="w-full border rounded-lg p-2.5 text-sm file:mr-4 file:py-1 file:px-3 file:rounded file:border-0 file:text-sm file:font-medium file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100"
               />
+            </div>
+            <div>
+              <label className="block text-sm font-medium mb-2">Play date (optional)</label>
+              <input
+                type="date"
+                id="lastPlayDateInput"
+                className="w-full border rounded-lg p-2.5 text-sm"
+                defaultValue=""
+              />
+              <p className="text-xs text-gray-500 mt-1">
+                If set, this date applies to every listed account (file date columns are ignored).
+                Leave empty to use the file's date column — or today when the file has none.
+              </p>
             </div>
             <div>
               <label className="block text-sm font-medium mb-2">Sheet Name (for Excel)</label>
