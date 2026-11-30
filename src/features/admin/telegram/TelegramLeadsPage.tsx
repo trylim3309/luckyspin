@@ -4,6 +4,8 @@ import { useState, useEffect, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import { Users, RefreshCw, Download, ChevronLeft, ChevronRight } from "lucide-react";
 import { openTelegram } from "@/lib/telegram-link";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Search } from "lucide-react";
 import { LeadAvatar } from "@/features/admin/telegram/LeadAvatar";
 
 interface TelegramLead {
@@ -254,36 +256,57 @@ export default function TelegramLeadsPage() {
       <div className="bg-white rounded-2xl border border-[#EAEBF1] shadow-[0_1px_3px_rgba(15,20,40,0.05)] overflow-hidden">
         {/* Filters toolbar — inside the table card */}
         <div className="px-4 py-3 border-b border-[#EAEBF1] bg-white flex items-center gap-2 overflow-x-auto overflow-y-hidden">
-        <div className="relative flex-1 min-w-[140px]">
+        <div className="relative flex-1 min-w-[150px] flex-shrink-0">
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-[#9BA0B2] pointer-events-none" />
           <input
             type="text"
             value={search}
             onChange={(e) => { setSearch(e.target.value); setPage(1); }}
             placeholder="Search name, username, phone..."
-            className="w-full h-9 rounded-lg border border-[#E5E7EF] px-3 text-[13px] bg-[#FAFBFD] outline-none focus:border-[#2563EB] focus:bg-white"
+            className="w-full h-9 rounded-lg border border-[#E5E7EF] pl-9 pr-3 text-[13px] bg-[#FAFBFD] outline-none focus:border-[#2563EB] focus:bg-white focus:ring-2 focus:ring-[#2563EB]/12 transition-all"
           />
         </div>
-        <select value={hasUsername} onChange={(e) => { setHasUsername(e.target.value); setPage(1); }} className="h-9 rounded-lg border border-[#E5E7EF] px-2 text-[12.5px] bg-white flex-shrink-0 whitespace-nowrap">
-          <option value="all">Username: All</option>
-          <option value="yes">Has username</option>
-          <option value="no">No username</option>
-        </select>
-        <select value={hasPhone} onChange={(e) => { setHasPhone(e.target.value); setPage(1); }} className="h-9 rounded-lg border border-[#E5E7EF] px-2 text-[12.5px] bg-white flex-shrink-0 whitespace-nowrap">
-          <option value="all">Phone: All</option>
-          <option value="yes">Has phone</option>
-          <option value="no">No phone</option>
-        </select>
-        <select value={lastActive} onChange={(e) => { setLastActive(e.target.value); setPage(1); }} className="h-9 rounded-lg border border-[#E5E7EF] px-2 text-[12.5px] bg-white flex-shrink-0 whitespace-nowrap">
-          {LAST_ACTIVE_OPTIONS.map((o) => (
-            <option key={o.key} value={o.key}>{o.label}</option>
-          ))}
-        </select>
-        <select value={sourceGroup || "all"} onChange={(e) => { setSourceGroup(e.target.value === "all" ? "" : e.target.value); setPage(1); }} className="w-44 rounded-lg border border-[#E5E7EF] px-2 text-[12.5px] bg-white flex-shrink-0 overflow-hidden text-ellipsis" title={sourceGroup || "Filter by source group"}>
-          <option value="all">Group: All</option>
-          {groups.map((g) => (
-            <option key={g} value={g}>{g}</option>
-          ))}
-        </select>
+        <Select value={hasUsername} onValueChange={(v) => { setHasUsername(v ?? "all"); setPage(1); }}>
+          <SelectTrigger title="Filter by username" className="h-9 rounded-lg border border-[#E5E7EF] bg-white px-3 text-[12.5px] font-medium text-[#333A45] focus:border-[#2563EB] focus:ring-2 focus:ring-[#2563EB]/12 outline-none transition-all hover:border-[#D6DAE6]">
+            <span>{hasUsername === "all" ? "All Users" : hasUsername === "yes" ? "Has username" : "No username"}</span>
+          </SelectTrigger>
+          <SelectContent className="max-h-80">
+            <SelectItem value="all">All Users</SelectItem>
+            <SelectItem value="yes">Has username</SelectItem>
+            <SelectItem value="no">No username</SelectItem>
+          </SelectContent>
+        </Select>
+        <Select value={hasPhone} onValueChange={(v) => { setHasPhone(v ?? "all"); setPage(1); }}>
+          <SelectTrigger title="Phone filter" className="h-9 rounded-lg border border-[#E5E7EF] bg-white px-3 text-[12.5px] font-medium text-[#333A45] focus:border-[#2563EB] focus:ring-2 focus:ring-[#2563EB]/12 outline-none transition-all hover:border-[#D6DAE6]">
+            <span>{hasPhone === "all" ? "Phone: All" : hasPhone === "yes" ? "Has phone" : "No phone"}</span>
+          </SelectTrigger>
+          <SelectContent className="max-h-80">
+            <SelectItem value="all">Phone: All</SelectItem>
+            <SelectItem value="yes">Has phone</SelectItem>
+            <SelectItem value="no">No phone</SelectItem>
+          </SelectContent>
+        </Select>
+        <Select value={lastActive} onValueChange={(v) => { setLastActive(v ?? "all"); setPage(1); }}>
+          <SelectTrigger title="Filter by last activity" className="h-9 rounded-lg border border-[#E5E7EF] bg-white px-3 text-[12.5px] font-medium text-[#333A45] focus:border-[#2563EB] focus:ring-2 focus:ring-[#2563EB]/12 outline-none transition-all hover:border-[#D6DAE6]">
+            <span>{(LAST_ACTIVE_OPTIONS.find((o) => o.key === lastActive) || {}).label || "All Activity"}</span>
+          </SelectTrigger>
+          <SelectContent className="max-h-80">
+            {LAST_ACTIVE_OPTIONS.map((o) => (
+              <SelectItem key={o.key} value={o.key}>{o.label}</SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        <Select value={sourceGroup || "all"} onValueChange={(v) => { setSourceGroup(!v || v === "all" ? "" : v); setPage(1); }}>
+          <SelectTrigger className="w-48 h-9 rounded-lg border border-[#E5E7EF] bg-white px-3 text-[12.5px] font-medium text-[#333A45] focus:border-[#2563EB] focus:ring-2 focus:ring-[#2563EB]/12 outline-none transition-all hover:border-[#D6DAE6] [&>span]:truncate [&>span]:block [&>span]:max-w-[130px]" title={sourceGroup || "Filter by source group"}>
+            <span>{sourceGroup ? sourceGroup : "Group: All"}</span>
+          </SelectTrigger>
+          <SelectContent className="max-h-80">
+            <SelectItem value="all">Group: All</SelectItem>
+            {groups.map((g) => (
+              <SelectItem key={g} value={g}>{g}</SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
         </div>
 
         <div className="overflow-x-auto">
