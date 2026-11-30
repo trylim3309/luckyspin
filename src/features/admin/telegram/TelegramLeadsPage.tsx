@@ -171,7 +171,7 @@ export default function TelegramLeadsPage() {
     if (ids.length === 0) return;
     setIsRefreshingPresence(true);
     try {
-      const res = await fetch("/api/admin/telegram/leads/refresh-presence", {
+      const res = await fetch("/api/presence-refresh", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         credentials: "include",
