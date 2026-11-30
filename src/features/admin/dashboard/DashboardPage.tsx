@@ -30,7 +30,6 @@ export default function DashboardPage() {
   const [selectedTeam, setSelectedTeam] = useState<string | null>(null);
   const [boardPeriod, setBoardPeriod] = useState<"today" | "yesterday" | "this" | "last">("this");
   const [teamPeriod, setTeamPeriod] = useState<"this" | "last">("this");
-  const [customerType, setCustomerType] = useState<"new" | "old">("new");
   const [sectionPermissions, setSectionPermissions] = useState<{
     customers: boolean;
     byTeam: boolean;
@@ -116,8 +115,6 @@ export default function DashboardPage() {
     { key: "month" as const, value: safeData.monthCustomers },
     { key: "last" as const, value: safeData.lastMonthCustomers },
   ];
-  const cardValue = (key: "today" | "week" | "month" | "last", base: number) =>
-    customerType === "old" ? Math.max(0, allTimeTotal - base) : base;
 
   const leaderboard =
     boardPeriod === "today"
@@ -138,112 +135,122 @@ export default function DashboardPage() {
 
   return (
     <div className="space-y-2.5">
-      {/* Customers — New/Old tabs, period cards (perm: customers) */}
+      {/* Customers — New (left) / Old (right) modern panels (perm: customers) */}
       {sectionPermissions.customers && (
-      <div className="bg-white rounded-2xl border border-[#EAEBF1] shadow-[0_1px_2px_rgba(15,20,40,0.04)] p-4 sm:p-5">
-        <div className="flex items-center justify-between mb-2.5 gap-1.5">
-          <div className="flex items-center gap-2.5 shrink-0">
-            <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-[#EFF6FF] border border-[#DBEAFE] flex items-center justify-center shrink-0">
-              <UserPlus className="w-4 h-4 sm:w-4.5 sm:h-4.5" style={{ width: 17, height: 17, color: "#2563EB" }} />
-            </div>
-            <h2 className="text-[13.5px] sm:text-[15px] font-semibold text-[#1A1D27] whitespace-nowrap">Customers</h2>
-          </div>
-          <div className="flex items-center gap-0.5 rounded-xl bg-[#F3F4F8] border border-[#EAEBF1] p-0.5">
-            {([
-              { key: "new" as const, label: "New Customers" },
-              { key: "old" as const, label: "Old Customers" },
-            ]).map(tab => (
-              <button
-                key={tab.key}
-                onClick={() => setCustomerType(tab.key)}
-                className={`px-2.5 sm:px-3.5 py-1.5 rounded-[10px] text-[11.5px] sm:text-[12.5px] font-medium whitespace-nowrap transition-all ${
-                  customerType === tab.key
-                    ? "bg-white text-[#2563EB] shadow-[0_1px_2px_rgba(15,20,40,0.08)]"
-                    : "text-[#5A6072] hover:text-[#1A1D27]"
-                }`}
-              >
-                {tab.label}
-              </button>
-            ))}
-          </div>
-        </div>
-        <div className="grid grid-cols-4 gap-2 sm:gap-3.5 lg:gap-5">
-          {[
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-3 sm:gap-4">
+        {([
+          {
+            title: "New Customers",
+            subtitle: "Recently joined customers",
+            Icon: UserPlus,
+            headerBg: "linear-gradient(135deg, #008CFF 0%, #0066EE 55%, #0045D8 100%)",
+            bodyBg: "#F2F7FF",
+            isOld: false as const,
+          },
+          {
+            title: "Old Customers",
+            subtitle: "Existing & returning customers",
+            Icon: Users,
+            headerBg: "linear-gradient(135deg, #803BFF 0%, #6332DF 55%, #4820BE 100%)",
+            bodyBg: "#FAF7FF",
+            isOld: true as const,
+          },
+        ]).map(panel => {
+          const periodCards = [
             {
               label: "Today",
-              value: cardValue("today", newByPeriod[0].value),
+              value: panel.isOld ? Math.max(0, allTimeTotal - newByPeriod[0].value) : newByPeriod[0].value,
               Icon: Users,
-              color: "#2563EB",
+              color: "#0066FF",
             },
             {
               label: "This Week",
-              value: cardValue("week", newByPeriod[1].value),
+              value: panel.isOld ? Math.max(0, allTimeTotal - newByPeriod[1].value) : newByPeriod[1].value,
               Icon: TrendingUp,
-              color: "#3B82F6",
+              color: "#3478FF",
             },
             {
               label: "This Month",
-              value: cardValue("month", newByPeriod[2].value),
+              value: panel.isOld ? Math.max(0, allTimeTotal - newByPeriod[2].value) : newByPeriod[2].value,
               Icon: Award,
-              color: "#10B981",
-              delta:
-                customerType === "new" && safeData.lastMonthCustomers > 0
-                  ? Math.round(
-                      ((safeData.monthCustomers - safeData.lastMonthCustomers) /
-                        safeData.lastMonthCustomers) *
-                        100
-                    )
-                  : null,
+              color: "#00B982",
+              delta: !panel.isOld && safeData.lastMonthCustomers > 0
+                ? Math.round(
+                    ((safeData.monthCustomers - safeData.lastMonthCustomers) /
+                      safeData.lastMonthCustomers) *
+                      100
+                  )
+                : null,
             },
             {
               label: "Last Month",
-              value: cardValue("last", newByPeriod[3].value),
+              value: panel.isOld ? Math.max(0, allTimeTotal - newByPeriod[3].value) : newByPeriod[3].value,
               Icon: Trophy,
-              color: "#F97316",
+              color: "#FF7518",
             },
-          ].map(({ label, value, Icon, color, delta }) => (
+          ];
+          return (
             <div
-              key={label}
-              className="relative overflow-hidden bg-white rounded-[14px] p-3 border border-[#EDEEF3] shadow-[0_1px_2px_rgba(15,20,40,0.05)] sm:rounded-[20px] sm:p-4 lg:px-5 lg:py-4 transition-all duration-300 hover:-translate-y-1 hover:border-[#E2D9FA] hover:shadow-[0_18px_36px_-14px_rgba(15,20,40,0.14)]"
+              key={panel.title}
+              className="relative bg-white rounded-2xl border border-[#EAEBF1] shadow-[0_1px_2px_rgba(15,20,40,0.04)] overflow-hidden flex flex-col min-w-0"
             >
+              {/* Gradient header with decorative light */}
               <div
-                className="absolute inset-x-0 top-0 h-10 sm:h-14 pointer-events-none"
-                style={{
-                  background: `linear-gradient(180deg, ${color}0F 0%, rgba(255,255,255,0) 100%)`,
-                }}
-              />
-              <div className="relative flex items-center justify-between gap-2">
-                <div className="flex items-center gap-1.5 min-w-0 flex-1">
-                  <Icon style={{ color }} className="h-3 w-3 sm:h-4 sm:w-4 flex-shrink-0" />
-                  <p className="text-[9.5px] font-medium text-[#7A7F92] whitespace-nowrap truncate flex-1 min-w-0 sm:text-[12.5px]">
-                    {label}
-                  </p>
+                className="relative px-4 pt-3.5 pb-7 sm:px-5 sm:pt-4 sm:pb-8 text-white overflow-hidden"
+                style={{ background: panel.headerBg }}
+              >
+                <div className="absolute -right-5 -top-9 w-32 h-32 sm:w-40 sm:h-40 rounded-full pointer-events-none" style={{ background: "rgba(255,255,255,0.12)" }} />
+                <div className="absolute right-14 -top-12 w-24 h-24 sm:w-28 sm:h-28 rounded-full pointer-events-none" style={{ background: "rgba(255,255,255,0.07)" }} />
+                <div className="absolute -left-6 bottom-0 w-24 h-16 rounded-full pointer-events-none" style={{ background: "rgba(255,255,255,0.05)" }} />
+                <div className="relative flex items-center gap-2.5 sm:gap-3">
+                  <div className="w-9 h-9 sm:w-11 sm:h-11 rounded-xl flex items-center justify-center shrink-0" style={{ background: "rgba(255,255,255,0.20)" }}>
+                    <panel.Icon style={{ width: 18, height: 18 }} className="sm:scale-125" />
+                  </div>
+                  <div className="min-w-0">
+                    <h3 className="text-[15px] sm:text-[17px] font-bold leading-tight">{panel.title}</h3>
+                    <p className="text-[10px] sm:text-[12px] text-white/70 leading-tight">{panel.subtitle}</p>
+                  </div>
                 </div>
-                {typeof delta === "number" && (
-                  <span
-                    className={`flex items-center gap-0.5 text-[9.5px] font-semibold pl-1 pr-1.5 py-0.5 rounded-full sm:text-[11.5px] sm:pl-1.5 sm:pr-2 sm:py-1 ${
-                      delta >= 0
-                        ? "bg-[#ECFDF5] text-[#059669]"
-                        : "bg-[#FEF2F2] text-[#DC2626]"
-                    }`}
-                  >
-                    {delta >= 0 ? (
-                      <ArrowUpRight className="h-3 w-3 sm:h-3.5 sm:w-3.5" />
-                    ) : (
-                      <ArrowDownRight className="h-3 w-3 sm:h-3.5 sm:w-3.5" />
-                    )}
-                    {Math.abs(delta)}%
-                  </span>
-                )}
               </div>
-              <div className="relative mt-0.5 sm:mt-1.5">
-                <p className="text-[19px] leading-none font-bold tracking-tight text-[#12141C] tabular-nums sm:text-[26px]">
-                  {value}
-                </p>
+              {/* Body: tinted, overlapping the header slightly */}
+              <div className="relative -mt-4 px-2 sm:px-2.5 pb-2.5 sm:pb-3 min-w-0">
+                <div
+                  className="rounded-[14px] sm:rounded-2xl p-2 sm:p-3"
+                  style={{ background: panel.bodyBg }}
+                >
+                  <div className="grid grid-cols-2 gap-2 sm:gap-3">
+                    {periodCards.map(({ label, value, Icon, color, delta }) => (
+                      <div
+                        key={label}
+                        className="bg-white rounded-[14px] sm:rounded-xl px-3 py-2.5 sm:px-4 sm:py-3.5 border border-white/85 shadow-[0_8px_24px_rgba(30,64,175,0.07)] min-h-[76px] sm:min-h-[96px] flex flex-col justify-between transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[0_14px_28px_-10px_rgba(30,64,175,0.16)]"
+                      >
+                        <div className="flex items-center gap-1.5 min-w-0">
+                          <Icon style={{ color }} className="w-3.5 h-3.5 sm:w-4 sm:h-4 flex-shrink-0" />
+                          <p className="text-[10px] sm:text-[12px] font-semibold text-[#7A7F92] whitespace-nowrap">{label}</p>
+                        </div>
+                        <div className="flex items-end justify-between gap-1 mt-1 sm:mt-1.5">
+                          <p className="text-[20px] sm:text-[26px] leading-none font-bold tracking-tight text-[#12141C] tabular-nums">
+                            {value}
+                          </p>
+                          {typeof delta === "number" && (
+                            <span
+                              className={`flex items-center gap-0.5 text-[9px] sm:text-[10.5px] font-semibold pl-1 pr-1.5 py-0.5 rounded-full ${
+                                delta >= 0 ? "bg-[#E3FAEF] text-[#009B65]" : "bg-[#FEF2F2] text-[#DC2626]"
+                              }`}
+                            >
+                              {delta >= 0 ? <ArrowUpRight className="w-2.5 h-2.5 sm:w-3 sm:h-3" /> : <ArrowDownRight className="w-2.5 h-2.5 sm:w-3 sm:h-3" />}
+                              {Math.abs(delta)}%
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
               </div>
             </div>
-          ))}
-        </div>
+          );
+        })}
       </div>
       )}
 
