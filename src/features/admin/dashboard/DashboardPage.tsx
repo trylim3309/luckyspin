@@ -66,6 +66,7 @@ export default function DashboardPage() {
     yesterdayAgentStats: AgentStat[];
     agentAllTime: Record<string, number>;
     totalCustomersAllTime: number;
+    oldCustomerStats: { today: number; thisWeek: number; thisMonth: number; lastMonth: number };
     userTeams: string[];
     isRestricted: boolean;
     canViewAllTeams: boolean;
@@ -106,9 +107,17 @@ export default function DashboardPage() {
     isRestricted: data?.isRestricted || false,
     canViewAllTeams: data?.canViewAllTeams || false,
     totalCustomersAllTime: data?.totalCustomersAllTime || 0,
+    // Old Customers panel: playing counts (result លេងធម្មតា / លេងវិញ) by window
+    oldCustomerStats: data?.oldCustomerStats || { today: 0, thisWeek: 0, thisMonth: 0, lastMonth: 0 },
   };
 
   const allTimeTotal = Object.values(safeData.agentAllTime).reduce((s, v) => s + v, 0) || safeData.totalCustomersAllTime;
+  const oldByPeriod = [
+    { key: "today" as const, value: safeData.oldCustomerStats.today },
+    { key: "week" as const, value: safeData.oldCustomerStats.thisWeek },
+    { key: "month" as const, value: safeData.oldCustomerStats.thisMonth },
+    { key: "last" as const, value: safeData.oldCustomerStats.lastMonth },
+  ];
   const newByPeriod = [
     { key: "today" as const, value: safeData.todayCustomers },
     { key: "week" as const, value: safeData.weekCustomers },
@@ -159,32 +168,36 @@ export default function DashboardPage() {
           const periodCards = [
             {
               label: "Today",
-              value: panel.isOld ? Math.max(0, allTimeTotal - newByPeriod[0].value) : newByPeriod[0].value,
+              value: panel.isOld ? oldByPeriod[0].value : newByPeriod[0].value,
               Icon: Users,
               color: "#0066FF",
             },
             {
               label: "This Week",
-              value: panel.isOld ? Math.max(0, allTimeTotal - newByPeriod[1].value) : newByPeriod[1].value,
+              value: panel.isOld ? oldByPeriod[1].value : newByPeriod[1].value,
               Icon: TrendingUp,
               color: "#3478FF",
             },
             {
               label: "This Month",
-              value: panel.isOld ? Math.max(0, allTimeTotal - newByPeriod[2].value) : newByPeriod[2].value,
+              value: panel.isOld ? oldByPeriod[2].value : newByPeriod[2].value,
               Icon: Award,
               color: "#00B982",
-              delta: !panel.isOld && safeData.lastMonthCustomers > 0
-                ? Math.round(
-                    ((safeData.monthCustomers - safeData.lastMonthCustomers) /
-                      safeData.lastMonthCustomers) *
-                      100
-                  )
-                : null,
+              delta: panel.isOld
+                ? oldByPeriod[3].value > 0
+                  ? Math.round(((oldByPeriod[2].value - oldByPeriod[3].value) / oldByPeriod[3].value) * 100)
+                  : null
+                : safeData.lastMonthCustomers > 0
+                  ? Math.round(
+                      ((safeData.monthCustomers - safeData.lastMonthCustomers) /
+                        safeData.lastMonthCustomers) *
+                        100
+                    )
+                  : null,
             },
             {
               label: "Last Month",
-              value: panel.isOld ? Math.max(0, allTimeTotal - newByPeriod[3].value) : newByPeriod[3].value,
+              value: panel.isOld ? oldByPeriod[3].value : newByPeriod[3].value,
               Icon: Trophy,
               color: "#FF7518",
             },

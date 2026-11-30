@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { Prisma } from "@prisma/client";
 
 export async function GET(req: NextRequest) {
   try {
@@ -42,6 +43,7 @@ export async function GET(req: NextRequest) {
     }
 
     const today = new Date(Date.UTC(cambodiaYear, cambodiaMonth - 1, cambodiaDay, 0, 0, 0));
+    const todayEnd = new Date(Date.UTC(cambodiaYear, cambodiaMonth - 1, cambodiaDay, 23, 59, 59, 999));
 
     // Yesterday window (same convention as `today`; Date.UTC rolls day 0 back to previous month)
     const yesterday = new Date(Date.UTC(cambodiaYear, cambodiaMonth - 1, cambodiaDay - 1, 0, 0, 0));
@@ -92,6 +94,11 @@ export async function GET(req: NextRequest) {
     if (teamFilter) {
       teamAgentsWhere = { teams: { hasSome: teamFilter } };
     }
+    // Old Customers playing counts scope to the same selected team
+    const oldPlayingWhere: Prisma.OldCustomerWhereInput = {
+      result: { in: ["REGULAR_PLAYER", "RETURNED_PLAYER"] },
+      ...(teamFilter ? { team: teamFilter[0] as Prisma.EnumTeamFilter } : {}),
+    };
     const teamAgents = await prisma.adminUser.findMany({
       where: teamAgentsWhere,
       select: { id: true, name: true, fullName: true, role: true, teams: true, photoUrl: true, isActive: true },
@@ -128,7 +135,7 @@ export async function GET(req: NextRequest) {
     // All downstream aggregates depend only on teamAgentIds — run them in
     // parallel so total latency is 2 DB round-trips instead of 6 sequential
     // ones (each round-trip costs the full network latency to the DB host).
-    const [customerStats, teamTotals, teamTotalsLastMonth, monthCustomers, todayCustomers, weekCustomers, lastMonthCustomers, lastMonthAgentStats, todayAgentStats, lifetimeAgentStats, yesterdayAgentStats] = await Promise.all([
+    const [customerStats, teamTotals, teamTotalsLastMonth, monthCustomers, todayCustomers, weekCustomers, lastMonthCustomers, lastMonthAgentStats, todayAgentStats, lifetimeAgentStats, yesterdayAgentStats, oldTodayCount, oldWeekCount, oldMonthCount, oldLastMonthCount] = await Promise.all([
       prisma.customer.groupBy({
         by: ["agentId"],
         where: baseCondition,
@@ -175,6 +182,20 @@ export async function GET(req: NextRequest) {
         by: ["agentId"],
         where: { agentId: { in: teamAgentIds }, ...depositCondition, createdAt: { gte: yesterday, lte: yesterdayEnd } },
         _count: true,
+      }),
+      // Old Customers panel: playing old customers (result = លេងធម្មតា or
+      // លេងវិញ, user request 2026-11-30) counted per last-play window
+      prisma.oldCustomer.count({
+        where: { ...oldPlayingWhere, lastPlayDate: { gte: today, lte: todayEnd } },
+      }),
+      prisma.oldCustomer.count({
+        where: { ...oldPlayingWhere, lastPlayDate: { gte: weekStart } },
+      }),
+      prisma.oldCustomer.count({
+        where: { ...oldPlayingWhere, lastPlayDate: { gte: monthStart } },
+      }),
+      prisma.oldCustomer.count({
+        where: { ...oldPlayingWhere, lastPlayDate: { gte: lastMonthStart, lte: lastMonthEnd } },
       }),
     ]);
 
@@ -291,6 +312,14 @@ export async function GET(req: NextRequest) {
       todayAgentStats: todayAgentCustomerStats,
       yesterdayAgentStats: yesterdayAgentCustomerStats,
       agentAllTime,
+      // Old Customers panel: playing counts (result លេងធម្មតា / លេងវិញ) by
+      // last-play window
+      oldCustomerStats: {
+        today: oldTodayCount,
+        thisWeek: oldWeekCount,
+        thisMonth: oldMonthCount,
+        lastMonth: oldLastMonthCount,
+      },
       userTeams: userTeams,
       isRestricted: isRestricted,
       canViewAllTeams: canViewAllTeams,
