@@ -330,17 +330,18 @@ export default function OldCustomersPage() {
 
       // Compute transformed display data from filtered (untransformed) customers
       const isSpecificActionFilter = actionFilter && actionFilter !== "all" && actionFilter !== "__none__";
-      const isSpecificResultFilter = resultFilter && resultFilter !== "all";
       const todayStr = new Date().toISOString().split("T")[0];
 
       let displayCustomers = filteredCustomers;
-      if (dateFilter === "today" && !isSpecificActionFilter && !isSpecificResultFilter) {
+      if (dateFilter === "today" && !isSpecificActionFilter) {
         // Today-tab display: the result column reads អត់ទាន់លេង for every
         // customer whose play isn't recorded today (todayDisplayResult),
         // and customers NOT scheduled today show an empty action column.
         // Both derive from data at render time, so an agent's just-saved
         // edit (result stamp lastPlayDate=now) displays immediately and
-        // never snaps back.
+        // never snaps back. A specific result filter still gets the
+        // transform: the server matches the today DISPLAY value, so the
+        // returned rows are already display-consistent.
         displayCustomers = filteredCustomers.map((c: OldCustomer) => {
           const d = todayDisplayResult(c);
           const followUp = c.followUpDate ? new Date(c.followUpDate).toISOString().split("T")[0] : null;

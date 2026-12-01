@@ -147,12 +147,22 @@ export async function GET(req: NextRequest) {
         where.telegramId = telegramParam;
       }
     }
+    // where.AND accepts a single clause or an array (union type) — always
+    // append as an array so multiple AND-filter blocks co-exist.
+    const pushAnd = (clause: Prisma.OldCustomerWhereInput) => {
+      where.AND = where.AND
+        ? Array.isArray(where.AND) ? [...where.AND, clause] : [where.AND, clause]
+        : [clause];
+    };
+
     if (search) {
-      where.OR = [
-        { name: { contains: search, mode: "insensitive" } },
-        { phone: { contains: search, mode: "insensitive" } },
-        { accountId: { contains: search, mode: "insensitive" } },
-      ];
+      pushAnd({
+        OR: [
+          { name: { contains: search, mode: "insensitive" } },
+          { phone: { contains: search, mode: "insensitive" } },
+          { accountId: { contains: search, mode: "insensitive" } },
+        ],
+      });
     }
     if (searchParams.get("callStatus") && searchParams.get("callStatus") !== "all") {
       where.callStatus = searchParams.get("callStatus") as any;
@@ -170,12 +180,15 @@ export async function GET(req: NextRequest) {
       // Return customers where followUpDate is NOT today (including null).
       // NOTE: Prisma's `not: { gte, lte }` does NOT mean "outside the window"
       // (it ANDs the negations and matches nothing extra), so spell the two
-      // out-of-window branches out explicitly.
-      where.OR = [
-        { followUpDate: null },
-        { followUpDate: { lt: todayStart } },
-        { followUpDate: { gt: todayEnd } },
-      ];
+      // out-of-window branches out explicitly. Wrapped in AND so it co-exists
+      // with the result filter above.
+      pushAnd({
+        OR: [
+          { followUpDate: null },
+          { followUpDate: { lt: todayStart } },
+          { followUpDate: { gt: todayEnd } },
+        ],
+      });
     } else if (actionParam && actionParam !== "all" && actionParam !== "") {
       where.action = actionParam as any;
     } else if (actionParam === "" && !followUpNotToday) {
@@ -184,9 +197,32 @@ export async function GET(req: NextRequest) {
       (where as any).action = "";
     }
 
-    // Apply result filter for all date modes (including "today")
+    // Apply result filter for all date modes. On "today" the filter matches
+    // the DISPLAY value (see todayDisplayResult in OldCustomersPage):
+    //   អត់ទាន់លេង (NOT_PLAYED_YET) -> no play recorded today
+    //   លេងធម្មតា / លេងវិញ          -> stored value AND a play recorded today
+    // On every other date mode the filter matches the stored value as before.
+    // Uses where.AND + { OR } so it can never clobber the search/follow-up
+    // OR blocks below (plain where.OR assignments silently overwrite each
+    // other — that was a latent search+filter bug).
     const resultParam = searchParams.get("result");
-    if (resultParam && resultParam !== "all") {
+    if (resultParam && resultParam !== "all" && dateFilter === "today") {
+      const khMidnightF = new Date(Date.UTC(cambodiaYear, cambodiaMonth - 1, cambodiaDay - 1, 17, 0, 0));
+      const khMidnightEndF = new Date(Date.UTC(cambodiaYear, cambodiaMonth - 1, cambodiaDay, 16, 59, 59, 999));
+      if (resultParam === "NOT_PLAYED_YET") {
+        // Not played today: lastPlayDate outside today's window (null included)
+        pushAnd({
+          OR: [
+            { lastPlayDate: null },
+            { lastPlayDate: { lt: khMidnightF } },
+            { lastPlayDate: { gt: khMidnightEndF } },
+          ],
+        });
+      } else {
+        where.result = resultParam as any;
+        pushAnd({ lastPlayDate: { gte: khMidnightF, lte: khMidnightEndF } });
+      }
+    } else if (resultParam && resultParam !== "all") {
       where.result = resultParam as any;
     }
     if (searchParams.get("type") && searchParams.get("type") !== "all") {
@@ -233,10 +269,12 @@ export async function GET(req: NextRequest) {
     // is today keep their action; every row whose play is NOT recorded today
     // (lastPlayDate) displays as result=NOT_PLAYED_YET — see todayDisplayResult
     // in OldCustomersPage. Rows followed up today keep their stored action.
+    // With a specific result filter the transformed row set is already
+    // display-consistent (the filter above matches today semantics), so the
+    // transform still applies and the tally counts what the sheet shows.
     const actionParamRaw = actionParam && actionParam !== "all" ? actionParam : undefined;
     const isSpecificActionFilter = !!actionParamRaw;
-    const isSpecificResultFilter = !!(resultParam && resultParam !== "all");
-    const applyTodayTransform = dateFilter === "today" && !isSpecificActionFilter && !isSpecificResultFilter;
+    const applyTodayTransform = dateFilter === "today" && !isSpecificActionFilter;
 
     const mapEmptyAction = (rows: { action: string | null; _count: number }[]) =>
       rows.reduce<Record<string, number>>((acc, r) => {
