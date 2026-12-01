@@ -281,6 +281,11 @@ model OldCustomer {
   telegramId   String?
   action       Action       @default(CHATTED_SUCCESS)
   lastPlayDate DateTime?
+  // The lastPlayDate immediately before the most recent change — the date the
+  // stop-gap rule measures from (src/lib/priority.ts resultForPlayDate).
+  // Kept so the result can be recomputed for rows whose date is re-sent
+  // unchanged (pre-rule rows) and so the day-by-day chain is auditable.
+  previousPlayDate DateTime?
   result       OldResult    @default(NOT_PLAYED_YET)
   followUpDate DateTime?
   type         CustomerType @default(SMALL)
@@ -316,6 +321,9 @@ model OldCustomerActivity {
   result       String?
   priority     String?
   remarks      String?
+  // Snapshot of the typed play date for date-changing saves, so each day's
+  // row is self-contained (result + the date that produced it).
+  lastPlayDate DateTime?
   createdAt    DateTime @default(now())
 
   @@index([customerId])

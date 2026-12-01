@@ -176,13 +176,13 @@ export async function POST(req: NextRequest) {
     }
 
     const existing = await prisma.oldCustomer.findMany({
-      select: { id: true, accountId: true, lastPlayDate: true, name: true, team: true, callStatus: true, action: true, result: true, priority: true, remarks: true },
+      select: { id: true, accountId: true, lastPlayDate: true, previousPlayDate: true, name: true, team: true, callStatus: true, action: true, result: true, priority: true, remarks: true },
     });
     const byAccount = new Map(existing.map((c) => [c.accountId?.toUpperCase().trim(), c]));
 
-    const toUpdate: { id: string; date: Date; result: "REGULAR_PLAYER" | "RETURNED_PLAYER" }[] = [];
+    const toUpdate: { id: string; date: Date; result: "REGULAR_PLAYER" | "RETURNED_PLAYER"; previousPlayDate?: Date }[] = [];
     const notFound: string[] = [];
-    const unchanged = { count: 0 };
+    const unchanged = { count: 0, recomputed: 0 };
     const skippedOlder: string[] = [];
 
     for (const [acct, date] of wanted) {
@@ -194,6 +194,19 @@ export async function POST(req: NextRequest) {
       const existingIso = customer.lastPlayDate ? new Date(customer.lastPlayDate).toISOString() : null;
       if (existingIso === date.toISOString()) {
         unchanged.count++;
+        // Pre-rule rows are stuck on NOT_PLAYED_YET even though a play date is
+        // recorded. Recompute them from the stored previous play (the gap
+        // chain set by later saves); explicit agent picks (REGULAR/RETURNED)
+        // are never overwritten. No previous play on record -> លេងវិញ default.
+        if (customer.result === "NOT_PLAYED_YET") {
+          unchanged.recomputed++;
+          const prev = customer.previousPlayDate ? new Date(customer.previousPlayDate) : null;
+          toUpdate.push({
+            id: customer.id,
+            date,
+            result: prev ? resultForPlayDate(date, prev) : "RETURNED_PLAYER",
+          });
+        }
         continue;
       }
       const oldDate = customer.lastPlayDate ? new Date(customer.lastPlayDate) : null;
@@ -211,7 +224,13 @@ export async function POST(req: NextRequest) {
       } else {
         result = resultForPlayDate(date, oldDate);
       }
-      toUpdate.push({ id: customer.id, date, result });
+      toUpdate.push({
+        id: customer.id,
+        date,
+        result,
+        // Keep the gap chain: next recompute measures from the replaced date
+        ...(oldDate ? { previousPlayDate: oldDate } : {}),
+      });
     }
 
     const actor = session.fullName || session.name || "admin";
@@ -229,6 +248,7 @@ export async function POST(req: NextRequest) {
               lastPlayDate: u.date,
               priority: computePriority(u.date),
               result: u.result,
+              previousPlayDate: u.previousPlayDate ?? undefined,
             },
           })
         ),
@@ -248,6 +268,8 @@ export async function POST(req: NextRequest) {
               result: u.result,
               priority: computePriority(u.date),
               remarks: row.remarks,
+              // Day-by-day: this row carries the play date it was recorded with
+              lastPlayDate: u.date,
             };
           }),
         }),
@@ -263,6 +285,7 @@ export async function POST(req: NextRequest) {
       matched: wanted.size,
       updated,
       unchanged: unchanged.count,
+      unchangedRecomputed: unchanged.recomputed,
       regular: results.regular,
       returned: results.returned,
       usedTodayDate: usingToday && !usingDialogDate,

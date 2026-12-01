@@ -19,6 +19,7 @@ function logActivity(
   customer: {
     id: string; accountId: string; name: string; team: string;
     callStatus: string; action: string; result: string; priority: string; remarks: string | null;
+    lastPlayDate?: Date | null;
   },
   changed: string[],
   actor: string
@@ -38,6 +39,8 @@ function logActivity(
         result: customer.result,
         priority: customer.priority,
         remarks: customer.remarks,
+        // Day-by-day: the row carries the play date that produced this result
+        ...(changed.includes("lastPlayDate") ? { lastPlayDate: customer.lastPlayDate } : {}),
       },
     })
     .catch((err: unknown) => console.error("Activity log failed:", err));
@@ -467,18 +470,32 @@ export async function PUT(req: NextRequest) {
     // only by these edits; direct priority/result edits stay manual.
     if ("lastPlayDate" in updateData) {
       updateData.priority = computePriority(updateData.lastPlayDate);
-      // Stop-gap rule: setting a play date implies a result. Gap = previous
-      // play -> new play (see resultForPlayDate). No previous date on record
-      // -> old customer coming back -> លេងវិញ. If the agent explicitly picks a
-      // result in the same save, that choice wins. Clearing the date never
-      // touches the result.
-      if (updateData.lastPlayDate && !(body.result === "REGULAR_PLAYER" || body.result === "RETURNED_PLAYER")) {
-        updateData.result = existing.lastPlayDate
-          ? resultForPlayDate(updateData.lastPlayDate as Date, new Date(existing.lastPlayDate))
-          : "RETURNED_PLAYER";
+      // Keep the gap chain: the previous play date is the lastPlayDate this
+      // change replaced (src/lib/priority.ts resultForPlayDate). Clearing a
+      // date leaves the chain (and the result) untouched. Explicit agent
+      // result picks in the same save still win.
+      const oldDate = existing.lastPlayDate ? new Date(existing.lastPlayDate) : null;
+      const newDate = updateData.lastPlayDate ? new Date(updateData.lastPlayDate as string | Date) : null;
+      if (newDate && oldDate && oldDate.getTime() !== newDate.getTime()) {
+        updateData.previousPlayDate = oldDate;
+      }
+      const explicitResult = body.result === "REGULAR_PLAYER" || body.result === "RETURNED_PLAYER";
+      // Stop-gap rule: a NEW play date implies a result. Gap = previous play
+      // -> this play; no previous on record -> old customer coming back ->
+      // លេងវិញ. Re-saving the same date is not a new play, so nothing is
+      // derived and the stored result can never snap back — that was the bug
+      // that got today-tab forcing removed. An explicit agent pick in the
+      // same save always wins, and clearing a date never touches the result.
+      if (!explicitResult && newDate) {
+        if (!oldDate) {
+          updateData.result = "RETURNED_PLAYER";
+        } else if (newDate.getTime() !== oldDate.getTime()) {
+          updateData.result = resultForPlayDate(newDate, oldDate);
+        }
       }
     } else if (updateData.result === "REGULAR_PLAYER" || updateData.result === "RETURNED_PLAYER") {
       // Marking someone as playing without a date implies a play today
+      if (existing.lastPlayDate) updateData.previousPlayDate = new Date(existing.lastPlayDate);
       updateData.lastPlayDate = new Date();
       updateData.priority = computePriority(updateData.lastPlayDate);
     }

@@ -795,7 +795,10 @@ export default function OldCustomersPage() {
           : data.dateSource === "today"
             ? "\n\n(No date column and no dialog date — today's date was used)"
             : "";
-        alert(`Last Play updated: ${data.updated}\nAlready correct: ${data.unchanged}${resultNote}${todayNote}${olderNote}${missingNote}${invalidNote}`);
+        const unchangedNote = data.unchangedRecomputed > 0
+          ? ` (result fixed for ${data.unchangedRecomputed})`
+          : "";
+        alert(`Last Play updated: ${data.updated}\nAlready correct: ${data.unchanged}${unchangedNote}${resultNote}${todayNote}${olderNote}${missingNote}${invalidNote}`);
         setShowLastPlayModal(false);
         fetchData();
       } else {
