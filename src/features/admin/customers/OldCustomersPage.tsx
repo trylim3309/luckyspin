@@ -1723,13 +1723,13 @@ export default function OldCustomersPage() {
         {/* Result Stats */}
         <div className="bg-white rounded-2xl border border-[#EAEBF1] shadow-[0_1px_3px_rgba(15,20,40,0.05)] p-4">
           <h3 className="text-[12px] font-bold uppercase tracking-wide text-[#8A8FA3] mb-3">Result Summary</h3>
-          {/* Period tabs: plays counted per lastPlayDate window (Cambodia time) */}
-          <div className="flex flex-wrap gap-1.5 mb-3">
+          {/* Period tabs: one row, each tab equal width at any card size */}
+          <div className="grid grid-cols-4 gap-1 mb-3">
             {SUMMARY_TABS.map(({ key, label }) => (
               <button
                 key={key}
                 onClick={() => setSummaryTab(key)}
-                className={`px-2.5 py-1 rounded-lg text-[12px] font-semibold transition-colors ${
+                className={`px-1 py-1 rounded-lg text-[11px] font-semibold text-center truncate transition-colors ${
                   summaryTab === key
                     ? "bg-[#EFF6FF] text-[#2563EB]"
                     : "text-[#8A8FA3] hover:bg-[#F5F6FA]"
