@@ -230,8 +230,9 @@ export async function GET(req: NextRequest) {
     // Aggregate stats server-side (counts of the filtered set) so the client
     // no longer needs to download every row just to compute tallies. Mirrors
     // the client's "today-tab" display transformation: rows whose followUpDate
-    // is today keep their action/result; all other rows display as
-    // action="__none__ / result=NOT_PLAYED_YET".
+    // is today keep their action; every row whose play is NOT recorded today
+    // (lastPlayDate) displays as result=NOT_PLAYED_YET — see todayDisplayResult
+    // in OldCustomersPage. Rows followed up today keep their stored action.
     const actionParamRaw = actionParam && actionParam !== "all" ? actionParam : undefined;
     const isSpecificActionFilter = !!actionParamRaw;
     const isSpecificResultFilter = !!(resultParam && resultParam !== "all");
@@ -257,21 +258,36 @@ export async function GET(req: NextRequest) {
       const todayStart = new Date(todayIso + "T00:00:00.000Z");
       const todayEnd = new Date(todayIso + "T23:59:59.999Z");
       const todayWhere: Prisma.OldCustomerWhereInput = { ...where, followUpDate: { gte: todayStart, lte: todayEnd } };
-      const [aRows, rRows, tRowsAll, countToday] = await Promise.all([
+      // Cambodia "played today" window: midnight in UTC+7 = 17:00 UTC the
+      // previous day (same convention as the week/month ranges above). A row
+      // outside it displays អត់ទាន់លេង, so its stored result must not count.
+      const khMidnight = new Date(Date.UTC(cambodiaYear, cambodiaMonth - 1, cambodiaDay - 1, 17, 0, 0));
+      const khMidnightEnd = new Date(Date.UTC(cambodiaYear, cambodiaMonth - 1, cambodiaDay, 16, 59, 59, 999));
+      const playedTodayWhere: Prisma.OldCustomerWhereInput = {
+        ...where,
+        lastPlayDate: { gte: khMidnight, lte: khMidnightEnd },
+      };
+      const [aRows, playedRows, tRowsAll, countToday] = await Promise.all([
         // action: rows followed up today keep their action; all other rows
         // display an empty action column (counted as "__none__")
         prisma.oldCustomer.groupBy({ by: ["action"], where: todayWhere, _count: true }),
-        // result: stored results display and count as-is (no display forcing)
-        prisma.oldCustomer.groupBy({ by: ["result"], where, _count: true }),
+        // result: rows played today count with their stored (transformed)
+        // result; all other rows fold into NOT_PLAYED_YET below
+        prisma.oldCustomer.groupBy({ by: ["result"], where: playedTodayWhere, _count: true }),
         prisma.oldCustomer.groupBy({ by: ["type"], where, _count: true }),
         prisma.oldCustomer.count({ where: todayWhere }),
       ]);
       const countRest = Math.max(total - countToday, 0);
+      const playedCount = playedRows.reduce((sum, r) => sum + r._count, 0);
+      const notPlayedTodayCount = Math.max(total - playedCount, 0);
       const actionStats = mapEmptyAction(aRows);
       if (countRest > 0 || countToday === 0) {
         actionStats.__none__ = (actionStats.__none__ || 0) + countRest;
       }
-      const resultStats = groupCounts(rRows, "result");
+      const resultStats = groupCounts(playedRows, "result");
+      if (notPlayedTodayCount > 0) {
+        resultStats.NOT_PLAYED_YET = (resultStats.NOT_PLAYED_YET || 0) + notPlayedTodayCount;
+      }
       const typeStats = groupCounts(tRowsAll, "type");
       stats = { action: actionStats, result: resultStats, type: typeStats };
     } else {

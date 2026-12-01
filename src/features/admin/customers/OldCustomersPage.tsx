@@ -96,6 +96,22 @@ const RESULT_COLORS: Record<OldResult, string> = {
   NOT_PLAYED_YET: "#6B7280",
 };
 
+// Today-tab result semantics (user 2026-12-01): the follow-up sheet starts
+// each day at អត់ទាន់លេង, and a row only shows its stored result once a play
+// is recorded TODAY (lastPlayDate — stamped by every result edit and by the
+// bulk upload). Derived from data instead of blind-forced so a just-saved
+// pick can never snap back (the bug that got the original forcing removed).
+// Dates are compared in Cambodia time (UTC+7): midnight-UTC file dates and
+// "now" stamps land on the same Cambodia day they were entered on.
+const khDayStr = (d: Date) => new Date(d.getTime() + 7 * 60 * 60 * 1000).toISOString().slice(0, 10);
+
+function todayDisplayResult(c: OldCustomer): OldCustomer {
+  if (c.lastPlayDate && khDayStr(new Date(c.lastPlayDate)) === khDayStr(new Date())) {
+    return c;
+  }
+  return { ...c, result: "NOT_PLAYED_YET" };
+}
+
 const TYPE_LABELS: Record<CustomerType, string> = {
   SMALL: "តូច",
   BIG: "ធំ",
@@ -319,17 +335,19 @@ export default function OldCustomersPage() {
 
       let displayCustomers = filteredCustomers;
       if (dateFilter === "today" && !isSpecificActionFilter && !isSpecificResultFilter) {
-        // Today-tab display reset: customers NOT scheduled today show an empty
-        // action column. The result column is NOT forced — forcing it to
-        // NOT_PLAYED_YET made every result edit snap back to the old value and
-        // the column could never visibly change. Stored results display and
-        // persist as edited.
+        // Today-tab display: the result column reads អត់ទាន់លេង for every
+        // customer whose play isn't recorded today (todayDisplayResult),
+        // and customers NOT scheduled today show an empty action column.
+        // Both derive from data at render time, so an agent's just-saved
+        // edit (result stamp lastPlayDate=now) displays immediately and
+        // never snaps back.
         displayCustomers = filteredCustomers.map((c: OldCustomer) => {
+          const d = todayDisplayResult(c);
           const followUp = c.followUpDate ? new Date(c.followUpDate).toISOString().split("T")[0] : null;
           if (followUp === todayStr) {
-            return c;
+            return d;
           }
-          return { ...c, action: "" as Action };
+          return { ...d, action: "" as Action };
         });
       }
 
@@ -551,10 +569,12 @@ export default function OldCustomersPage() {
           const todayStr = new Date().toISOString().split("T")[0];
           const newDisplay = newReal.map((c: OldCustomer) => {
             const followUp = c.followUpDate ? new Date(c.followUpDate).toISOString().split("T")[0] : null;
+            // Same semantics as the fetch-time today transform
+            let d = dateFilter === "today" ? todayDisplayResult(c) : c;
             if (dateFilter === "today" && followUp !== todayStr) {
-              return { ...c, action: "" as Action };
+              d = { ...d, action: "" as Action };
             }
-            return c;
+            return d;
           });
           setCustomers(newDisplay);
           // Also update paginatedDisplayCustomers to reflect the change immediately
