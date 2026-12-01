@@ -96,6 +96,15 @@ const RESULT_COLORS: Record<OldResult, string> = {
   NOT_PLAYED_YET: "#6B7280",
 };
 
+// Result Summary period tabs (user 2026-12-01): plays grouped by the period
+// their lastPlayDate falls in, counted by stored (transformed) result.
+const SUMMARY_TABS: { key: "today" | "yesterday" | "thisWeek" | "thisMonth"; label: string }[] = [
+  { key: "today", label: "Today" },
+  { key: "yesterday", label: "Yesterday" },
+  { key: "thisWeek", label: "This Week" },
+  { key: "thisMonth", label: "This Month" },
+];
+
 // Today-tab result semantics (user 2026-12-01): the follow-up sheet starts
 // each day at អត់ទាន់លេង, and a row only shows its stored result once a play
 // is recorded TODAY (lastPlayDate — stamped by every result edit and by the
@@ -180,6 +189,8 @@ export default function OldCustomersPage() {
   const [totalCustomers, setTotalCustomers] = useState(0);
   const [actionCounts, setActionCounts] = useState<Record<Action, number>>({} as Record<Action, number>);
   const [resultCounts, setResultCounts] = useState<Record<OldResult, number>>({} as Record<OldResult, number>);
+  const [summaryTab, setSummaryTab] = useState<"today" | "yesterday" | "thisWeek" | "thisMonth">("today");
+  const [summaryTotalPlayed, setSummaryTotalPlayed] = useState(0);
   const [typeCounts, setTypeCounts] = useState<Record<CustomerType, number>>({} as Record<CustomerType, number>);
 
   // Pagination
@@ -265,6 +276,21 @@ export default function OldCustomersPage() {
     createdAt: new Date().toISOString(),
   }), [currentAgent]);
 
+  // Result Summary tab counts (Today / Yesterday / This Week / This Month):
+  // team-scoped server query, independent of the sheet filters.
+  const loadResultSummary = useCallback(async (tab: string) => {
+    try {
+      const res = await fetch(`/api/admin/old-customers?summary=result&summaryPeriod=${tab}`, { credentials: "include" })
+        .then((r) => r.json());
+      if (res.summary) {
+        setResultCounts(res.summary as Record<OldResult, number>);
+        setSummaryTotalPlayed(res.totalPlayed || 0);
+      }
+    } catch (error) {
+      console.error("Result summary load failed:", error);
+    }
+  }, []);
+
   // Fetch data
   const fetchData = useCallback(async (opts?: { silent?: boolean; statsOnly?: boolean }) => {
     // Silent refresh (e.g. after an inline edit) updates rows + tallies without
@@ -315,10 +341,11 @@ export default function OldCustomersPage() {
       if (opts?.statsOnly) {
         const statsOnlyStats = custRes.stats || { action: {}, result: {}, type: {} };
         setActionCounts(statsOnlyStats.action as Record<Action, number>);
-        setResultCounts(statsOnlyStats.result as Record<OldResult, number>);
         setTypeCounts(statsOnlyStats.type as Record<CustomerType, number>);
         setTotalCustomers(custRes.total || 0);
         setIsLoading(false);
+        // Result Summary is period-scoped, refresh it on its own terms
+        loadResultSummary(summaryTabRef.current);
         return;
       }
 
@@ -363,8 +390,9 @@ export default function OldCustomersPage() {
       // the same today-tab display semantics), not from client-side tallying.
       const stats = custRes.stats || { action: {}, result: {}, type: {} };
       setActionCounts(stats.action as Record<Action, number>);
-      setResultCounts(stats.result as Record<OldResult, number>);
       setTypeCounts(stats.type as Record<CustomerType, number>);
+      // Result Summary tab is period-scoped: fetch its own counts
+      loadResultSummary(summaryTabRef.current);
 
       // Server returns exactly the current page
       allFilteredRef.current = filteredCustomers;
@@ -391,7 +419,23 @@ export default function OldCustomersPage() {
     } finally {
       setIsLoading(false);
     }
-  }, [dateFilter, telegramFilter, search, callStatusFilter, actionFilter, resultFilter, typeFilter, priorityFilter, remarksFilter, teamFilter, currentAgent?.id, createEmptyRow, isAdmin, transformDate, accountIdFilter]);
+  }, [dateFilter, telegramFilter, search, callStatusFilter, actionFilter, resultFilter, typeFilter, priorityFilter, remarksFilter, teamFilter, currentAgent?.id, createEmptyRow, isAdmin, transformDate, accountIdFilter, loadResultSummary]);
+
+  // Ref to always have the latest Result Summary tab inside fetchData
+  const summaryTabRef = useRef(summaryTab);
+  useEffect(() => { summaryTabRef.current = summaryTab; }, [summaryTab]);
+
+  // Tab switch: reload just the summary (the sheet fetch already covers the
+  // initial mount / agent change via fetchData)
+  const summaryTabFirstRun = useRef(true);
+  useEffect(() => {
+    if (summaryTabFirstRun.current) {
+      summaryTabFirstRun.current = false;
+      return;
+    }
+    if (!isAdmin) return;
+    loadResultSummary(summaryTab);
+  }, [summaryTab, isAdmin, loadResultSummary]);
 
   // Ref to always have latest currentPage inside fetchData callback
   const currentPageRef = useRef(currentPage);
@@ -1679,6 +1723,22 @@ export default function OldCustomersPage() {
         {/* Result Stats */}
         <div className="bg-white rounded-2xl border border-[#EAEBF1] shadow-[0_1px_3px_rgba(15,20,40,0.05)] p-4">
           <h3 className="text-[12px] font-bold uppercase tracking-wide text-[#8A8FA3] mb-3">Result Summary</h3>
+          {/* Period tabs: plays counted per lastPlayDate window (Cambodia time) */}
+          <div className="flex flex-wrap gap-1.5 mb-3">
+            {SUMMARY_TABS.map(({ key, label }) => (
+              <button
+                key={key}
+                onClick={() => setSummaryTab(key)}
+                className={`px-2.5 py-1 rounded-lg text-[12px] font-semibold transition-colors ${
+                  summaryTab === key
+                    ? "bg-[#EFF6FF] text-[#2563EB]"
+                    : "text-[#8A8FA3] hover:bg-[#F5F6FA]"
+                }`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
           <div className="space-y-2">
             {(Object.keys(RESULT_LABELS) as OldResult[]).map((key) => (
               <button
@@ -1697,6 +1757,10 @@ export default function OldCustomersPage() {
                 </span>
               </button>
             ))}
+          </div>
+          <div className="mt-3 pt-2 border-t border-[#EAEBF1] flex items-center justify-between">
+            <span className="text-[12px] font-semibold uppercase tracking-wide text-[#8A8FA3]">Played</span>
+            <span className="text-sm font-bold text-gray-700">{summaryTotalPlayed}</span>
           </div>
         </div>
 

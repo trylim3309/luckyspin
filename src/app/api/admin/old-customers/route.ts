@@ -135,6 +135,54 @@ export async function GET(req: NextRequest) {
       where.team = team as any;
     }
 
+    // Result Summary endpoint (user 2026-12-01): plays per period counted by
+    // result, team-scoped only — independent of the sheet's filters. A play
+    // is grouped under the period its lastPlayDate falls in (Cambodia time,
+    // 17:00 UTC convention shared with the week/month ranges above).
+    if (searchParams.get("summary") === "result") {
+      const period = searchParams.get("summaryPeriod") || "today";
+      const d1 = new Date(Date.UTC(cambodiaYear, cambodiaMonth - 1, cambodiaDay - 1, 17, 0, 0));
+      const d1End = new Date(Date.UTC(cambodiaYear, cambodiaMonth - 1, cambodiaDay, 16, 59, 59, 999));
+      const d2 = new Date(Date.UTC(cambodiaYear, cambodiaMonth - 1, cambodiaDay - 2, 17, 0, 0));
+      const d2End = new Date(Date.UTC(cambodiaYear, cambodiaMonth - 1, cambodiaDay - 1, 16, 59, 59, 999));
+      let window: { gte: Date; lte: Date };
+      if (period === "yesterday") {
+        window = { gte: d2, lte: d2End };
+      } else if (period === "thisWeek") {
+        const dayOfWeek = new Date(Date.UTC(cambodiaYear, cambodiaMonth - 1, cambodiaDay)).getDay();
+        const daysToMonday = dayOfWeek === 0 ? 6 : dayOfWeek - 1;
+        // Cambodia Monday-MIDNIGHT = (Monday date - 1) at 17:00 UTC. NB: the
+        // sheet's createdAt week/month ranges use 17:00 UTC ON the start date
+        // (= midnight of the NEXT Cambodia day) — a pre-existing quirk; play
+        // windows must anchor to the Cambodia day a play actually happened on.
+        window = {
+          gte: new Date(Date.UTC(cambodiaYear, cambodiaMonth - 1, cambodiaDay - daysToMonday - 1, 17, 0, 0)),
+          lte: d1End,
+        };
+      } else if (period === "thisMonth") {
+        // Cambodia 1st-of-month midnight = the 1st minus one day at 17:00 UTC
+        window = {
+          gte: new Date(Date.UTC(cambodiaYear, cambodiaMonth - 1, 0, 17, 0, 0)),
+          lte: d1End,
+        };
+      } else {
+        // today
+        window = { gte: d1, lte: d1End };
+      }
+      const rows = await prisma.oldCustomer.groupBy({
+        by: ["result"],
+        where: { ...where, lastPlayDate: window },
+        _count: true,
+      });
+      const summary: Record<string, number> = {};
+      let totalPlayed = 0;
+      for (const r of rows) {
+        summary[String(r.result)] = r._count;
+        totalPlayed += r._count;
+      }
+      return NextResponse.json({ summary, totalPlayed });
+    }
+
     // Today filter: no date filter, show all (client transforms action/result for display)
     if (dateFilter !== "today" && dateFrom && dateTo) {
       where.createdAt = { gte: dateFrom, lte: dateTo };
