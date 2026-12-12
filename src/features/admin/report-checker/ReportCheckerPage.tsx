@@ -38,6 +38,7 @@ const L = {
   lost: "ចាញ់",
   win: "ឈ្នះ",
   extraMoney: "លុយថែម",
+  newBalance: "លុយសល់ជាក់ស្តែង",
   summary: "សង្ខេបការគណនា",
   finalBalance: "សមតុល្យចុងក្រោយ",
   results: "លទ្ធផល",
@@ -53,10 +54,11 @@ export default function ReportCheckerPage() {
   const [winLostType, setWinLostType] = useState<WinLostType>("win");
   const [winLostAmount, setWinLostAmount] = useState("");
   const [extraMoney, setExtraMoney] = useState("");
+  const [newBalance, setNewBalance] = useState("");
 
   const inputs: CheckingInputs = useMemo(
-    () => ({ oldBalance, winLostType, winLostAmount, extraMoney }),
-    [oldBalance, winLostType, winLostAmount, extraMoney]
+    () => ({ oldBalance, winLostType, winLostAmount, extraMoney, newBalance }),
+    [oldBalance, winLostType, winLostAmount, extraMoney, newBalance]
   );
 
   // Single source of truth for the calculation result — derived, not stored,
@@ -69,6 +71,7 @@ export default function ReportCheckerPage() {
     setWinLostType("win");
     setWinLostAmount("");
     setExtraMoney("");
+    setNewBalance("");
   };
 
   const handleCopy = async () => {
@@ -246,6 +249,17 @@ export default function ReportCheckerPage() {
           />
         </div>
 
+        {/* Input 4: Actual remaining balance */}
+        <div style={{ marginTop: "18px" }}>
+          <AmountField
+            id="rc-new-balance"
+            label={L.newBalance}
+            value={newBalance}
+            onChange={(v) => setNewBalance(sanitizeAmountInput(v))}
+            prefix="៛"
+          />
+        </div>
+
         {/* Calculation summary */}
         <div style={{ marginTop: "20px", borderTop: "1px solid #EAEBF1", paddingTop: "16px" }}>
           <div
@@ -259,13 +273,17 @@ export default function ReportCheckerPage() {
           >
             {L.summary}
           </div>
-          <SummaryRow label={L.oldBalance} amount={formatSignedCents(parseToCents(oldBalance) ?? 0)} />
+          <SummaryRow
+            label={L.oldBalance}
+            amount={(parseToCents(oldBalance) ?? 0) > 0 ? formatCents(parseToCents(oldBalance) ?? 0) : formatSignedCents(parseToCents(oldBalance) ?? 0)}
+          />
           <SummaryRow
             label={winLostType === "win" ? L.win : L.lost}
             amount={formatSignedCents(winLostCents)}
             amountColor={winLostType === "win" ? "#16A34A" : "#DC2626"}
           />
-          <SummaryRow label={L.extraMoney} amount={formatSignedCents(extraCents)} last />
+          <SummaryRow label={L.extraMoney} amount={formatSignedCents(extraCents)} />
+          <SummaryRow label={L.newBalance} amount={formatSignedCents(parseToCents(newBalance) ?? 0)} last />
         </div>
       </div>
 

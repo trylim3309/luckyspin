@@ -13,6 +13,8 @@ export interface CheckingInputs {
   winLostType: WinLostType;
   winLostAmount: string;
   extraMoney: string;
+  /** លុយសល់ជាក់ស្តែង — actually counted remaining cash. */
+  newBalance: string;
 }
 
 export interface CheckingResult {
@@ -79,15 +81,16 @@ export function signedWinLostCents(rawAmount: string, type: WinLostType): number
 }
 
 /**
- * Final Balance = Old Balance + Win/Lost + Extra Money.
+ * Final Balance = (Old Balance + Win/Lost + Extra Money) − New Balance.
  * The one place the business formula lives.
  */
 export function computeFinalBalanceCents(inputs: CheckingInputs): number {
   const oldCents = parseToCents(inputs.oldBalance) ?? 0;
   const winLostCents = signedWinLostCents(inputs.winLostAmount, inputs.winLostType);
   const extraCents = parseToCents(inputs.extraMoney) ?? 0;
+  const newCents = parseToCents(inputs.newBalance) ?? 0;
 
-  const finalBalance = oldCents + winLostCents + extraCents;
+  const finalBalance = oldCents + winLostCents + extraCents - newCents;
   // Normalize -0 to 0.
   return Object.is(finalBalance, -0) ? 0 : finalBalance;
 }
@@ -115,8 +118,8 @@ export function formatCents(cents: number): string {
   return `${rielFormatter.format(Math.abs(cents) / 100)}${CURRENCY_SYMBOL}`;
 }
 
-/** Signed display: "+1,000.00៛" for positive, "−250.00៛" for negative,
- *  "0.00៛" for zero (no sign, no negative-zero). */
+/** Signed display: "+1,000៛" for positive, "−250៛" for negative,
+ *  "0៛" for zero (no sign, no negative-zero). */
 export function formatSignedCents(cents: number): string {
   if (cents > 0) return `+${formatCents(cents)}`;
   if (cents < 0) return `−${formatCents(cents)}`;
@@ -127,16 +130,21 @@ export function formatSignedCents(cents: number): string {
 export function buildCheckingReport(inputs: CheckingInputs, finalBalanceCents: number): string {
   const winLostCents = signedWinLostCents(inputs.winLostAmount, inputs.winLostType);
   const extraCents = parseToCents(inputs.extraMoney) ?? 0;
+  const newCents = parseToCents(inputs.newBalance) ?? 0;
   const result = getCheckingResult(finalBalanceCents);
 
   const oldCents = parseToCents(inputs.oldBalance) ?? 0;
 
+  // Plain amounts (no leading "+") for the two balance lines.
+  const plain = (cents: number) => (cents > 0 ? formatCents(cents) : formatSignedCents(cents));
+
   const lines: string[] = [
     "របាយការណ៍ផ្ទៀងផ្ទាត់",
     "────────────────────",
-    `លុយចាស់: ${oldCents > 0 ? formatCents(oldCents) : formatSignedCents(oldCents)}`,
+    `លុយចាស់: ${plain(oldCents)}`,
     `${inputs.winLostType === "win" ? "ឈ្នះ" : "ចាញ់"}: ${formatSignedCents(winLostCents)}`,
     `លុយថែម: ${formatSignedCents(extraCents)}`,
+    `លុយសល់ជាក់ស្តែង: ${plain(newCents)}`,
     "────────────────────",
     `សមតុល្យចុងក្រោយ: ${formatSignedCents(finalBalanceCents)}`,
     "",

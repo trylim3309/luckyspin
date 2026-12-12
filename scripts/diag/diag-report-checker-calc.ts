@@ -21,12 +21,12 @@ function expect(name: string, got: unknown, want: unknown) {
   }
 }
 
-const calc = (oldB: string, type: "win" | "lost", amt: string, extra: string) =>
-  computeFinalBalanceCents({ oldBalance: oldB, winLostType: type, winLostAmount: amt, extraMoney: extra });
+const calc = (oldB: string, type: "win" | "lost", amt: string, extra: string, newB = "") =>
+  computeFinalBalanceCents({ oldBalance: oldB, winLostType: type, winLostAmount: amt, extraMoney: extra, newBalance: newB });
 
 // Spec table
-expect("1000 +250 +50 -> 130000", calc("1000", "win", "250", "50"), 130000);
-expect("1000 -250 +50 -> 80000", calc("1000", "lost", "250", "50"), 80000);
+expect("1000 +250 +50 -> +130000", calc("1000", "win", "250", "50"), 130000);
+expect("1000 -250 +50 -> +80000", calc("1000", "lost", "250", "50"), 80000);
 expect("1000 -1500 +50 -> -45000", calc("1000", "lost", "1500", "50"), -45000);
 expect("1000 -1000 0 -> 0", calc("1000", "lost", "1000", "0"), 0);
 expect("0 0 0 -> 0 (empty strings)", calc("", "lost", "", ""), 0);
@@ -34,7 +34,14 @@ expect("500 -600 +100 -> 0", calc("500", "lost", "600", "100"), 0);
 expect("500 +100 -700 -> -10000", calc("500", "win", "100", "-700"), -10000);
 expect("100.50 -50.25 +10.25 -> 6050", calc("100.50", "lost", "50.25", "10.25"), 6050);
 expect("0.1+0.2 style float safety: 0.10 -0.05 -> 5", calc("0.10", "lost", "0.05", ""), 5);
-expect("decimal precision 10.005 truncates to 10.00 (sanitize caps 2dp)", calc("10.005", "win", "", ""), 1000);
+expect("10.005 -> 1000 (engine tolerant, UI blocks decimals)", calc("10.005", "win", "", ""), 1000);
+
+// New Balance (លុយសល់ជាក់ស្តែង): Final = (old + winlost + extra) - new
+expect("1000 -250 +50, new 800 -> 0 balanced", calc("1000", "lost", "250", "50", "800"), 0);
+expect("1000 -250 +50, new 750 -> +50 shortage", calc("1000", "lost", "250", "50", "750"), 5000);
+expect("1000 -250 +50, new 850 -> -50 surplus", calc("1000", "lost", "250", "50", "850"), -5000);
+expect("empty new balance treated as zero", calc("1000", "lost", "250", "50", ""), 80000);
+expect("new balance alone subtracts", calc("", "win", "", "", "1200"), -120000);
 
 // Result conditions (exact business rules — do not reverse)
 expect("balance>0 -> shortage បាត់លុយ", getCheckingResult(80000).label, "បាត់លុយ");
@@ -75,9 +82,13 @@ expect("zero shows no sign (no negative-zero, KHR)", formatSignedCents(-0), "0�
 expect("format neg shows abs (KHR)", formatCents(-45000), "450៛");
 
 // Report text
-const report = buildCheckingReport({ oldBalance: "1000", winLostType: "lost", winLostAmount: "250", extraMoney: "50" }, 80000);
+const report = buildCheckingReport(
+  { oldBalance: "1000", winLostType: "lost", winLostAmount: "250", extraMoney: "50", newBalance: "800" },
+  0
+);
 console.log("---- sample report ----\n" + report + "\n-----------------------");
-expect("report includes result", report.includes("បាត់លុយ: 800៛"), true);
+expect("report includes new balance line", report.includes("លុយសល់ជាក់ស្តែង: 800៛"), true);
+expect("report includes balanced result", report.includes("លុយត្រូវគ្នា: 0៛"), true);
 
 console.log(failures === 0 ? "\nALL PASS" : `\n${failures} FAILURES`);
 process.exit(failures === 0 ? 0 : 1);
