@@ -22,6 +22,7 @@ import {
   Shield,
   Dices,
   Target,
+  ClipboardCheck,
 } from "lucide-react";
 import { useLanguage } from "@/i18n/LanguageProvider";
 
@@ -59,6 +60,7 @@ const permissionMap: Record<string, string[]> = {
   customers: ["/admin/customers/new", "/admin/customers/old"],
   telegram: ["/admin/telegram", "/admin/telegram/leads", "/admin/telegram/contacts"],
   games: ["/admin/games"],
+  report_checker: ["/admin/report-checker"],
 };
 
 export function AdminSidebar({ collapsed, hidden, onCollapsedChange, onHiddenChange, adminLogoUrl, permissions, role }: AdminSidebarProps) {
@@ -88,6 +90,7 @@ export function AdminSidebar({ collapsed, hidden, onCollapsedChange, onHiddenCha
     { href: "/admin/customers/old", label: t("common.oldCustomers"), icon: UserCheck },
     { href: "/admin/roles", label: t("common.roles"), icon: Shield },
     { href: "/admin/games", label: t("common.games") || "Games", icon: Dices },
+    { href: "/admin/report-checker", label: t("common.reportChecker"), icon: ClipboardCheck },
   ];
 
   const spinManagementItems = navItems.filter(item =>
@@ -313,8 +316,8 @@ export function AdminSidebar({ collapsed, hidden, onCollapsedChange, onHiddenCha
           padding: "4px 10px 10px",
         }}
       >
-        {/* Top-level: Dashboard + Accounts (Accounts is NOT part of Spin Management) */}
-        {navItems.filter(item => ["/admin/dashboard", "/admin/users"].includes(item.href)).map((item) => {
+        {/* Top-level: Dashboard + Report Checker + Accounts (Accounts is NOT part of Spin Management) */}
+        {navItems.filter(item => ["/admin/dashboard", "/admin/report-checker", "/admin/users"].includes(item.href)).map((item) => {
           const isActive = pathname === item.href;
           return (
             <a
