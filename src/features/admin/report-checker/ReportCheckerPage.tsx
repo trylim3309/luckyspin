@@ -218,7 +218,7 @@ export default function ReportCheckerPage() {
                       onClick={() => setWinLostType("win")}
                     />
                   </div>
-                  <div style={{ flex: "1 1 190px", minWidth: 0 }}>
+                  <div className="rc-wl-amount">
                     <AmountField id="rc-win-lost-amount" ariaLabel={L.winLost} value={winLostAmount}
                       onChange={(v) => setWinLostAmount(sanitizeAmountInput(v))} prefix={`${amountSign} ៛`} />
                   </div>
@@ -401,6 +401,7 @@ export default function ReportCheckerPage() {
         /* Win/Lost segmented switch + signed amount share one line,
            wrapping gracefully when the space is tight */
         .rc-wl { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+        .rc-wl-amount { flex: 1 1 190px; min-width: 0; }
         .rc-seg {
           display: flex;
           flex: 1 1 200px;
@@ -484,10 +485,12 @@ export default function ReportCheckerPage() {
           .rc-upper-grid { grid-template-columns: 7fr 5fr; }
         }
         @media (max-width: 560px) {
-          .rc-row { flex-direction: column; align-items: stretch; gap: 7px; padding: 10px 0; }
+          .rc-row { flex-direction: column; align-items: stretch; gap: 6px; padding: 8px 0; }
           .rc-row-label { flex: none; }
-          .rc-wl { flex-direction: column; align-items: stretch; }
+          .rc-wl { flex-direction: column; align-items: stretch; gap: 7px; }
+          .rc-wl-amount { flex: none; }
           .rc-seg { flex: none; max-width: none; }
+          .rc-seg-btn { padding: 7px 6px; }
         }
         @media (prefers-reduced-motion: reduce) {
           .rc-input, .rc-btn-press, .rc-seg-btn, .rc-seg-check, .rc-result-row, .rc-result-row * { transition: none !important; }
