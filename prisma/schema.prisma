@@ -370,6 +370,89 @@ model TelegramLead {
   @@index([leadScore])
 }
 
+// SB24 partner integration. One config per existing Team (1:1, team is the
+// FK); credentials are stored AES-256-GCM encrypted (src/lib/sb24/crypto.ts),
+// never plaintext. Connection state lives here too so the API Configurations
+// page shows real status, not guesses.
+model SB24Config {
+  id                    String   @id @default(cuid())
+  team                  Team     @unique
+  provider              String   @default("SB24")
+  serverUrl             String?
+  apiBaseUrl            String?
+  authEndpoint          String?
+  reportEndpoint        String?
+  authMethod            String   @default("FORM")
+  timeoutMs             Int      @default(20000)
+  masterUsername        String?
+  masterPasswordEnc     String? // AES-256-GCM blob; key in SB24_CREDENTIAL_KEY env
+  integrationEnabled    Boolean  @default(false)
+  // NOT_CONFIGURED | TESTING | CONNECTED | AUTH_FAILED | SESSION_EXPIRED |
+  // SERVER_UNAVAILABLE | CONFIG_ERROR | DISABLED
+  connectionStatus      String   @default("NOT_CONFIGURED")
+  statusMessage         String?
+  lastConnectionAttempt DateTime?
+  lastSuccessfulConnect DateTime?
+  lastAuthFailure       DateTime?
+  lastConfigUpdate      DateTime?
+  lastConnectionError   String?
+  responseTimeMs        Int? // last successful reachability/auth round-trip
+  configVersion         Int      @default(1) // bumped on every change; external sessions carry it and are invalidated on mismatch
+  updatedBy             String? // AdminUser id (or name) of last editor
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt
+
+  logs SB24ConnectionLog[]
+
+  @@index([connectionStatus])
+}
+
+// Append-only connection + audit trail (test connection, auth attempts,
+// config changes, enable/disable). Messages are safe: no credentials, no
+// cookies, no raw provider payloads.
+model SB24ConnectionLog {
+  id         String     @id @default(cuid())
+  configId   String
+  team       Team
+  adminId    String? // acting local admin (null = system/test)
+  adminName  String?
+  action     String // TEST | SAVE | ENABLE | DISABLE | MASTER_LOGIN | AGENT_LOGIN | REPORT | DISCONNECT | LOGOUT
+  status     String // OK | FAIL | AUTH_FAILED | TIMEOUT | BLOCKED ...
+  message    String?
+  durationMs Int?
+  createdAt  DateTime   @default(now())
+
+  config SB24Config @relation(fields: [configId], references: [id], onDelete: Cascade)
+
+  @@index([configId, createdAt])
+  @@index([team, createdAt])
+  @@index([createdAt])
+}
+
+// Isolated external reporting session: one row per (admin user, team, agent).
+// The id is an opaque random reference handed to the frontend — real provider
+// session state (cookies/tokens) is stored encrypted server-side and never
+// returned to the client. Team switching always creates a new row.
+model SB24AgentSession {
+  id             String    @id @default(cuid())
+  adminUserId    String
+  adminName      String
+  team           Team
+  agentUsername  String
+  status         String    @default("ACTIVE") // ACTIVE | REVOKED | EXPIRED
+  providerState  String? // encrypted external master+agent session state for this isolated session
+  configVersion  Int // config version at creation — mismatch => stale session
+  createdAt      DateTime  @default(now())
+  lastUsedAt     DateTime  @default(now())
+  expiresAt      DateTime
+  revokedAt      DateTime?
+  revokedReason  String? // SWITCH_AGENT | SWITCH_TEAM | DISCONNECT | ADMIN_LOGOUT | CONFIG_CHANGE | EXPIRED
+
+  @@index([adminUserId, status])
+  @@index([team, status])
+  @@index([expiresAt])
+}
+
 enum CallStatus {
   NOT_CONTACTED
   CALLED

@@ -1,0 +1,68 @@
+// GET: daily report through the active isolated agent session.
+// Requires: admin auth + sb24 permission + team authorization (validated each
+// request) + active agent session (created by /api/admin/sb24/auth).
+
+import { NextRequest, NextResponse } from "next/server";
+import { prisma } from "@/lib/prisma";
+import { requireSb24Admin } from "@/lib/sb24/session";
+import { AgentSessionError } from "@/lib/sb24/agent-session-service";
+import {
+  DailyReportResult,
+  getDailyReport,
+  validateReportDate,
+} from "@/lib/sb24/report-service";
+import { ExternalVerificationRequiredError } from "@/lib/sb24/client";
+import { checkRate, trimRateBuckets } from "@/lib/sb24/rate-limit";
+
+function lookupAdmin(id: string) {
+  return prisma.adminUser.findUnique({
+    where: { id },
+    select: { id: true, name: true, role: true, permissions: true, teams: true },
+  });
+}
+
+export async function GET(req: NextRequest) {
+  const guard = await requireSb24Admin(req, { lookupAdmin });
+  if (guard.error) return guard.error;
+  const { session } = guard;
+
+  try {
+    const raw = req.nextUrl.searchParams.get("date");
+    const reportDate = validateReportDate(raw);
+
+    trimRateBuckets();
+    const rate = checkRate(`sb24report:${session.id}`, 30, 60_000);
+    if (!rate.ok) {
+      return NextResponse.json(
+        { error: `Too many report requests — try again in ${rate.retryAfterSec}s` },
+        { status: 429 }
+      );
+    }
+
+    const result: DailyReportResult = await getDailyReport(session.id, reportDate, {
+      adminId: session.id,
+      adminName: session.name,
+    });
+    return NextResponse.json(result);
+  } catch (error: unknown) {
+    if (error instanceof ExternalVerificationRequiredError) {
+      // Honest pending state — never a fabricated report, never a fake success.
+      return NextResponse.json(
+        { error: error.message, code: "PENDING_VERIFICATION" },
+        { status: 503 }
+      );
+    }
+    if (error instanceof AgentSessionError) {
+      if (error.code === "INVALID_DATE") {
+        return NextResponse.json({ error: error.message, code: error.code }, { status: 400 });
+      }
+      const status =
+        error.code === "MISSING_CONFIG" || error.code === "DISABLED" ? 409 :
+        error.code === "FORBIDDEN_TEAM" ? 403 :
+        401;
+      return NextResponse.json({ error: error.message, code: error.code }, { status });
+    }
+    console.error("SB24 daily report error:", error);
+    return NextResponse.json({ error: "Report retrieval failed" }, { status: 500 });
+  }
+}

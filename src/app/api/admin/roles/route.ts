@@ -2,8 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 
 // In-memory role permissions (in production, this could be stored in DB)
 const rolePermissions: Record<string, string[]> = {
-  SUPER_ADMIN: ["prizes", "conditions", "result_control", "users", "spin_history", "promotions", "sale_commission", "team", "settings", "customers"],
-  ADMIN: ["prizes", "conditions", "result_control", "users", "spin_history", "promotions", "sale_commission", "team", "settings", "customers"],
+  SUPER_ADMIN: ["prizes", "conditions", "result_control", "users", "spin_history", "promotions", "sale_commission", "team", "settings", "customers", "sb24"],
+  ADMIN: ["prizes", "conditions", "result_control", "users", "spin_history", "promotions", "sale_commission", "team", "settings", "customers", "sb24"],
   AGENT: ["customers", "spin_history"],
   TEAM_LEADER: ["customers", "spin_history", "team"],
   MANAGER: ["prizes", "conditions", "spin_history", "promotions", "sale_commission", "team", "customers"],

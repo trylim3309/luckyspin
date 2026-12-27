@@ -20,6 +20,22 @@ export async function POST(request: NextRequest) {
     clearTeamSessionCookies(response);
   } else {
     // Global logout (admin / generic): clear every team session
+    // SB24: any external reporting sessions opened by this admin end here,
+    // because their isolation is keyed to the local identity.
+    try {
+      const adminCookie = request.cookies.get("admin_session");
+      if (adminCookie) {
+        const parsed = JSON.parse(
+          Buffer.from(adminCookie.value, "base64").toString()
+        ) as { id?: string; type?: string };
+        if (parsed.type === "admin" && parsed.id) {
+          const { revokeAllForAdmin } = await import("@/lib/sb24/agent-session-service");
+          await revokeAllForAdmin(parsed.id);
+        }
+      }
+    } catch {
+      // logout continues regardless — never fail a sign-out on this
+    }
     response.cookies.set("admin_session", "", {
       httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "lax", maxAge: 0, path: "/",
     });

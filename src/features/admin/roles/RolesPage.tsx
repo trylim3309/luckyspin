@@ -18,6 +18,7 @@ import {
   Check,
   Info,
   Target,
+  Network,
 } from "lucide-react";
 
 type Role = "SUPER_ADMIN" | "ADMIN" | "AGENT" | "TEAM_LEADER" | "MANAGER" | "VIEWER";
@@ -60,6 +61,7 @@ const PERMISSION_ICONS: Record<string, React.ComponentType<{ className?: string 
   team: Handshake,
   settings: Atom,
   customers: Users,
+  sb24: Network,
 };
 
 const PERMISSIONS = [
@@ -73,6 +75,7 @@ const PERMISSIONS = [
   { key: "team", label: "Team Management", description: "View team stats and leaderboard" },
   { key: "settings", label: "Settings", description: "Configure system settings" },
   { key: "customers", label: "Customers", description: "Manage customer CRM" },
+  { key: "sb24", label: "SB24", description: "Manage SB24 API connections and daily reports" },
 ];
 
 export default function RolesPage() {

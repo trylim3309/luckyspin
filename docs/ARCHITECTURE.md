@@ -68,6 +68,7 @@ and `app/api/admin/<system>/` (API). Shared UI everyone may reuse:
 | Telegram | `features/admin/telegram/` | `api/admin/telegram/*`, `api/telegram/*` |
 | Staff & roles | `features/admin/{admin-users,roles}/` | `api/admin/{admin-users,roles}` |
 | Settings / team / dashboard / history | matching `features/admin/<system>/` | matching `api/admin/*` |
+| SB24 (partner integration) | `features/admin/sb24/` | `api/admin/sb24/*` (see `docs/SB24.md`) |
 | Auth (players) | `features/marketing/` | `api/auth/*` |
 
 ## Conventions

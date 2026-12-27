@@ -23,6 +23,8 @@ import {
   Dices,
   Target,
   ClipboardCheck,
+  Network,
+  CalendarClock,
 } from "lucide-react";
 import { useLanguage } from "@/i18n/LanguageProvider";
 
@@ -61,6 +63,7 @@ const permissionMap: Record<string, string[]> = {
   telegram: ["/admin/telegram", "/admin/telegram/leads", "/admin/telegram/contacts"],
   games: ["/admin/games"],
   report_checker: ["/admin/report-checker"],
+  sb24: ["/admin/sb24"],
 };
 
 export function AdminSidebar({ collapsed, hidden, onCollapsedChange, onHiddenChange, adminLogoUrl, permissions, role }: AdminSidebarProps) {
@@ -71,6 +74,10 @@ export function AdminSidebar({ collapsed, hidden, onCollapsedChange, onHiddenCha
   const [settingOpen, setSettingOpen] = useState(true);
   const [marketingOpen, setMarketingOpen] = useState(true);
   const [customersOpen, setCustomersOpen] = useState(true);
+  const [sb24Open, setSb24Open] = useState(true);
+  // SB24 auto-expands whenever the user is on one of its pages (derived, so
+  // no effect round-trip).
+  const sb24EffectiveOpen = pathname.startsWith("/admin/sb24") ? true : sb24Open;
 
   const navItems: { href: string; label: string; icon: typeof MessageSquare }[] = [
     { href: "/admin/dashboard", label: t("common.dashboard"), icon: LayoutDashboard },
@@ -91,6 +98,8 @@ export function AdminSidebar({ collapsed, hidden, onCollapsedChange, onHiddenCha
     { href: "/admin/roles", label: t("common.roles"), icon: Shield },
     { href: "/admin/games", label: t("common.games") || "Games", icon: Dices },
     { href: "/admin/report-checker", label: t("common.reportChecker"), icon: ClipboardCheck },
+    { href: "/admin/sb24/api-configurations", label: t("common.sb24ApiConfigurations"), icon: Network },
+    { href: "/admin/sb24/daily-reports", label: t("common.sb24DailyReports"), icon: CalendarClock },
   ];
 
   const spinManagementItems = navItems.filter(item =>
@@ -111,6 +120,12 @@ export function AdminSidebar({ collapsed, hidden, onCollapsedChange, onHiddenCha
   const customerItems = navItems
     .filter(item => CUSTOMER_ORDER.includes(item.href))
     .sort((a, b) => CUSTOMER_ORDER.indexOf(a.href) - CUSTOMER_ORDER.indexOf(b.href));
+
+  // SB24 section: partner API configurations + external daily reports.
+  const SB24_ORDER = ["/admin/sb24/api-configurations", "/admin/sb24/daily-reports"];
+  const sb24Items = navItems
+    .filter(item => SB24_ORDER.includes(item.href))
+    .sort((a, b) => SB24_ORDER.indexOf(a.href) - SB24_ORDER.indexOf(b.href));
 
   // Filter nav items based on permissions
   const canAccess = (href: string): boolean => {
@@ -143,6 +158,7 @@ export function AdminSidebar({ collapsed, hidden, onCollapsedChange, onHiddenCha
   const filteredSettingItems = settingItems.filter(item => canAccess(item.href));
   const filteredMarketingItems = marketingItems.filter(item => canAccess(item.href));
   const filteredCustomerItems = customerItems.filter(item => canAccess(item.href));
+  const filteredSb24Items = sb24Items.filter(item => canAccess(item.href));
 
   // Check screen size
   useEffect(() => {
@@ -405,6 +421,35 @@ export function AdminSidebar({ collapsed, hidden, onCollapsedChange, onHiddenCha
 
         {/* Customer Items */}
         {(collapsed || customersOpen) && filteredCustomerItems.map((item) => {
+          const active = isActive(item.href);
+          return (
+            <a
+              key={item.href}
+              href={item.href}
+              className={`sb-item ${active ? "sb-active" : ""}`}
+              style={{ justifyContent: collapsed ? "center" : "flex-start" }}
+            >
+              <item.icon style={{ width: "19px", height: "19px", flexShrink: 0, pointerEvents: "none" }} />
+              {!collapsed && <span className="sb-item-label">{item.label}</span>}
+            </a>
+          );
+        })}
+
+        {/* SB24 Section */}
+        {!collapsed && filteredSb24Items.length > 0 && (
+          <div style={sectionHeaderStyle}>
+            <button
+              onClick={() => setSb24Open(!sb24Open)}
+              className="sb-section-toggle"
+            >
+              <span>SB24</span>
+              <ChevronRight style={{ width: "13px", height: "13px", transform: sb24EffectiveOpen ? "rotate(90deg)" : "rotate(0deg)", transition: "transform 0.2s" }} />
+            </button>
+          </div>
+        )}
+
+        {/* SB24 Items */}
+        {(collapsed || sb24EffectiveOpen) && filteredSb24Items.map((item) => {
           const active = isActive(item.href);
           return (
             <a

@@ -20,8 +20,8 @@ export const ROLE_COLORS: Record<Role, string> = {
 
 // Default permissions per role - can be overridden per user
 export const ROLE_DEFAULT_PERMISSIONS: Record<Role, string[]> = {
-  SUPER_ADMIN: ["prizes", "conditions", "result_control", "users", "spin_history", "promotions", "team", "settings", "customers"],
-  ADMIN: ["prizes", "conditions", "result_control", "users", "spin_history", "promotions", "team", "settings", "customers"],
+  SUPER_ADMIN: ["prizes", "conditions", "result_control", "users", "spin_history", "promotions", "team", "settings", "customers", "sb24"],
+  ADMIN: ["prizes", "conditions", "result_control", "users", "spin_history", "promotions", "team", "settings", "customers", "sb24"],
   AGENT: ["customers", "spin_history"],
   TEAM_LEADER: ["customers", "spin_history", "team"],
   MANAGER: ["prizes", "conditions", "spin_history", "promotions", "team", "customers"],
@@ -39,6 +39,7 @@ export const PERMISSIONS = [
   { key: "team", label: "Team Management" },
   { key: "settings", label: "Settings" },
   { key: "customers", label: "Customers" },
+  { key: "sb24", label: "SB24" },
 ];
 
 export async function downscaleToDataUrl(file: File, maxSize = 192): Promise<string> {
