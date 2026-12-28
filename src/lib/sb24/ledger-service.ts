@@ -48,6 +48,12 @@ export interface LedgerReport {
 }
 
 export const KHMER_TITLE = "របាយការណ៍ចំណូលប្រចាំថ្ងៃ";
+/**
+ * Reserved key for the manual លុយទឹក (water-money) row appended to every
+ * ledger: not a provider transaction — only its Promotion amount is
+ * entered. Persisted in SB24Promotion under this txId (team + agent scope).
+ */
+export const WATER_TX_ID = "__WATER__";
 
 // Provider downline names are supplied by the caller (client.fetchDownlineNames:
 // username → accountInfo, the partner portal's own per-account info). Blank

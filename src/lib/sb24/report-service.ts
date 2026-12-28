@@ -318,7 +318,8 @@ export async function getCashLedger(
   // field — these are bookkeeping-only values, shown only when saved.
   // Untyped rows stay blank.
   try {
-    const ids = rows.map((r) => r.txId).filter((id): id is string => !!id);
+    const { WATER_TX_ID } = ledger;
+    const ids = [...rows.map((r) => r.txId).filter((id): id is string => !!id), WATER_TX_ID];
     const saved = ids.length
       ? await prisma.sB24Promotion.findMany({
           where: { team: session.team as never, agentUsername: session.agentUsername, txId: { in: ids } },
@@ -332,6 +333,24 @@ export async function getCashLedger(
       if (!p) continue;
       r.promotion = p.khr ?? null;
     }
+    // Default manual row: លុយទឹក (water money) — no provider amounts, only the
+    // Promotion amount is entered (bookkeeping subtracted via the promotion
+    // totals). Always present at the bottom of the report.
+    const water = saved.find((p) => p.txId === WATER_TX_ID);
+    rows.push({
+      txId: WATER_TX_ID,
+      account: "លុយទឹក",
+      name: "លុយទឹក",
+      bankIn: "",
+      firstTime: null,
+      lastTime: null,
+      deposit: { USD: null, KHR: null },
+      withdraw: { USD: null, KHR: null },
+      net: { USD: null, KHR: null },
+      promotion: water?.khr ?? null,
+      txCount: 0,
+      channels: [],
+    });
   } catch {
     // promotion storage unavailable → cells stay blank; ledger values intact
   }

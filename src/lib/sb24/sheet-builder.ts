@@ -143,11 +143,13 @@ export async function buildDailyWorkbook(input: SheetInput): Promise<Uint8Array>
   let R = 3;
   for (let i = 0; i < input.rows.length; i++) {
     const r = input.rows[i];
-    const rowFill = i % 2 === 1 ? C.alt : C.data;
+    // manual លុយទឹក row → light yellow, matches the on-screen styling
+    const isWater = r.account === "លុយទឹក";
+    const rowFill = isWater ? "FFF2CC" : i % 2 === 1 ? C.alt : C.data;
     set(R, 0, mk(i + 1, { fill: rowFill, align: "center" }));
     set(R, 1, mk(fmtKhmerTime(r.firstTime), { fill: rowFill, align: "center" }));
     set(R, 2, mk(r.name || "", { fill: rowFill, align: "left" }));
-    set(R, 3, mk(r.account, { bold: true, fill: rowFill, align: "left" }));
+    set(R, 3, mk(r.account, { bold: true, fill: rowFill, align: "left", ...(isWater ? {} : {}) }));
     set(R, 4, mk(r.bankIn, { fill: rowFill, align: "center" }));
     set(R, 5, mk(r.channels.join(", "), { fill: rowFill, align: "center" }));
     set(R, 6, pick(r.deposit.USD) == null ? blank(rowFill) : mk(r.deposit.USD as number, { fill: rowFill, numFmt: "#,##0.00" }));

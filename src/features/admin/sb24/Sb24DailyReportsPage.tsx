@@ -25,6 +25,8 @@ import {
 import { AgentSessionInfo, formatDateTime, providerToday, shiftDate } from "./shared";
 import { Sb24VerificationSection, VerificationExport } from "./Sb24Verification";
 import { buildDailyWorkbook } from "@/lib/sb24/sheet-builder";
+import { WATER_TX_ID } from "@/lib/sb24/ledger-service";
+const WATER_FILL = "#FFF2CC"; // light yellow — manual លុយទឹក row
 
 // ---------------------------------------------------------------- types
 
@@ -596,6 +598,9 @@ const NET_SUB = "#BDD7EE";
 const BORDER = "#9DA6B5";
 const GRID = "#D9D9D9";
 
+/** The manual លុយទឹក (water money) row — rendered with a light-yellow fill. */
+const isWaterRow = (r: LedgerRowData): boolean => r.txId === WATER_TX_ID;
+
 function cellCls(v: number | null | undefined): string {
   if (v == null) return "";
   return v < 0 ? "text-[#C00000]" : "text-[#1A1D27]";
@@ -771,19 +776,19 @@ function LedgerTable(props: {
         <tbody>
           {p.rows.map((r, i) => (
             <tr key={`${r.account}-${i}`} className="hover:bg-[#F2F7EC]">
-              <td className="text-center" style={{ border: `1px solid ${GRID}`, padding: "2px 6px" }}>{i + 1}</td>
-              <td className="text-center tabular-nums" style={{ border: `1px solid ${GRID}`, padding: "2px 6px" }}>{fmtKhmerTime(r.firstTime)}</td>
-              <td style={{ border: `1px solid ${GRID}`, padding: "2px 6px", maxWidth: 170 }}><span className="block truncate" title={r.name || undefined}>{r.name || ""}</span></td>
-              <td className="font-semibold" style={{ border: `1px solid ${GRID}`, padding: "2px 6px" }}>{r.account}</td>
-              <td className="text-center font-semibold text-[#495057]" style={{ border: `1px solid ${GRID}`, padding: "2px 6px" }}>{r.bankIn}</td>
-              <td className="text-center" style={{ border: `1px solid ${GRID}`, padding: "2px 6px" }}>{r.channels.length > 0 ? r.channels.join(", ") : ""}</td>
-              <td className={`text-right tabular-nums ${cellCls(r.deposit.USD)}`} style={{ border: `1px solid ${GRID}`, padding: "2px 6px" }}>{fmtUsd(r.deposit.USD)}</td>
-              <td className={`text-right tabular-nums ${cellCls(r.deposit.KHR)}`} style={{ border: `1px solid ${GRID}`, padding: "2px 6px" }}>{fmtKhr(r.deposit.KHR)}</td>
-              <td className={`text-right tabular-nums ${cellCls(r.withdraw.USD)}`} style={{ border: `1px solid ${GRID}`, padding: "2px 6px" }}>{fmtUsd(r.withdraw.USD)}</td>
-              <td className={`text-right tabular-nums ${cellCls(r.withdraw.KHR)}`} style={{ border: `1px solid ${GRID}`, padding: "2px 6px" }}>{fmtKhr(r.withdraw.KHR)}</td>
-              <td className={`text-right tabular-nums ${cellCls(r.net.USD)}`} style={{ border: `1px solid ${GRID}`, padding: "2px 6px" }}>{fmtUsd(r.net.USD)}</td>
-              <td className={`text-right tabular-nums ${cellCls(r.net.KHR)}`} style={{ border: `1px solid ${GRID}`, padding: "2px 6px" }}>{fmtKhr(r.net.KHR)}</td>
-              <td className="text-right" style={{ border: `1px solid ${GRID}`, padding: "2px 4px" }}>
+              <td className="text-center" style={{ border: `1px solid ${GRID}`, padding: "2px 6px", background: isWaterRow(r) ? WATER_FILL : undefined }}>{i + 1}</td>
+              <td className="text-center tabular-nums" style={{ border: `1px solid ${GRID}`, padding: "2px 6px", background: isWaterRow(r) ? WATER_FILL : undefined }}>{fmtKhmerTime(r.firstTime)}</td>
+              <td style={{ border: `1px solid ${GRID}`, padding: "2px 6px", maxWidth: 170, background: isWaterRow(r) ? WATER_FILL : undefined }} className="font-bold text-[#17212B]"><span className="block truncate" title={r.name || undefined}>{r.name || ""}</span></td>
+              <td className="font-semibold" style={{ border: `1px solid ${GRID}`, padding: "2px 6px", background: isWaterRow(r) ? WATER_FILL : undefined }}>{r.account}</td>
+              <td className="text-center font-semibold text-[#495057]" style={{ border: `1px solid ${GRID}`, padding: "2px 6px", background: isWaterRow(r) ? WATER_FILL : undefined }}>{r.bankIn}</td>
+              <td className="text-center" style={{ border: `1px solid ${GRID}`, padding: "2px 6px", background: isWaterRow(r) ? WATER_FILL : undefined }}>{r.channels.length > 0 ? r.channels.join(", ") : ""}</td>
+              <td className={`text-right tabular-nums ${cellCls(r.deposit.USD)}`} style={{ border: `1px solid ${GRID}`, padding: "2px 6px", background: isWaterRow(r) ? WATER_FILL : undefined }}>{fmtUsd(r.deposit.USD)}</td>
+              <td className={`text-right tabular-nums ${cellCls(r.deposit.KHR)}`} style={{ border: `1px solid ${GRID}`, padding: "2px 6px", background: isWaterRow(r) ? WATER_FILL : undefined }}>{fmtKhr(r.deposit.KHR)}</td>
+              <td className={`text-right tabular-nums ${cellCls(r.withdraw.USD)}`} style={{ border: `1px solid ${GRID}`, padding: "2px 6px", background: isWaterRow(r) ? WATER_FILL : undefined }}>{fmtUsd(r.withdraw.USD)}</td>
+              <td className={`text-right tabular-nums ${cellCls(r.withdraw.KHR)}`} style={{ border: `1px solid ${GRID}`, padding: "2px 6px", background: isWaterRow(r) ? WATER_FILL : undefined }}>{fmtKhr(r.withdraw.KHR)}</td>
+              <td className={`text-right tabular-nums ${cellCls(r.net.USD)}`} style={{ border: `1px solid ${GRID}`, padding: "2px 6px", background: isWaterRow(r) ? WATER_FILL : undefined }}>{fmtUsd(r.net.USD)}</td>
+              <td className={`text-right tabular-nums ${cellCls(r.net.KHR)}`} style={{ border: `1px solid ${GRID}`, padding: "2px 6px", background: isWaterRow(r) ? WATER_FILL : undefined }}>{fmtKhr(r.net.KHR)}</td>
+              <td className="text-right" style={{ border: `1px solid ${GRID}`, padding: "2px 4px", background: isWaterRow(r) ? WATER_FILL : undefined }}>
                 <PromotionCell
                   value={r.promotion}
                   disabled={!r.txId}
@@ -879,18 +884,21 @@ function printHtml(
   hasFilters?: boolean
 ): string {
   const money = (v: number | null, khr: boolean) => (v == null ? "" : khr ? `${Math.round(v).toLocaleString("en-US")}៛` : fmtUsd(v));
-  const body = rows.map((r, i) => `
-<tr>
-  <td class="c">${i + 1}</td><td class="c">${fmtKhmerTime(r.firstTime)}</td>
-  <td>${escapeHtml(r.name || "")}</td><td><b>${escapeHtml(r.account)}</b></td><td class="c">${escapeHtml(r.bankIn)}</td><td>${escapeHtml(r.channels.join(", "))}</td>
-  <td class="r${(r.deposit.USD ?? 0) < 0 ? " neg" : ""}">${money(r.deposit.USD, false)}</td>
-  <td class="r${(r.deposit.KHR ?? 0) < 0 ? " neg" : ""}">${money(r.deposit.KHR, true)}</td>
-  <td class="r${(r.withdraw.USD ?? 0) < 0 ? " neg" : ""}">${money(r.withdraw.USD, false)}</td>
-  <td class="r${(r.withdraw.KHR ?? 0) < 0 ? " neg" : ""}">${money(r.withdraw.KHR, true)}</td>
-  <td class="r${(r.net.USD ?? 0) < 0 ? " neg" : ""}">${money(r.net.USD, false)}</td>
-  <td class="r${(r.net.KHR ?? 0) < 0 ? " neg" : ""}">${money(r.net.KHR, true)}</td>
-  <td class="r">${money(r.promotion, true)}</td>
-</tr>`).join("");
+  const body = rows.map((r, i) => {
+  const isWater = r.account === "លុយទឹក";
+  const fill = isWater ? ' style="background:#FFF2CC"' : "";
+  return `
+<tr${fill}>
+  <td class="c"${fill}>${i + 1}</td><td class="c"${fill}>${fmtKhmerTime(r.firstTime)}</td>
+  <td${isWater ? ' style="background:#FFF2CC;font-weight:bold"' : ""}>${escapeHtml(r.name || "")}</td><td${fill}><b>${escapeHtml(r.account)}</b></td><td class="c"${fill}>${escapeHtml(r.bankIn)}</td><td${fill}>${escapeHtml(r.channels.join(", "))}</td>
+  <td class="r${(r.deposit.USD ?? 0) < 0 ? " neg" : ""}"${fill}>${money(r.deposit.USD, false)}</td>
+  <td class="r${(r.deposit.KHR ?? 0) < 0 ? " neg" : ""}"${fill}>${money(r.deposit.KHR, true)}</td>
+  <td class="r${(r.withdraw.USD ?? 0) < 0 ? " neg" : ""}"${fill}>${money(r.withdraw.USD, false)}</td>
+  <td class="r${(r.withdraw.KHR ?? 0) < 0 ? " neg" : ""}"${fill}>${money(r.withdraw.KHR, true)}</td>
+  <td class="r${(r.net.USD ?? 0) < 0 ? " neg" : ""}"${fill}>${money(r.net.USD, false)}</td>
+  <td class="r${(r.net.KHR ?? 0) < 0 ? " neg" : ""}"${fill}>${money(r.net.KHR, true)}</td>
+  <td class="r"${fill}>${money(r.promotion, true)}</td>
+</tr>`;}).join("");
   const t = screenTotals ?? report.totals;
   const totalLabel = hasFilters ? "Total (filtered)" : "Total";
   return `<html><head><meta charset="utf-8"/><title>${escapeHtml(report.title)}</title><style>
