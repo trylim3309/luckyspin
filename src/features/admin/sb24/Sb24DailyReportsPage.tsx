@@ -1057,7 +1057,9 @@ function verificationPrintHtml(verification?: VerificationExport | null): string
     <table style="width:100%;table-layout:fixed;margin-top:5px">
       <tr><th colspan="2" style="background:#375623;color:#fff;border:1px solid #9DA6B5;padding:3px">ផ្ទៀងផ្ទាត់ចុងក្រោយ — លុយចំណេញ ខាត សរុប</th></tr>
       ${(verification.final ?? []).map((r) => {
-        const bold = r.kind === "final" ? "font-weight:bold;background:#A9D08E;" : "";
+        const vTrim = (r.value || "").trim();
+        const neg = r.kind === "final" && (vTrim.startsWith("−") || vTrim.startsWith("("));
+        const bold = r.kind === "final" ? `font-weight:bold;background:${neg ? "#C00000;color:#FFFFFF;" : "#A9D08E;"}` : "";
         return `<tr><td style="border:1px solid #9DA6B5;background:#F1F3F7;${bold}">${escapeHtml(r.label)}</td><td style="border:1px solid #9DA6B5;text-align:right;${bold}">${escapeHtml(r.value || "—")}</td></tr>`;
       }).join("")}
     </table>` : ""}

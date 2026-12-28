@@ -238,9 +238,12 @@ export async function buildDailyWorkbook(input: SheetInput): Promise<Uint8Array>
       R += 1;
       for (const frow of finalRows) {
         const isFinal = frow.kind === "final";
+        // negative values arrive signed ("−35,488៛") → red cell, white text
+        const vTrim = (frow.value || "").trim();
+        const neg = isFinal && (vTrim.startsWith("−") || vTrim.startsWith("("));
         for (let c = 0; c <= 12; c++) set(R, c, blank(C.finalPanel, C.finalBorder));
         set(R, 0, mk(frow.label, { bold: true, fill: C.finalLabel, align: "left", borderColor: C.finalBorder }));
-        set(R, 12, mk(frow.value || "", { bold: !!isFinal, fill: isFinal ? "A9D08E" : C.finalPanel, color: C.text, align: "right", borderColor: C.finalBorder }));
+        set(R, 12, mk(frow.value || "", { bold: !!isFinal, fill: neg ? "C00000" : isFinal ? "A9D08E" : C.finalPanel, color: neg ? "FFFFFF" : C.text, align: "right", borderColor: C.finalBorder }));
         span(R, 0, R, 11);
         span(R, 12, R, 12);
         R += 1;

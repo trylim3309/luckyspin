@@ -41,6 +41,11 @@ const signedUsd = (cents: number | null): string =>
   cents == null ? "" : cents === 0 ? "$0.00" : `${cents > 0 ? "+" : "−"}$${Math.abs(cents / 100).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 const signedKhr = (riel: number | null): string =>
   riel == null ? "" : riel === 0 ? "0៛" : `${riel > 0 ? "+" : "−"}${Math.abs(riel).toLocaleString()}៛`;
+/** Accounting-style: negatives in parentheses, e.g. (35,488)៛. */
+const acctKhr = (riel: number | null): string =>
+  riel == null ? "" : riel === 0 ? "0៛" : riel > 0
+    ? `${Math.round(riel).toLocaleString()}៛`
+    : `(${Math.abs(Math.round(riel)).toLocaleString()})៛`;
 
 // per-currency pure client preview (backend recomputes, never trusts these).
 // Theលុប្រូម៉ូសិន/លុយទឹក adjustment input was removed (2026-12-28) — the
@@ -278,7 +283,7 @@ export function Sb24VerificationSection(props: { report: LedgerResponse | null; 
         { label: "លុយរបាយការណ៍ ($)", value: report?.totals?.net.USD != null ? fmtUsd(Math.round(report.totals.net.USD * 100)) : "", kind: "value" },
         { label: "លុយរបាយការណ៍ (៛)", value: reportNetKhr, kind: "value" },
         { label: "Promotion / លុយថែម", value: promoKhrTotal !== 0 ? fmtKhr(Math.round(promoKhrTotal)) : "", kind: "value" },
-        { label: "លុយចំណេញ ខាត សរុប", value: fmtKhr(bizGrandKhr), kind: "final" },
+        { label: "លុយចំណេញ ខាត សរុប", value: acctKhr(bizGrandKhr), kind: "final" },
       ],
       savedAt: saved?.updatedAt ?? null,
     };
@@ -409,17 +414,20 @@ export function Sb24VerificationSection(props: { report: LedgerResponse | null; 
                 { label: "លុយរបាយការណ៍ ($)", value: report?.totals?.net.USD != null ? fmtUsd(Math.round(report.totals.net.USD * 100)) : "" },
                 { label: "លុយរបាយការណ៍ (៛)", value: report?.totals?.net.KHR != null ? fmtKhr(Math.round(report.totals.net.KHR)) : "" },
                 { label: "Promotion / លុយថែម", value: promoKhrTotal !== 0 ? fmtKhr(Math.round(promoKhrTotal)) : "" },
-                { label: "លុយចំណេញ ខាត សរុប", value: fmtKhr(bizGrandKhr), strong: true },
-              ].map((b) => (
+                { label: "លុយចំណេញ ខាត សរុប", value: acctKhr(bizGrandKhr), strong: true },
+              ].map((b) => {
+                const neg = b.strong && bizGrandKhr != null && bizGrandKhr < 0;
+                return (
                 <div
                   key={b.label}
                   className="px-3 py-2.5 rounded-lg text-right"
-                  style={{ background: b.strong ? "#A9D08E" : "#FFFFFF", border: "1px solid #B7CCA8" }}
+                  style={{ background: b.strong ? (neg ? "#C00000" : "#A9D08E") : "#FFFFFF", border: `1px solid ${neg ? "#8B0000" : "#B7CCA8"}` }}
                 >
-                  <div className="text-[10.5px] text-[#495057] text-left font-semibold">{b.label}</div>
-                  <div className={`text-[14px] tabular-nums font-bold ${b.strong ? "text-[#17212B]" : "text-[#17212B]"}`}>{b.value || "—"}</div>
+                  <div className={`text-[10.5px] text-left font-semibold ${neg ? "text-[#FFD9D9]" : "text-[#495057]"}`}>{b.label}</div>
+                  <div className={`text-[14px] tabular-nums font-bold ${neg ? "text-white" : "text-[#17212B]"}`}>{b.value || "—"}</div>
                 </div>
-              ))}
+                );
+              })}
             </div>
           </div>
         </div>
