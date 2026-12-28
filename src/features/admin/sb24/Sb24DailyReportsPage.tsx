@@ -29,6 +29,8 @@ import { Sb24VerificationSection, VerificationExportRow } from "./Sb24Verificati
 interface LedgerRowData {
   account: string;
   name: string | null;
+  /** Team's collection bank: ABA (KING88) / ACLEDA (SKY24, B88). */
+  bankIn: string;
   firstTime: string | null;
   lastTime: string | null;
   deposit: { USD: number | null; KHR: number | null };
@@ -576,6 +578,36 @@ function LedgerTable(props: {
   hasFilters: boolean;
 }) {
   const p = props;
+  // Pinned-header offset relative to the scroll box: while the page scrolls
+  // and the box top rises toward the fixed admin layout header (60px), the
+  // two header rows pin just below it instead of sliding underneath.
+  const boxRef = useRef<HTMLDivElement | null>(null);
+  const groupRowRef = useRef<HTMLTableRowElement | null>(null);
+  const [stickyTop, setStickyTop] = useState(0);
+  const [headH, setHeadH] = useState(30);
+  const headHRef = useRef(30);
+  useEffect(() => {
+    const update = () => {
+      const el = boxRef.current;
+      if (!el) return;
+      const rect = el.getBoundingClientRect();
+      const adminHeader = 60;
+      setStickyTop(Math.min(Math.max(0, adminHeader - rect.top), Math.max(0, rect.height - 64)));
+      const h = groupRowRef.current?.getBoundingClientRect().height;
+      if (h && Math.abs(h - headHRef.current) > 0.5) {
+        headHRef.current = h;
+        setHeadH(h);
+      }
+    };
+    update();
+    window.addEventListener("scroll", update, { passive: true });
+    window.addEventListener("resize", update);
+    return () => {
+      window.removeEventListener("scroll", update);
+      window.removeEventListener("resize", update);
+    };
+  }, []);
+
   const subTH = (bg: string, label: string, group: string, cur: "USD" | "KHR") => (
     <th
       onClick={() => p.onSort(`${group}:${cur}`)}
@@ -586,8 +618,23 @@ function LedgerTable(props: {
     </th>
   );
 
+  const headVarStyle = { [`--sb24-head-top`]: `${stickyTop}px` } as React.CSSProperties;
   return (
-    <div className="bg-white border overflow-x-auto" style={{ borderColor: BORDER, borderRadius: 6 }}>
+    <div
+      ref={boxRef}
+      className="sb24-ledger-box bg-white border overflow-x-auto"
+      style={{
+        ...headVarStyle,
+        borderColor: BORDER,
+        borderRadius: 6,
+        // The table region itself pins under the fixed admin layout header
+        // (60px) as the page scrolls: sticky top 60 + full remaining height,
+        // so the rows fill the viewport and the header/total rows stay pinned.
+        position: "sticky",
+        top: 60,
+        height: "calc(100vh - 92px)",
+      }}
+    >
       <table className="w-full text-[12px] ledger-table" style={{ borderCollapse: "collapse", minWidth: 1180 }}>
         <thead>
           {/* Title row */}
@@ -600,9 +647,9 @@ function LedgerTable(props: {
             </th>
           </tr>
           {/* Group header row */}
-          <tr style={{ position: "sticky", top: 0, zIndex: 30 }}>
+          <tr ref={groupRowRef} style={{ position: "sticky", top: "var(--sb24-head-top, 0px)", zIndex: 30 }}>
             {([
-              ["NO.", 80, "num"], ["TIME", 110, "time"], ["Name", 140, "name"], ["Account ID", 140, "account"], ["Bank IN", 90, "num"], ["Game Type", 100, "num"],
+              ["NO.", 52, "num"], ["TIME", 104, "time"], ["Name", 170, "name"], ["Account ID", 140, "account"], ["Bank IN", 86, "num"], ["Game Type", 100, "num"],
             ] as [string, number, string][]).map(([label, width, sortKey]) => (
               <th
                 key={label}
@@ -622,7 +669,7 @@ function LedgerTable(props: {
             </th>
           </tr>
           {/* Currency sub-header row (sticky beneath the group row) */}
-          <tr style={{ position: "sticky", top: 30, zIndex: 29 }}>
+          <tr style={{ position: "sticky", top: `calc(var(--sb24-head-top, 0px) + ${headH}px)`, zIndex: 29 }}>
             {subTH(DEP_SUB, "USD", "deposit", "USD")}
             {subTH(DEP_SUB, "KHR", "deposit", "KHR")}
             {subTH(WD_SUB, "USD", "withdraw", "USD")}
@@ -636,9 +683,9 @@ function LedgerTable(props: {
             <tr key={`${r.account}-${i}`} className="hover:bg-[#F2F7EC]">
               <td className="text-center" style={{ border: `1px solid ${GRID}`, padding: "2px 6px" }}>{i + 1}</td>
               <td className="text-center tabular-nums" style={{ border: `1px solid ${GRID}`, padding: "2px 6px" }}>{fmtKhmerTime(r.firstTime)}</td>
-              <td style={{ border: `1px solid ${GRID}`, padding: "2px 6px" }}>{r.name || ""}</td>
+              <td style={{ border: `1px solid ${GRID}`, padding: "2px 6px", maxWidth: 170 }}><span className="block truncate" title={r.name || undefined}>{r.name || ""}</span></td>
               <td className="font-semibold" style={{ border: `1px solid ${GRID}`, padding: "2px 6px" }}>{r.account}</td>
-              <td className="text-center" style={{ border: `1px solid ${GRID}`, padding: "2px 6px" }}></td>
+              <td className="text-center font-semibold text-[#495057]" style={{ border: `1px solid ${GRID}`, padding: "2px 6px" }}>{r.bankIn}</td>
               <td className="text-center" style={{ border: `1px solid ${GRID}`, padding: "2px 6px" }}>{r.channels.length > 0 ? r.channels.join(", ") : ""}</td>
               <td className={`text-right tabular-nums ${cellCls(r.deposit.USD)}`} style={{ border: `1px solid ${GRID}`, padding: "2px 6px" }}>{fmtUsd(r.deposit.USD)}</td>
               <td className={`text-right tabular-nums ${cellCls(r.deposit.KHR)}`} style={{ border: `1px solid ${GRID}`, padding: "2px 6px" }}>{fmtKhr(r.deposit.KHR)}</td>
@@ -749,7 +796,7 @@ function printHtml(report: LedgerResponse, rows: LedgerRowData[], rangeL: string
   const body = rows.map((r, i) => `
 <tr>
   <td class="c">${i + 1}</td><td class="c">${fmtKhmerTime(r.firstTime)}</td>
-  <td>${escapeHtml(r.name || "")}</td><td><b>${escapeHtml(r.account)}</b></td><td></td><td>${escapeHtml(r.channels.join(", "))}</td>
+  <td>${escapeHtml(r.name || "")}</td><td><b>${escapeHtml(r.account)}</b></td><td class="c">${escapeHtml(r.bankIn)}</td><td>${escapeHtml(r.channels.join(", "))}</td>
   <td class="r${(r.deposit.USD ?? 0) < 0 ? " neg" : ""}">${money(r.deposit.USD, false)}</td>
   <td class="r${(r.deposit.KHR ?? 0) < 0 ? " neg" : ""}">${money(r.deposit.KHR, true)}</td>
   <td class="r${(r.withdraw.USD ?? 0) < 0 ? " neg" : ""}">${money(r.withdraw.USD, false)}</td>

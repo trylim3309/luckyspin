@@ -8,6 +8,7 @@
 
 import { prisma } from "@/lib/prisma";
 import { NormalizedDailyReport, NormalizedCashHistory, CashHistoryFilters } from "@/lib/sb24/client";
+import { TEAM_BANK_IN } from "@/lib/sb24/teams";
 import {
   AgentSessionError,
   getActiveSession,
@@ -294,7 +295,12 @@ export async function getCashLedger(
   const { lookupLocalNames } = ledger;
   const accountList = Array.from(new Set(source.rows.map((r) => String(r.values.account ?? ""))));
   const localNames = await lookupLocalNames(accountList);
-  const { rows, totals, fxRateUsed } = ledger.buildLedgerFromTransactions(source.rows, source.currencies, localNames);
+  const { rows, totals, fxRateUsed } = ledger.buildLedgerFromTransactions(
+    source.rows,
+    source.currencies,
+    localNames,
+    TEAM_BANK_IN[session.team] ?? ""
+  );
 
   // Verification balances (របាយការណ៍ផ្ទៀងផ្ទាត់): the provider's own balance
   // history within the range — opening = oldBalance of the FIRST movement,

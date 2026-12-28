@@ -16,6 +16,8 @@
 export interface LedgerRow {
   account: string; // Account ID (provider username)
   name: string | null; // local CRM name when it matches the provider account
+  /** Team's collection bank (user rule): ABA for KING88, ACLEDA for SKY24/B88. */
+  bankIn: string;
   firstTime: string | null; // ISO UTC
   lastTime: string | null;
   deposit: { USD: number | null; KHR: number | null };
@@ -120,7 +122,8 @@ export interface LedgerTx {
 export function buildLedgerFromTransactions(
   txRows: LedgerTx[],
   currencies: { id: number; name: string; exchangeRate?: number | null }[],
-  localNames: Map<string, string>
+  localNames: Map<string, string>,
+  bankIn: string = ""
 ): { rows: LedgerRow[]; totals: LedgerRow; fxRateUsed: LedgerReport["fxRateUsed"] } {
 
   interface Acc {
@@ -178,6 +181,7 @@ export function buildLedgerFromTransactions(
     return {
       account: acc.account,
       name: localNames.get(acc.account) ?? null,
+      bankIn,
       firstTime: acc.firstTime || null,
       lastTime: acc.lastTime || null,
       deposit: { USD: depUsd, KHR: depKhr },
@@ -202,6 +206,7 @@ export function buildLedgerFromTransactions(
   const total: LedgerRow = {
     account: "TOTAL",
     name: null,
+    bankIn,
     firstTime: null,
     lastTime: null,
     deposit: { USD: tDepUsd === 0 ? null : tDepUsd, KHR: tDepKhr === 0 ? null : tDepKhr },
