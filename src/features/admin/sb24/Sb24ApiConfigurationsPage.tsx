@@ -113,10 +113,14 @@ export function Sb24ApiConfigurationsPage() {
       const data = await res.json();
       if (!res.ok) throw new Error(data?.error || "Connection test failed");
       const r = data.result;
-      if (r.reachable) {
-        showFlash(team, true, `Server reachable (${r.durationMs}ms, HTTPS verified)`);
-      } else {
+      if (!r.reachable) {
         showFlash(team, false, r.error || "Server unreachable");
+      } else if (r.authState && r.authState !== "CONNECTED") {
+        // Server answered, but the master login failed — that is a failure,
+        // not a success flash.
+        showFlash(team, false, r.message || "Master authentication failed");
+      } else {
+        showFlash(team, true, r.message || `Server reachable (${r.durationMs ?? "?"}ms)`);
       }
       await load();
     } catch (e) {
@@ -136,7 +140,9 @@ export function Sb24ApiConfigurationsPage() {
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data?.error || "Failed to update");
-      showFlash(team, true, enabled ? "Integration enabled" : "Integration disabled — agent sessions disconnected");
+      showFlash(team, true, enabled
+        ? "Integration enabled — run a connection test to verify"
+        : "Integration disabled — agent sessions disconnected");
       await load();
     } catch (e) {
       showFlash(team, false, e instanceof Error ? e.message : "Failed to update");
@@ -268,6 +274,7 @@ export function Sb24ApiConfigurationsPage() {
           row={dialogRow}
           onClose={() => setDialogTeamName(null)}
           onSaved={(msg) => { showFlash(dialogRow.team, true, msg); load(); setDialogTeamName(null); }}
+          onRefresh={load}
         />
       )}
       {logsTeam && (
@@ -359,8 +366,8 @@ function TeamConfigRow(props: {
 
 // ---------------------------------------------------------------------------
 
-function ConfigureDialog(props: { row: TeamRow; onClose: () => void; onSaved: (message: string) => void }) {
-  const { row, onClose, onSaved } = props;
+function ConfigureDialog(props: { row: TeamRow; onClose: () => void; onSaved: (message: string) => void; onRefresh: () => void }) {
+  const { row, onClose, onSaved, onRefresh } = props;
   const cfg = row.config;
   const [serverUrl, setServerUrl] = useState(cfg?.serverUrl || "https://agent.aamm24.me");
   const [apiBaseUrl, setApiBaseUrl] = useState(cfg?.apiBaseUrl || "");
@@ -392,6 +399,9 @@ function ConfigureDialog(props: { row: TeamRow; onClose: () => void; onSaved: (m
         authMethod,
         timeoutMs: Number(timeoutMs) || 20000,
         masterUsername,
+        // The switch is part of the saved state — dropping it silently made
+        // "Integration enabled" a no-op in this dialog.
+        integrationEnabled: enabled,
       };
       if (masterPassword !== "") body.masterPassword = masterPassword;
       const res = await fetch("/api/admin/sb24/config", {
@@ -411,12 +421,12 @@ function ConfigureDialog(props: { row: TeamRow; onClose: () => void; onSaved: (m
   };
 
   const testNow = async () => {
-    // Test the drafted URL without saving it (the route reads the stored row,
-    // so a change must be saved first — make that explicit to the admin).
+    // Tests the STORED configuration: if the URL is edited the change must be
+    // saved first (the route reads the stored row) — make that explicit.
     setError("");
     setTesting(true);
     try {
-      if (cfg?.serverUrl && cfg.serverUrl === serverUrl) {
+      if (cfg?.serverUrl && cfg.serverUrl.trim() === serverUrl.trim()) {
         const res = await fetch("/api/admin/sb24/config/test", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -425,12 +435,18 @@ function ConfigureDialog(props: { row: TeamRow; onClose: () => void; onSaved: (m
         });
         const data = await res.json();
         if (!res.ok) throw new Error(data?.error || "Test failed");
-        setError("");
-        onSaved(
-          data.result?.reachable
-            ? `Server reachable (${data.result.durationMs}ms)`
-            : data.result?.error || "Server unreachable"
-        );
+        const r = data.result;
+        // Failures stay in the dialog (and refresh the row behind it); only a
+        // fully verified result closes it with a flash.
+        if (!r.reachable) {
+          setError(r.error || "Server unreachable");
+          onRefresh();
+        } else if (r.authState && r.authState !== "CONNECTED") {
+          setError(r.message || "Master authentication failed");
+          onRefresh();
+        } else {
+          onSaved(r.message || `Server reachable (${r.durationMs ?? "?"}ms)`);
+        }
       } else {
         setError("Save the new URL first, then test the connection.");
       }
@@ -552,12 +568,10 @@ function ConfigureDialog(props: { row: TeamRow; onClose: () => void; onSaved: (m
             </div>
             <p className="text-[11.5px] text-[#9CA3AF]">Stored encrypted at rest. Never displayed back, never sent to the browser after saving.</p>
           </div>
-          {isEdit && (
-            <div className="flex items-center gap-2 pt-1">
-              <Switch checked={enabled} onCheckedChange={setEnabled} id={`sb24-enable-${row.team}`} />
-              <Label htmlFor={`sb24-enable-${row.team}`} className="text-[12.5px] text-[#495057]">Integration enabled</Label>
-            </div>
-          )}
+          <div className="flex items-center gap-2 pt-1">
+            <Switch checked={enabled} onCheckedChange={setEnabled} id={`sb24-enable-${row.team}`} />
+            <Label htmlFor={`sb24-enable-${row.team}`} className="text-[12.5px] text-[#495057]">Integration enabled</Label>
+          </div>
         </div>
 
         {error && (
@@ -591,12 +605,24 @@ function LogsDialog(props: { team: string; onClose: () => void }) {
     adminName: string | null; durationMs: number | null; createdAt: string;
   }[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
 
   useEffect(() => {
-    fetch(`/api/admin/sb24/config/logs?team=${team}`, { credentials: "include" })
-      .then((r) => r.json())
-      .then((d) => setLogs(d.logs || []))
-      .finally(() => setLoading(false));
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await fetch(`/api/admin/sb24/config/logs?team=${team}`, { credentials: "include" });
+        const data = await res.json();
+        if (cancelled) return;
+        if (!res.ok) throw new Error(data?.error || "Failed to load logs");
+        setLogs(data.logs || []);
+      } catch (e) {
+        if (!cancelled) setError(e instanceof Error ? e.message : "Failed to load logs");
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    })();
+    return () => { cancelled = true; };
   }, [team]);
 
   return (
@@ -607,6 +633,8 @@ function LogsDialog(props: { team: string; onClose: () => void }) {
         </DialogHeader>
         {loading ? (
           <div className="py-10 text-center text-[#A0A0B2] text-[13px]">Loading…</div>
+        ) : error ? (
+          <div className="py-10 text-center text-[13px] text-[#B91C1C]">{error}</div>
         ) : logs.length === 0 ? (
           <div className="py-10 text-center text-[#A0A0B2] text-[13px]">No connection activity yet</div>
         ) : (

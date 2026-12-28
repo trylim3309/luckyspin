@@ -1,9 +1,13 @@
 // Generates the Excel workbook through the EXACT same builder the browser
 // export uses, from the same live data, so we can verify the file directly.
-import { prisma } from "/Users/lim/Projects/luckyspin/src/lib/prisma";
-import { decryptSecret } from "/Users/lim/Projects/luckyspin/src/lib/sb24/crypto";
-import { buildDailyWorkbook, fmtKhmerTime } from "/Users/lim/Projects/luckyspin/src/lib/sb24/sheet-builder";
-import { TEAM_BANK_IN } from "/Users/lim/Projects/luckyspin/src/lib/sb24/teams";
+// Relative imports only: tsconfig includes **/*.mts, so Vercel's production
+// typecheck compiles this file too — absolute local paths break the remote
+// build ("Cannot find module '/Users/…'"), and "@/…" aliases don't resolve
+// under plain tsx. Relative paths work for both.
+import { prisma } from "../../../src/lib/prisma";
+import { decryptSecret } from "../../../src/lib/sb24/crypto";
+import { buildDailyWorkbook, fmtKhmerTime } from "../../../src/lib/sb24/sheet-builder";
+import { TEAM_BANK_IN } from "../../../src/lib/sb24/teams";
 
 async function main() {
   const s = await prisma.sB24AgentSession.findFirst({ where: { status: "ACTIVE" }, orderBy: { lastUsedAt: "desc" } });
@@ -45,7 +49,7 @@ async function main() {
     else if (curName.toUpperCase() === "USD") { if (isDep) bag.depUsd += Math.round(amt * 100); else bag.wdUsd += Math.round(amt * 100); }
     if (raw.createdAt && (!bag.firstTime || raw.createdAt < bag.firstTime)) bag.firstTime = raw.createdAt;
   }
-  const ledgerMod: any = await import("/Users/lim/Projects/luckyspin/src/lib/sb24/ledger-service");
+  const ledgerMod: any = await import("../../../src/lib/sb24/ledger-service");
   const names: Map<string, string> = await ledgerMod.lookupLocalNames([...byAcc.keys()]);
   // verification snapshot (saved record, if any)
   const key = `${s.team}:${s.agentUsername}:${date}T00:00..${date}T23:59`;

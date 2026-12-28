@@ -128,11 +128,13 @@ export interface SaveConfigInput {
   masterUsername?: string;
   /** null clears the stored password; undefined keeps the existing one */
   masterPassword?: string | null;
+  /** undefined keeps the existing toggle; a boolean applies it immediately */
+  integrationEnabled?: boolean;
   updatedBy: string;
 }
 
 function validateSb24ConfigUrls(input: SaveConfigInput) {
-  if (input.serverUrl !== undefined && input.serverUrl !== null && input.serverUrl !== "") {
+  if (input.serverUrl) {
     validateExternalUrl(input.serverUrl);
     if (!isApprovedPartnerHost(input.serverUrl)) {
       throw new SB24UrlError("Server URL is not on the approved partner domain list", "BLOCKED_HOST");
@@ -140,7 +142,22 @@ function validateSb24ConfigUrls(input: SaveConfigInput) {
   }
   for (const key of ["apiBaseUrl", "authEndpoint", "reportEndpoint"] as const) {
     const v = input[key];
-    if (v && v.trim() !== "") validateExternalUrl(v);
+    if (!v || v.trim() === "") continue;
+    if (key === "authEndpoint" || key === "reportEndpoint") {
+      // These two hold endpoint targets: a path ("/bff/auth/login") relative to
+      // the server URL, or a full HTTPS URL (e.g. a self-hosted API base).
+      // Neither is fetched here, but normalize now so a bad value never lands
+      // in storage silently.
+      if (v.startsWith("/")) {
+        if (/\s/.test(v.trim())) {
+          throw new SB24UrlError("Endpoint path must not contain spaces", "INVALID_URL");
+        }
+      } else {
+        validateExternalUrl(v);
+      }
+    } else {
+      validateExternalUrl(v);
+    }
   }
 }
 
@@ -162,6 +179,9 @@ export async function saveConfig(input: SaveConfigInput): Promise<PublicSB24Conf
     } else {
       data.masterPasswordEnc = encryptSecret(input.masterPassword);
     }
+  }
+  if (input.integrationEnabled !== undefined) {
+    data.integrationEnabled = !!input.integrationEnabled;
   }
 
   // team is immutable — a config always keeps its team id (renames of the
@@ -194,9 +214,19 @@ export async function saveConfig(input: SaveConfigInput): Promise<PublicSB24Conf
     }),
     prisma.sB24Config.update({
       where: { team: input.team as never },
-      data: { connectionStatus: updated.integrationEnabled ? "CONFIG_ERROR" : "DISABLED", statusMessage: "Configuration changed — run a connection test" },
+      data: {
+        connectionStatus: updated.integrationEnabled ? CONNECTION_STATUS.CONFIG_ERROR : CONNECTION_STATUS.DISABLED,
+        statusMessage: "Configuration changed — run a connection test",
+      },
     }),
   ]);
+
+  // Re-read AFTER the status transaction so callers (and the dialog) get the
+  // real post-save status instead of the pre-transaction snapshot.
+  const final = (await prisma.sB24Config.findUnique({
+    where: { team: input.team as never },
+    select: PUBLIC_CONFIG_FIELDS,
+  })) as unknown as PublicSB24Config;
 
   await logConnection({
     configId: updated.id,
@@ -205,10 +235,10 @@ export async function saveConfig(input: SaveConfigInput): Promise<PublicSB24Conf
     adminName: input.updatedBy,
     action: "SAVE",
     status: "OK",
-    message: `Configuration updated (version ${updated.configVersion})${input.masterPassword !== undefined ? "; master credentials replaced" : ""}`,
+    message: `Configuration updated (version ${final.configVersion})${input.masterPassword !== undefined ? "; master credentials replaced" : ""}${input.integrationEnabled !== undefined ? `; integration ${input.integrationEnabled ? "enabled" : "disabled"}` : ""}`,
   });
 
-  return updated as never;
+  return final as never;
 }
 
 // ---------------------------------------------------------------------------
@@ -221,6 +251,10 @@ export interface TestResult {
   reachable: boolean;
   status?: number;
   durationMs?: number;
+  /** Auth outcome when reachable: CONNECTED | AUTH_FAILED | CONFIG_ERROR. */
+  authState?: string;
+  /** Human-readable result (auth outcome or reachability error). */
+  message?: string;
   error?: string;
   nextAction: "READY_FOR_VERIFIED_AUTH" | "FIX_URL" | "CHECK_NETWORK";
 }
@@ -334,6 +368,10 @@ export async function testConnection(team: string): Promise<TestResult> {
     reachable: true,
     status: attempt.status,
     durationMs: attempt.durationMs,
+    // Surface the real auth outcome — a reachable server with a failed
+    // master login is NOT a success signal for the admin UI.
+    authState: status,
+    message,
     nextAction: "READY_FOR_VERIFIED_AUTH",
   };
 }
@@ -351,14 +389,20 @@ export async function setIntegrationEnabled(team: string, enabled: boolean, admi
       where: { team: team as never },
       data: {
         integrationEnabled: enabled,
-        connectionStatus: enabled ? CONNECTION_STATUS.CONNECTED : CONNECTION_STATUS.DISABLED,
+        // ENABLING must not fabricate "CONNECTED" — an enabled integration
+        // whose server/login was never verified (or whose last state was
+        // AUTH_FAILED) stays honestly unverified until a connection test
+        // runs. CONFIG_ERROR + the status message direct the admin to test.
+        connectionStatus: enabled ? CONNECTION_STATUS.CONFIG_ERROR : CONNECTION_STATUS.DISABLED,
         statusMessage: enabled
-          ? "Integration enabled — server reachability reflects the last test"
+          ? "Integration enabled — run a connection test to verify the server and login"
           : "Integration disabled",
         lastConfigUpdate: new Date(),
         configVersion: { increment: 1 },
         updatedBy: adminId,
       },
+      // Never return the encrypted password blob to callers (API responses).
+      select: PUBLIC_CONFIG_FIELDS,
     });
     if (!enabled) {
       await tx.sB24AgentSession.updateMany({

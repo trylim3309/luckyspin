@@ -4,6 +4,7 @@
 
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { SB24UrlError } from "@/lib/sb24/url-validation";
 import { SB24_TEAMS } from "@/lib/sb24/teams";
 import {
   canAccessAllTeams,
@@ -73,12 +74,18 @@ export async function PUT(req: NextRequest) {
       team,
       updatedBy: session.name || session.id,
     };
+    // Empty string means CLEAR: the dialog always sends every field, and an
+    // admin blanking an optional field must no longer see the old value
+    // reappear after a reload. undefined (field absent) still means "keep".
     for (const field of URL_FIELDS) {
-      if (body[field] !== undefined) input[field] = (body[field] ?? "").toString().trim() || undefined;
+      if (body[field] !== undefined) input[field] = (body[field] ?? "").toString().trim();
+    }
+    if (input.serverUrl === "") {
+      return NextResponse.json({ error: "Server URL is required" }, { status: 400 });
     }
     if (body.authMethod !== undefined) input.authMethod = body.authMethod.toString().trim() || "FORM";
     if (body.timeoutMs !== undefined) input.timeoutMs = Number(body.timeoutMs);
-    if (body.masterUsername !== undefined) input.masterUsername = body.masterUsername.toString().trim() || undefined;
+    if (body.masterUsername !== undefined) input.masterUsername = body.masterUsername.toString().trim();
     // masterPassword: string sets/rotates, "" or null clears, undefined keeps
     if (body.masterPassword !== undefined) {
       input.masterPassword =
@@ -86,12 +93,18 @@ export async function PUT(req: NextRequest) {
           ? null
           : body.masterPassword.toString();
     }
+    // The dialog's "Integration enabled" switch — must actually be applied.
+    if (body.integrationEnabled !== undefined) {
+      input.integrationEnabled = body.integrationEnabled === true || body.integrationEnabled === "true";
+    }
 
     const cfg = await saveConfig(input);
     return NextResponse.json({ config: cfg });
   } catch (error: unknown) {
-    if (error instanceof Error && (error.name === "SB24UrlError" || error.message.startsWith("Only HTTPS"))) {
-      return NextResponse.json({ error: error.message }, { status: 400 });
+    // instanceof (never a name check): URL errors mean "the admin typed
+    // something wrong" — answer 400 with the actual reason, not a generic 500.
+    if (error instanceof SB24UrlError || (error instanceof Error && error.name === "SB24UrlError")) {
+      return NextResponse.json({ error: `${error.message} (URL security check)` }, { status: 400 });
     }
     if (error instanceof Error && error.message.startsWith("SB24_CREDENTIAL_KEY")) {
       return NextResponse.json({ error: error.message }, { status: 503 });

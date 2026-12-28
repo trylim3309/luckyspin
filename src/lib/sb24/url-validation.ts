@@ -27,6 +27,7 @@ export class SB24UrlError extends Error {
       | "UNREACHABLE"
   ) {
     super(message);
+    this.name = "SB24UrlError";
   }
 }
 
