@@ -216,8 +216,157 @@ function classify(report: NormalizedDailyReport): DailyReportResult {
 }
 
 // ---------------------------------------------------------------------------
-// Cash History reporting (transactions): deposits/withdrawals per downline
+// Daily ledger (របាយការណ៍ចំណូលប្រចាំថ្ងៃ): Excel-style per-customer report
 // ---------------------------------------------------------------------------
+
+export async function getCashLedger(
+  adminUserId: string,
+  startRaw: string | null,
+  endRaw: string | null,
+  filters: CashHistoryFilters = {},
+  actorInfo?: { adminId: string; adminName: string },
+  times: { startTime?: string | null; endTime?: string | null } = {}
+) {
+  const { KHMER_TITLE } = await import("@/lib/sb24/ledger-service");
+  const range = parseRange(startRaw, endRaw, times.startTime ?? null, times.endTime ?? null);
+  const session = await getActiveSession(adminUserId);
+  const cfg = await prisma.sB24Config.findUnique({ where: { team: session.team as never } });
+  if (!cfg || !cfg.serverUrl) {
+    throw new AgentSessionError("This team has no SB24 API configuration", "MISSING_CONFIG");
+  }
+
+  const client = await import("@/lib/sb24/client");
+  const sessionRow = await prisma.sB24AgentSession.findUnique({
+    where: { id: session.id },
+    select: { providerState: true },
+  });
+  const providerState = sessionRow?.providerState ? decryptSecret(sessionRow.providerState) : null;
+
+  let source;
+  try {
+    source = await client.fetchLedgerSource(
+      { serverUrl: cfg.serverUrl, timeoutMs: cfg.timeoutMs },
+      { providerState, agentUsername: session.agentUsername },
+      range,
+      filters
+    );
+  } catch (e: unknown) {
+    if (e instanceof Error && e.name === "SB24SessionExpiredError") {
+      await prisma.sB24AgentSession.update({
+        where: { id: session.id },
+        data: { status: "EXPIRED", revokedAt: new Date(), revokedReason: "EXPIRED", providerState: null },
+      });
+      if (cfg) {
+        await logConnection({
+          configId: cfg.id,
+          team: session.team,
+          adminId: actorInfo?.adminId,
+          adminName: actorInfo?.adminName,
+          action: "REPORT",
+          status: "SESSION_EXPIRED",
+          message: "Provider BFF session ended — agent must re-authenticate",
+        });
+      }
+      throw new AgentSessionError("External SB24 session expired — please sign in again", "EXPIRED");
+    }
+    const message = e instanceof Error ? e.message : "Report retrieval failed";
+    if (cfg) {
+      await logConnection({
+        configId: cfg.id,
+        team: session.team,
+        adminId: actorInfo?.adminId,
+        adminName: actorInfo?.adminName,
+        action: "REPORT",
+        status: "FAIL",
+        message: message.slice(0, 300),
+      });
+    }
+    throw new AgentSessionError(message, "AUTH_FAILED");
+  }
+
+  await prisma.sB24AgentSession.update({
+    where: { id: session.id },
+    data: { lastUsedAt: new Date() },
+  });
+
+  const ledger = await import("@/lib/sb24/ledger-service");
+  // local CRM names by provider account (best-effort join; blank when absent)
+  const { lookupLocalNames } = ledger;
+  const accountList = Array.from(new Set(source.rows.map((r) => String(r.values.account ?? ""))));
+  const localNames = await lookupLocalNames(accountList);
+  const { rows, totals, fxRateUsed } = ledger.buildLedgerFromTransactions(source.rows, source.currencies, localNames);
+
+  // Verification balances (របាយការណ៍ផ្ទៀងផ្ទាត់): the provider's own balance
+  // history within the range — opening = oldBalance of the FIRST movement,
+  // closing = newBalance of the LAST movement, per currency; USD side derived
+  // via the provider's explicit exchange rate only. Missing rows → null.
+  let balanceBook: { opening: { USD: number | null; KHR: number | null }; closing: { USD: number | null; KHR: number | null } } | null = null;
+  try {
+    const book = await client.fetchBalanceBook(
+      { serverUrl: cfg.serverUrl, timeoutMs: cfg.timeoutMs },
+      { providerState },
+      range
+    );
+    const byName = (n: string) => book.perCurrency.find((c) => c.currency.toUpperCase() === n.toUpperCase()) ?? null;
+    const khrBook = byName("KHR");
+    const usdBook = byName("USD");
+    // USD only from an actual USD balance book — no FX derivation (blank when absent).
+    balanceBook = {
+      opening: {
+        USD: usdBook?.opening ?? null,
+        KHR: khrBook?.opening ?? null,
+      },
+      closing: {
+        USD: usdBook?.closing ?? null,
+        KHR: khrBook?.closing ?? null,
+      },
+    };
+  } catch {
+    balanceBook = null; // balance book unavailable → verification stays manual
+  }
+
+  if (cfg) {
+    await logConnection({
+      configId: cfg.id,
+      team: session.team,
+      adminId: actorInfo?.adminId,
+      adminName: actorInfo?.adminName,
+      action: "REPORT",
+      status: "OK",
+      message: `Daily ledger ${range.start}${range.startTime ? " " + range.startTime : ""}${range.end !== range.start ? ` → ${range.end}` : ""}${range.endTime ? " " + range.endTime : ""}${source.complete ? "" : " (INCOMPLETE per provider)"} — ${rows.length} accounts for ${session.agentUsername}`,
+    });
+  }
+
+  return {
+    title: KHMER_TITLE,
+    state: source.rows.length === 0 ? "EMPTY" : source.complete ? "VALID" : "INCOMPLETE",
+    team: session.team,
+    agentUsername: session.agentUsername,
+    rangeUsed: { start: range.start, end: range.end, startTime: range.startTime ?? null, endTime: range.endTime ?? null },
+    currency: currenciesLabel(source.currencies),
+    fxRateUsed,
+    rows,
+    totals,
+    complete: source.complete,
+    providerTotals: source.providerTotals,
+    balanceBook,
+    fetchedAt: new Date().toISOString(),
+  } as {
+    title: string; state: "VALID" | "EMPTY" | "INCOMPLETE"; team: string; agentUsername: string;
+    rangeUsed: { start: string; end: string; startTime: string | null; endTime: string | null };
+    currency: string; fxRateUsed: { from: string; to: string; rate: number } | null;
+    rows: import("@/lib/sb24/ledger-service").LedgerRow[];
+    totals: import("@/lib/sb24/ledger-service").LedgerRow;
+    complete: boolean;
+    providerTotals: { deposit: number | null; withdraw: number | null } | null;
+    balanceBook: { opening: { USD: number | null; KHR: number | null }; closing: { USD: number | null; KHR: number | null } } | null;
+    fetchedAt: string;
+  };
+}
+
+function currenciesLabel(currencies: { name: string }[]): string {
+  return currencies.map((c) => c.name).join(" / ") || "—";
+}
 
 export interface CashHistoryResult {
   state: ReportState;

@@ -566,6 +566,115 @@ export async function fetchCashHistory(
   };
 }
 
+/**
+ * Balance book (verified live 2026-12-28): /bff/api/balance_history/list rows
+ * are { id, credit, debit, old_balance, new_balance, module, remark, createdAt }
+ * — snake_case. Fetched per own currency (currencyId param) so USD and KHR
+ * books stay separate; rows sorted chronologically (newest-first → reversed).
+ */
+export async function fetchBalanceBook(
+  cfg: { serverUrl: string; timeoutMs: number },
+  session: { providerState: string | null },
+  range: CashHistoryRange
+): Promise<{
+  perCurrency: { currency: string; exchangeRate: number | null; opening: number | null; closing: number | null; rowCount: number; complete: boolean }[];
+  current: { currency: string; amount: number | null; exchangeRate: number | null; accountId: number | null }[];
+}> {
+  if (!session.providerState) throw new SB24SessionExpiredError();
+  let state: PortalSessionState;
+  try {
+    state = JSON.parse(session.providerState) as PortalSessionState;
+  } catch {
+    throw new SB24SessionExpiredError();
+  }
+  if (state.kind !== "portal" || !state.cookieHeader) throw new SB24SessionExpiredError();
+
+  const origin = bffOrigin(cfg.serverUrl);
+  const headers = { cookie: state.cookieHeader };
+  const numOr = (v: unknown): number | null => (typeof v === "number" && Number.isFinite(v) ? v : null);
+
+  const current: { currency: string; amount: number | null; exchangeRate: number | null; accountId: number | null }[] = [];
+  let accountId: number | null = null;
+  const currencies: { id: number; name: string; exchangeRate: number | null }[] = [];
+  try {
+    const b = (await (await portalRequest(`${origin}/bff/api/currency/getOwnBalances`, { method: "GET", headers, timeoutMs: cfg.timeoutMs })).json()) as {
+      data?: { id: number; name: string; exchangeRate?: number; account_balances?: { amount?: number; accountId?: number } | null }[];
+    } | null;
+    for (const row of b?.data ?? []) {
+      const ab = row.account_balances ?? null;
+      if (accountId === null && ab && typeof ab.accountId === "number") accountId = ab.accountId;
+      currencies.push({ id: row.id, name: row.name, exchangeRate: numOr(row.exchangeRate) });
+      current.push({
+        currency: row.name,
+        amount: ab ? numOr(ab.amount) : null,
+        exchangeRate: numOr(row.exchangeRate),
+        accountId: ab && typeof ab.accountId === "number" ? ab.accountId : null,
+      });
+    }
+  } catch {
+    // current balances unavailable → per-currency books stay empty
+  }
+
+  const perCurrency: { currency: string; exchangeRate: number | null; opening: number | null; closing: number | null; rowCount: number; complete: boolean }[] = [];
+  if (accountId !== null) {
+    const startDate = range.startTime ? `${range.start} ${normalizeTime(range.startTime)}` : range.start;
+    const endDate = range.endTime ? `${range.end} ${normalizeTime(range.endTime)}` : range.end;
+    for (const cur of currencies) {
+      let opening: number | null = null;
+      let closing: number | null = null;
+      let rowCount = 0;
+      let complete = true;
+      try {
+        let start = 0;
+        let expected = Infinity;
+        let oldest: number | null = null; // old_balance of the first movement
+        let newest: number | null = null; // new_balance of the last movement
+        let minCreated = "", maxCreated = "";
+        for (let page = 0; page < MAX_REPORT_PAGES; page++) {
+          const q = new URLSearchParams({
+            draw: "1", start: String(start), length: String(REPORT_PAGE_SIZE),
+            accountId: String(accountId), currencyId: String(cur.id),
+            start_date: startDate, end_date: endDate,
+          });
+          const res = await portalRequest(`${origin}/bff/api/balance_history/list?${q.toString()}`, { method: "GET", headers, timeoutMs: cfg.timeoutMs });
+          if (!res.ok) { complete = false; break; }
+          const body = (await res.json()) as {
+            recordsTotal?: number; recordsFiltered?: number;
+            data?: { old_balance?: number; new_balance?: number; createdAt?: string; oldBalance?: number; newBalance?: number }[];
+          } | null;
+          const rows = (body?.data ?? []).filter((r) => r && typeof r === "object");
+          rowCount += rows.length;
+          expected = Math.max(numOr(body?.recordsTotal) ?? 0, numOr(body?.recordsFiltered) ?? 0);
+          for (const r of rows) {
+            const oldB = numOr(r.old_balance ?? r.oldBalance);
+            const newB = numOr(r.new_balance ?? r.newBalance);
+            const created = typeof r.createdAt === "string" ? r.createdAt : "";
+            if (created && (!minCreated || created < minCreated || (created === minCreated && (opening == null)))) minCreated = created;
+            if (created && (!maxCreated || created > maxCreated)) maxCreated = created;
+            // track chronological extremes by created timestamp
+            if (oldB != null && (minCreated === created || oldest == null)) {
+              if (oldest == null || created <= minCreated) { oldest = oldB; minCreated = created; }
+            }
+            if (newB != null && created >= maxCreated) { newest = newB; maxCreated = created; }
+          }
+          start += rows.length;
+          if (rows.length < REPORT_PAGE_SIZE || start >= expected) { complete = true; break; }
+        }
+        opening = oldest;
+        closing = newest;
+      } catch {
+        opening = null; closing = null; complete = false;
+      }
+      perCurrency.push({
+        currency: cur.name, exchangeRate: cur.exchangeRate,
+        opening, closing, rowCount, complete,
+      });
+    }
+  }
+
+  return { perCurrency, current };
+}
+
 interface CashTransactionRowRaw {
   id?: number;
   createdAt?: string;
@@ -576,6 +685,141 @@ interface CashTransactionRowRaw {
   newBalance?: number | null;
   transType?: string | null;
   creator?: { username?: string } | null;
+  deposit?: number | null;
+  withdraw?: number | null;
+  [key: string]: unknown;
+}
+
+function mapTxRow(raw: CashTransactionRowRaw, byTime: boolean): { id?: string; values: Record<string, string | number | null> } {
+  const acct = typeof raw.account === "object" && raw.account !== null ? raw.account : null;
+  const user = acct?.user && typeof acct.user === "object" ? acct.user : null;
+  const currency = typeof raw.currency === "object" && raw.currency !== null ? raw.currency : null;
+  const creator = typeof raw.creator === "object" && raw.creator !== null ? raw.creator : null;
+  const values: Record<string, string | number | null> = {
+    created_at: raw.createdAt ?? null,
+    account: user?.username ?? acct?.username ?? null,
+    currency: currency?.name ?? null,
+    ...(byTime
+      ? {
+          deposit: typeof raw.deposit === "number" ? raw.deposit : null,
+          withdraw: typeof raw.withdraw === "number" ? raw.withdraw : null,
+        }
+      : {
+          amount: typeof raw.amount === "number" ? raw.amount : null,
+        }),
+    old_balance: typeof raw.oldBalance === "number" ? raw.oldBalance : null,
+    new_balance: typeof raw.newBalance === "number" ? raw.newBalance : null,
+    type: raw.transType === "D" ? "DEPOSIT" : raw.transType === "W" ? "WITHDRAWAL" : raw.transType ?? null,
+    created_by: creator?.username ?? null,
+  };
+  // pass through channel-like fields when the provider sends them (Game Type)
+  for (const [k, v] of Object.entries(raw)) {
+    if (/channel/i.test(k) && (typeof v === "string" || typeof v === "number" || v === null)) {
+      values[k] = v;
+    }
+  }
+  return { id: raw.id != null ? String(raw.id) : undefined, values };
+}
+
+/**
+ * Raw source for the daily ledger: own currency catalog (with the provider's
+ * explicit exchange rates) + every mapped transaction row for the range.
+ */
+export async function fetchLedgerSource(
+  cfg: { serverUrl: string; timeoutMs: number },
+  session: { providerState: string | null; agentUsername: string },
+  range: CashHistoryRange,
+  filters: CashHistoryFilters = {}
+): Promise<{
+  currencies: { id: number; name: string; exchangeRate: number | null; htmlSign: string | null }[];
+  rows: { id?: string; values: Record<string, string | number | null> }[];
+  providerTotals: { deposit: number | null; withdraw: number | null } | null;
+  complete: boolean;
+}> {
+  if (!session.providerState) throw new SB24SessionExpiredError();
+  let state: PortalSessionState;
+  try {
+    state = JSON.parse(session.providerState) as PortalSessionState;
+  } catch {
+    throw new SB24SessionExpiredError();
+  }
+  if (state.kind !== "portal" || !state.cookieHeader) throw new SB24SessionExpiredError();
+
+  const origin = bffOrigin(cfg.serverUrl);
+  const headers = { cookie: state.cookieHeader };
+
+  const currencies: { id: number; name: string; exchangeRate: number | null; htmlSign: string | null }[] = [];
+  try {
+    const c = (await (await portalRequest(`${origin}/bff/api/currency/getOwnCurrencies`, { method: "GET", headers, timeoutMs: cfg.timeoutMs })).json()) as { data?: { id: number; name: string }[] } | null;
+    const b = (await (await portalRequest(`${origin}/bff/api/currency/getOwnBalances`, { method: "GET", headers, timeoutMs: cfg.timeoutMs })).json()) as { data?: { id: number; name: string; exchangeRate?: number; htmlSign?: string }[] } | null;
+    const balMap = new Map((b?.data ?? []).map((x) => [x.id, x]));
+    for (const c0 of c?.data ?? []) {
+      currencies.push({
+        id: c0.id,
+        name: c0.name,
+        exchangeRate: balMap.get(c0.id)?.exchangeRate ?? null,
+        htmlSign: balMap.get(c0.id)?.htmlSign ?? null,
+      });
+    }
+  } catch {
+    // catalogs unavailable: ledger proceeds currency-blind (rows carry names)
+  }
+
+  const byTime = !!(range.startTime || range.endTime);
+  const endpoint = byTime
+    ? "/bff/api/transaction/getChildTransactionsByTime"
+    : "/bff/api/transaction/getChildTransactions";
+  const startDate = byTime ? `${range.start} ${normalizeTime(range.startTime ?? "00:00")}` : range.start;
+  const endDate = byTime ? `${range.end} ${normalizeTime(range.endTime ?? "23:59")}` : range.end;
+
+  const rows: { id?: string; values: Record<string, string | number | null> }[] = [];
+  let totals: { deposit: number | null; withdraw: number | null } | null = null;
+  let start = 0;
+  let recordsTotal = 0;
+  let recordsFiltered = 0;
+  let complete = false;
+
+  for (let page = 0; page < MAX_REPORT_PAGES; page++) {
+    const q = new URLSearchParams({
+      draw: "1", start: String(start), length: String(REPORT_PAGE_SIZE),
+      start_date: startDate, end_date: endDate,
+    });
+    if (currencies.length > 0) q.set("currencyId", String(currencies[0].id));
+    if (filters.transType) q.set("trans_type", filters.transType);
+    if (filters.searchField && filters.searchField.trim()) q.set("search_field", filters.searchField.trim());
+
+    const res = await portalRequest(`${origin}${endpoint}?${q.toString()}`, { method: "GET", headers, timeoutMs: cfg.timeoutMs });
+    if (res.status === 401) throw new SB24SessionExpiredError();
+    if (!res.ok) {
+      let upstream = "";
+      try { upstream = (JSON.parse(await res.text()) as { error?: string })?.error || ""; } catch { /* keep */ }
+      throw new SB24AuthError(upstream || `Provider returned HTTP ${res.status}`);
+    }
+    const body = (await res.json()) as {
+      recordsTotal?: number; recordsFiltered?: number;
+      data?: CashTransactionRowRaw[];
+      summary?: { deposit?: number | null; withdraw?: number | null };
+    } | null;
+    if (!body || !Array.isArray(body.data)) {
+      throw new SB24AuthError("Unexpected provider report response structure");
+    }
+    for (const raw of body.data) {
+      if (raw && typeof raw === "object") rows.push(mapTxRow(raw, byTime));
+    }
+    if (body.summary && typeof body.summary === "object" && !totals) {
+      totals = { deposit: body.summary.deposit ?? null, withdraw: body.summary.withdraw ?? null };
+    }
+    recordsTotal = Number(body.recordsTotal ?? recordsTotal);
+    recordsFiltered = Number(body.recordsFiltered ?? recordsFiltered);
+    start += body.data.length;
+    const expected = Math.max(recordsTotal, recordsFiltered);
+    if (body.data.length < REPORT_PAGE_SIZE || start >= expected) {
+      complete = true;
+      break;
+    }
+  }
+
+  return { currencies, rows, providerTotals: totals, complete };
 }
 
 export async function fetchDailyReport(

@@ -1,85 +1,118 @@
 "use client";
 
 // SB24 → Daily Reports. Two-step flow:
-//   1. Login with the external agent account (not an admin login — admin web
-//      session is separate; these credentials only authenticate with the
-//      partner and are never persisted).
-//   2. On success, ALL of today's report loads automatically — every downline
-//      row for the provider business day — with filters (search, column sort,
-//      page size, reset) and a compact date switcher that refetches on change.
-// No report data is shown before successful authentication, and the retrieval
-// timestamp is always visible (stale data is never dressed up as fresh).
+//   1. Login with the external agent account (never persisted, admin-session
+//      independent).
+//   2. The Excel-style daily ledger របាយការណ៍ចំណូលប្រចាំថ្ងៃ — one row per
+//      customer, ដាក់លុយ / ដកលុយ / ចំណេញ ខាត in USD and KHR, Promotion column,
+//      sticky two-level header + sticky total row covering the whole filtered
+//      report. Net = deposit − withdrawal per currency (cash flow, NOT profit).
+// Financial engine is server-side (ledger-service, integer-precision buckets);
+// the provider's explicit exchange rate is the only USD derivation used.
+// Provider fields absent from the verified API (Promotion, Bank IN, Game Type
+// beyond channel hints) render blank — never invented.
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
-  CalendarClock, RefreshCw, Eye, EyeOff, Download, LogOut,
-  ArrowLeftRight, ArrowLeft, ArrowRight, Search, KeyRound,
-  CheckCircle2, XCircle, AlertTriangle, History, User,
+  CalendarClock, RefreshCw, Eye, EyeOff, LogOut,
+  ArrowLeftRight, ArrowRight, Search, KeyRound, User, CheckCircle2, XCircle,
+  AlertTriangle, History, Printer, FileSpreadsheet,
 } from "lucide-react";
-import {
-  AgentSessionInfo,
-  formatDateTime,
-  providerToday,
-  shiftDate,
-} from "./shared";
+import { AgentSessionInfo, formatDateTime, providerToday, shiftDate } from "./shared";
+import { Sb24VerificationSection, VerificationExportRow } from "./Sb24Verification";
 
-type ReportState = "VALID" | "VALID_ZERO" | "EMPTY" | "INCOMPLETE" | "DISCREPANCY";
+// ---------------------------------------------------------------- types
 
-interface DailyReportResponse {
-  state: ReportState;
+interface LedgerRowData {
+  account: string;
+  name: string | null;
+  firstTime: string | null;
+  lastTime: string | null;
+  deposit: { USD: number | null; KHR: number | null };
+  withdraw: { USD: number | null; KHR: number | null };
+  net: { USD: number | null; KHR: number | null };
+  promotion: { USD: number | null; KHR: number | null };
+  txCount: number;
+  channels: string[];
+}
+
+export interface LedgerResponse {
+  title: string;
+  state: "VALID" | "EMPTY" | "INCOMPLETE" | "DISCREPANCY";
   discrepancy?: string;
+  team: string;
+  agentUsername: string;
+  rangeUsed: { start: string; end: string; startTime: string | null; endTime: string | null };
+  currency: string;
+  fxRateUsed: { from: string; to: string; rate: number } | null;
+  rows: LedgerRowData[];
+  totals: LedgerRowData;
+  complete: boolean;
+  providerTotals: { deposit: number | null; withdraw: number | null } | null;
+  balanceBook: { opening: { USD: number | null; KHR: number | null }; closing: { USD: number | null; KHR: number | null } } | null;
   fetchedAt: string;
-  report: {
-    start?: string;
-    end?: string;
-    team?: string;
-    agentUsername?: string;
-    reportDate?: string;
-    currency: string | null;
-    rows: { id?: string; values: Record<string, string | number | null> }[];
-    totals: Record<string, number | null>;
-    complete: boolean;
-    retrievedAt: string;
-  } | null;
 }
 
 const TODAY = providerToday();
 
+// formatting: USD 2dp; KHR thousands separators + ៛; negative red handled by CSS
+function fmtUsd(v: number | null | undefined): string {
+  if (v == null) return "";
+  return v.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+function fmtKhr(v: number | null | undefined): string {
+  if (v == null) return "";
+  return `${Math.round(v).toLocaleString()}៛`;
+}
+/** Provider timestamps are UTC → display Cambodia time (+7). */
+function fmtKhmerTime(iso: string | null | undefined): string {
+  if (!iso) return "";
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "";
+  const p = new Date(d.getTime() + 7 * 3600_000);
+  return p.toISOString().slice(11, 19);
+}
+
 export function Sb24DailyReportsPage() {
-  // Available teams (authorized only, from the config API).
-  const [teams, setTeams] = useState<{ team: string; config: { integrationEnabled: boolean; connectionStatus: string; serverUrl: string | null } | null }[]>([]);
+  // teams (authorized only) via the config API
+  const [teams, setTeams] = useState<{ team: string; config: { integrationEnabled: boolean } | null }[]>([]);
   const [selectedTeam, setSelectedTeam] = useState("");
   const [session, setSession] = useState<AgentSessionInfo | null>(null);
   const [sessionLoading, setSessionLoading] = useState(true);
 
-  // agent credentials (never persisted)
+  // step-1 credentials (never persisted)
   const [agentUsername, setAgentUsername] = useState("");
   const [agentPassword, setAgentPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
-  // datetime range (datetime-local "YYYY-MM-DDTHH:mm"); defaults to the whole
-  // provider business day so a plain login gives all of today's report
-  const [startDt, setStartDt] = useState(`${TODAY}T00:00`);
-  const [endDt, setEndDt] = useState(`${TODAY}T23:59`);
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState("");
 
-  // report state
-  const [reportRangeUsed, setReportRangeUsed] = useState({ start: `${TODAY} 00:00`, end: `${TODAY} 23:59` });
-  const [report, setReport] = useState<DailyReportResponse | null>(null);
-  const [reportLoading, setReportLoading] = useState(false);
-  const [reportError, setReportError] = useState("");
+  // period (datetime-local); defaults to the whole provider business day
+  const [startDt, setStartDt] = useState(`${TODAY}T00:00`);
+  const [endDt, setEndDt] = useState(`${TODAY}T23:59`);
 
   // step-2 filters
   const [search, setSearch] = useState("");
-  const [transTypeFilter, setTransTypeFilter] = useState<"all" | "D" | "W">("all");
+  const [gameType, setGameType] = useState("ALL");
   const [sortKey, setSortKey] = useState<string | null>(null);
   const [sortAsc, setSortAsc] = useState(true);
-  const [pageSize, setPageSize] = useState(25);
-  const [page, setPage] = useState(0);
-  const submittedRef = useRef(false); // prevents duplicate submissions
+
+  // report
+  const [report, setReport] = useState<LedgerResponse | null>(null);
+  const [reportLoading, setReportLoading] = useState(false);
+  const [reportError, setReportError] = useState("");
+
+  const submittedRef = useRef(false);
+  const searchTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const verificationRowsRef = useRef<VerificationExportRow[]>([]);
+  const verificationExpose = useCallback((rows: VerificationExportRow[]) => {
+    verificationRowsRef.current = rows;
+  }, []);
+
+  // ---------------------------------------------------------------- boot
 
   const loadTeams = useCallback(async () => {
     try {
@@ -87,24 +120,23 @@ export function Sb24DailyReportsPage() {
       const data = await res.json();
       if (res.ok && Array.isArray(data.teams)) {
         setTeams(data.teams);
-        return data.teams as { team: string }[];
+        return data.teams as { team: string; config: { integrationEnabled: boolean } | null }[];
       }
     } catch { /* fallthrough */ }
     return [];
   }, []);
 
-  const restoreSession = useCallback(async () => {
+  const restoreSession = useCallback(async (): Promise<AgentSessionInfo | null> => {
     setSessionLoading(true);
     try {
       const res = await fetch("/api/admin/sb24/session", { credentials: "include" });
       const data = await res.json();
       if (res.ok && data?.session) {
         setSession(data.session);
-        return data.session as AgentSessionInfo;
-      } else {
-        setSession(null);
-        return null;
+        return data.session;
       }
+      setSession(null);
+      return null;
     } catch {
       setSession(null);
       return null;
@@ -113,29 +145,26 @@ export function Sb24DailyReportsPage() {
     }
   }, []);
 
-  // ------------------------------------------------------------------
-  // Report fetch (step 2): today by default; date switch auto-refetches
-  // ------------------------------------------------------------------
+  // ---------------------------------------------------------------- fetch
 
-  const fetchReport = useCallback(async (range: { start: string; end: string }, opts?: { transType?: string; search?: string }) => {
+  const fetchReport = useCallback(async (range: { start: string; end: string }, opts?: { search?: string }) => {
     setReportLoading(true);
     setReportError("");
-    const params = new URLSearchParams({ start: range.start.split("T")[0], end: range.end.split("T")[0], start_time: range.start.split("T")[1] ?? "", end_time: range.end.split("T")[1] ?? "" });
-    if (opts?.transType && opts.transType !== "all") params.set("trans_type", opts.transType);
+    const params = new URLSearchParams({
+      start: range.start.split("T")[0],
+      end: range.end.split("T")[0],
+      start_time: range.start.split("T")[1] ?? "",
+      end_time: range.end.split("T")[1] ?? "",
+    });
     if (opts?.search && opts.search.trim()) params.set("search", opts.search.trim());
     try {
-      const res = await fetch(`/api/admin/sb24/reports/cash?${params.toString()}`, {
-        credentials: "include",
-      });
+      const res = await fetch(`/api/admin/sb24/reports/ledger?${params.toString()}`, { credentials: "include" });
       const data = await res.json();
       if (res.ok) {
         setReport(data);
-        setReportRangeUsed({ start: range.start.replace("T", " "), end: range.end.replace("T", " ") });
-        setPage(0);
       } else {
         setReport(null);
         setReportError(data?.error || "Report retrieval failed");
-        // Session-level failures drop back to step 1.
         if (data?.code === "EXPIRED" || data?.code === "NOT_FOUND" || data?.code === "AUTH_FAILED") {
           await restoreSession();
         }
@@ -148,9 +177,8 @@ export function Sb24DailyReportsPage() {
     }
   }, [restoreSession]);
 
-  // Mount: load teams, restore any active agent session, then — when a
-  // session is resumed after a page reload — refetch today's report so the
-  // table is never left empty.
+  const currentRange = useCallback(() => ({ start: startDt, end: endDt }), [startDt, endDt]);
+
   useEffect(() => {
     (async () => {
       const t = await loadTeams();
@@ -160,12 +188,10 @@ export function Sb24DailyReportsPage() {
     })();
   }, [loadTeams, restoreSession, fetchReport]);
 
-  // ------------------------------------------------------------------
-  // Step 1 → login → immediately show ALL of today's report
-  // ------------------------------------------------------------------
+  // ---------------------------------------------------------------- login
 
   const handleLogin = async () => {
-    if (submittedRef.current) return; // no duplicate submissions
+    if (submittedRef.current) return;
     setFormError("");
     if (!selectedTeam) { setFormError("Select a team"); return; }
     if (!agentUsername.trim() || !agentPassword) {
@@ -182,19 +208,12 @@ export function Sb24DailyReportsPage() {
         body: JSON.stringify({ team: selectedTeam, agentUsername: agentUsername.trim(), agentPassword }),
       });
       const data = await res.json();
-      if (!res.ok) {
-        setFormError(data?.error || "Agent authentication failed");
-        return;
-      }
-      // credentials live only inside this call — drop immediately
+      if (!res.ok) { setFormError(data?.error || "Agent authentication failed"); return; }
       setAgentPassword("");
       await restoreSession();
-      // clear all previous filters from any earlier view
       setSearch("");
+      setGameType("ALL");
       setSortKey(null);
-      setSortAsc(true);
-      setPage(0);
-      // step 2 starts at the whole provider business day, no extra click
       setStartDt(`${TODAY}T00:00`);
       setEndDt(`${TODAY}T23:59`);
       await fetchReport({ start: `${TODAY}T00:00`, end: `${TODAY}T23:59` });
@@ -206,9 +225,7 @@ export function Sb24DailyReportsPage() {
     }
   };
 
-  // ------------------------------------------------------------------
-  // Disconnect / switch
-  // ------------------------------------------------------------------
+  // ---------------------------------------------------------------- session ops
 
   const disconnect = useCallback(async () => {
     await fetch("/api/admin/sb24/session", { method: "DELETE", credentials: "include" }).catch(() => {});
@@ -219,15 +236,13 @@ export function Sb24DailyReportsPage() {
     setFormError("");
     setReportError("");
     setSearch("");
-    setPage(0);
-    setSortKey(null);
   }, []);
 
   const switchAgent = async () => {
-    // cancel pending context; returns to step 1 without touching the team config
     submittedRef.current = false;
     setSubmitting(false);
     setSearch("");
+    setGameType("ALL");
     await disconnect();
     setAgentUsername("");
     setAgentPassword("");
@@ -235,136 +250,117 @@ export function Sb24DailyReportsPage() {
 
   const resetFilters = () => {
     setSearch("");
-    setTransTypeFilter("all");
+    setGameType("ALL");
     setSortKey(null);
     setSortAsc(true);
-    setPage(0);
-    // server-side filters cleared → refetch the unfiltered range
-    void fetchReport({ start: startDt, end: endDt }, { transType: "all", search: "" });
+    void fetchReport(currentRange(), { search: "" });
   };
 
-  // server-side account search: debounced refetch (provider search_field)
-  const searchTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const onSearchInput = (v: string) => {
+  const debounceSearch = (v: string) => {
     setSearch(v);
     if (searchTimer.current) clearTimeout(searchTimer.current);
     searchTimer.current = setTimeout(() => {
-      void fetchReport({ start: startDt, end: endDt }, { transType: transTypeFilter, search: v });
+      void fetchReport(currentRange(), { search: v });
     }, 550);
   };
 
-  // ------------------------------------------------------------------
-  // Derived table data
-  // ------------------------------------------------------------------
+  // ---------------------------------------------------------------- derived view
 
-  const teamOptions = useMemo(
-    () => teams.filter((t) => t.config?.integrationEnabled || t.team === selectedTeam),
-    [teams, selectedTeam]
-  );
-
-  const columns = useMemo(() => {
-    if (!report?.report) return [] as string[];
+  const gameTypeOptions = useMemo(() => {
+    // Only populated from game/channel values the provider actually sends.
     const set = new Set<string>();
-    for (const r of report.report.rows) {
-      for (const k of Object.keys(r.values)) set.add(k);
-    }
-    return Array.from(set);
+    for (const r of report?.rows ?? []) for (const c of r.channels) set.add(c);
+    return [...set].map((c) => ({ key: `channel:${c}`, label: `Channel ${c}` }));
   }, [report]);
 
   const rowsFiltered = useMemo(() => {
-    if (!report?.report) return [];
-    let r = report.report.rows;
+    let r = report?.rows ?? [];
+    if (gameType !== "ALL") {
+      const cid = gameType.replace("channel:", "");
+      r = r.filter((row: { channels: string[] }) => row.channels.includes(cid));
+    }
     if (sortKey) {
+      const accessor = (row: LedgerRowData): string | number | null => {
+        switch (sortKey) {
+          case "account": return row.account;
+          case "name": return row.name ?? "";
+          case "time": return row.firstTime ?? "";
+          default: {
+            const [group, currency] = sortKey.split(":");
+            const cell = (row as unknown as Record<string, { USD: number | null; KHR: number | null }>)[group];
+            return cell ? cell[currency === "USD" ? "USD" : "KHR"] ?? 0 : 0;
+          }
+        }
+      };
       r = [...r].sort((a, b) => {
-        const va = a.values[sortKey], vb = b.values[sortKey];
-        const na = typeof va === "number" ? va : NaN;
-        const nb = typeof vb === "number" ? vb : NaN;
-        if (!Number.isNaN(na) && !Number.isNaN(nb)) return sortAsc ? na - nb : nb - na;
+        const va = accessor(a), vb = accessor(b);
+        if (typeof va === "number" && typeof vb === "number") return sortAsc ? va - vb : vb - va;
         return sortAsc
           ? String(va ?? "").localeCompare(String(vb ?? ""))
           : String(vb ?? "").localeCompare(String(va ?? ""));
       });
     }
     return r;
-  }, [report, sortKey, sortAsc]);
+  }, [report, gameType, sortKey, sortAsc]);
 
-  const pageCount = Math.max(1, Math.ceil(rowsFiltered.length / pageSize));
-  const safePage = Math.min(page, pageCount - 1);
-  const pageRows = rowsFiltered.slice(safePage * pageSize, safePage * pageSize + pageSize);
+  /** Totals cover the WHOLE filtered report (all rows, not a page). */
+  const viewTotals = useMemo(() => {
+    const t = {
+      deposit: { USD: 0, KHR: 0 }, withdraw: { USD: 0, KHR: 0 }, net: { USD: 0, KHR: 0 }, promotion: { USD: 0, KHR: 0 },
+    };
+    for (const r of rowsFiltered) {
+      t.deposit.USD += r.deposit.USD ?? 0;
+      t.deposit.KHR += r.deposit.KHR ?? 0;
+      t.withdraw.USD += r.withdraw.USD ?? 0;
+      t.withdraw.KHR += r.withdraw.KHR ?? 0;
+      t.net.USD += r.net.USD ?? 0;
+      t.net.KHR += r.net.KHR ?? 0;
+      t.promotion.USD += r.promotion.USD ?? 0;
+      t.promotion.KHR += r.promotion.KHR ?? 0;
+    }
+    return t;
+  }, [rowsFiltered]);
 
-  // ------------------------------------------------------------------
-  // Exports (exact displayed scope: current filters + sort)
-  // ------------------------------------------------------------------
+  const hasFilters = !!(search.trim() || gameType !== "ALL" || sortKey);
 
-  const exportRows = () =>
-    rowsFiltered.map((r) => {
-      const o: Record<string, string | number | null> = {};
-      for (const c of columns) o[c] = r.values[c] ?? null;
-      return o;
-    });
-
-  const exportCsv = () => {
-    const head = columns.join(",");
-    const lines = exportRows().map((o) =>
-      columns.map((c) => {
-        const v = o[c];
-        const s = v == null ? "" : String(v);
-        return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
-      }).join(",")
-    );
-    downloadFile(
-      `sb24-${reportRangeUsed.start.split(" ")[0]}-daily.csv`,
-      [head, ...lines].join("\n"),
-      "text/csv;charset=utf-8"
-    );
-  };
+  // ---------------------------------------------------------------- export / print
 
   const exportExcel = async () => {
-    const XLSX = await import("xlsx");
-    const ws = XLSX.utils.json_to_sheet(exportRows(), { header: columns });
-    const wb = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb, ws, "Daily");
-    XLSX.writeFile(wb, `sb24-${reportRangeUsed.start.split(" ")[0]}-daily.xlsx`);
+    if (!report) return;
+    exportXls(report, rowsFiltered, rangeDescription(report), verificationRowsRef.current);
   };
 
-  const downloadFile = (name: string, content: string, type: string) => {
-    const blob = new Blob([content], { type });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = name;
-    a.click();
-    URL.revokeObjectURL(url);
+  const printReport = () => {
+    if (!report) return;
+    const w = window.open("", "_blank", "width=1200,height=800");
+    if (!w) return;
+    w.document.write(printHtml(report, rowsFiltered, rangeDescription(report), verificationRowsRef.current));
+    w.document.close();
+    w.focus();
+    setTimeout(() => w.print(), 400);
   };
 
-  // ------------------------------------------------------------------
+  // ---------------------------------------------------------------- render
 
   const step = !session ? 1 : 2;
+  const rangeLabel = report ? rangeDescription(report) : rangeDescriptionLocal();
 
-  // Highlights the Today/Yesterday quick button when the range matches it exactly.
-  const isQuickRange = (daysAgo: number) => {
-    const d = shiftDate(TODAY, daysAgo);
-    return startDt === `${d}T00:00` && endDt === `${d}T23:59`;
-  };
+  function rangeDescriptionLocal(): string {
+    return `${startDt.replace("T", " ")} → ${endDt.replace("T", " ")}`;
+  }
 
   return (
-    <div className="space-y-5">
-      {/* Header — clean: title + account section (step 2) or stepper (step 1) */}
+    <div className="space-y-4">
+      {/* Header — title + account chip + actions on one row */}
       <div className="flex flex-wrap items-center gap-3">
         <div className="w-11 h-11 rounded-xl bg-gradient-to-br from-[#1D4ED8] to-[#8B5CF6] flex items-center justify-center shadow-[0_6px_16px_rgba(29,78,216,0.28)]">
           <CalendarClock className="w-5 h-5 text-white" />
         </div>
-        <div>
-          <h1 className="text-[22px] font-bold text-[#212529]">Daily Reports</h1>
-        </div>
+        <h1 className="text-[22px] font-bold text-[#212529]">Daily Reports</h1>
 
         {step === 2 && !sessionLoading && (
-          <div className="flex items-center gap-2.5 ml-1">
-            <span
-              className="hidden sm:block h-8 w-px bg-[#EAEBF1]"
-              aria-hidden
-            />
-            {/* Account chip: team · agent */}
+          <div className="flex flex-wrap items-center gap-2.5 ml-1">
+            <span className="hidden sm:block h-8 w-px bg-[#EAEBF1]" aria-hidden />
             <div className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-[#F8FAFC] border border-[#EAEBF1]">
               <span className="text-[12.5px] font-bold text-[#1D4ED8]">{session?.team ?? ""}</span>
               <span className="h-3.5 w-px bg-[#D9DEE9]" aria-hidden />
@@ -372,12 +368,7 @@ export function Sb24DailyReportsPage() {
               <span className="text-[12.5px] font-semibold text-[#212529]">{session?.agentUsername ?? ""}</span>
               <CheckCircle2 className="w-3.5 h-3.5 text-[#10B981]" />
             </div>
-            {/* Account actions sit on the same row as the team/user chip */}
-            <Button
-              variant="outline" size="sm" className="bg-white"
-              onClick={() => fetchReport({ start: startDt, end: endDt })}
-              disabled={reportLoading}
-            >
+            <Button variant="outline" size="sm" className="bg-white" onClick={() => fetchReport(currentRange(), { search })} disabled={reportLoading}>
               <RefreshCw className={`w-4 h-4 mr-1.5 ${reportLoading ? "animate-spin" : ""}`} />
               Refresh
             </Button>
@@ -385,11 +376,7 @@ export function Sb24DailyReportsPage() {
               <ArrowLeftRight className="w-4 h-4 mr-1.5" />
               Login Another Agent
             </Button>
-            <Button
-              variant="outline" size="sm"
-              className="bg-white text-[#B91C1C] border-[#FECACA] hover:bg-[#FEF2F2]"
-              onClick={disconnect}
-            >
+            <Button variant="outline" size="sm" className="bg-white text-[#B91C1C] border-[#FECACA] hover:bg-[#FEF2F2]" onClick={disconnect}>
               <LogOut className="w-4 h-4 mr-1.5" />
               Disconnect
             </Button>
@@ -400,19 +387,16 @@ export function Sb24DailyReportsPage() {
           <div className="ml-auto flex items-center gap-2">
             <StepBadge n={1} label="Login" active done={false} />
             <ArrowRight className="w-4 h-4 text-[#C4CBD8]" />
-            <StepBadge n={2} label="Today's Report" active={false} done={false} />
+            <StepBadge n={2} label="Today&apos;s Report" active={false} done={false} />
           </div>
         )}
       </div>
 
       {sessionLoading ? (
-        <div className="bg-white rounded-xl border border-[#E2E8F0] p-10 text-center text-[#A0A0B2] text-[13px]">
-          Loading…
-        </div>
+        <div className="bg-white rounded-xl border border-[#E2E8F0] p-10 text-center text-[#A0A0B2] text-[13px]">Loading…</div>
       ) : step === 1 ? (
-        /* ---------------- STEP 1: external reporting login ---------------- */
         <LoginCard
-          teams={teamOptions}
+          teams={teams.filter((t) => t.config?.integrationEnabled || t.team === selectedTeam)}
           selectedTeam={selectedTeam}
           onTeamChange={setSelectedTeam}
           agentUsername={agentUsername}
@@ -426,108 +410,68 @@ export function Sb24DailyReportsPage() {
           onLogin={handleLogin}
         />
       ) : (
-        /* ---------------- STEP 2: today's report + filters ---------------- */
         <>
-          {/* Filter card — exactly 2 rows (stacks on mobile): Period + Filters */}
+          {/* Controls */}
           <div className="bg-white rounded-xl border border-[#E2E8F0] shadow-sm px-4 py-3 sm:px-5">
-            {/* Row 1 — Period */}
+            {/* Row 1 — period + report action */}
             <div className="flex flex-wrap items-center gap-2">
               <span className="text-[11px] font-bold text-[#9CA3AF] uppercase tracking-wider w-14 flex-shrink-0">Period</span>
-              <div className="relative flex-1 min-w-[150px]">
+              <div className="relative flex-1 min-w-[150px] max-w-[230px]">
                 <CalendarClock className="w-3.5 h-3.5 text-[#A0A0B2] absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-                <Input
-                  type="datetime-local"
-                  value={startDt}
-                  onChange={(e) => { if (e.target.value) { setStartDt(e.target.value); void fetchReport({ start: e.target.value, end: endDt }, { transType: transTypeFilter, search }); } }}
-                  className="text-[12.5px] pl-8 bg-white"
-                />
+                <Input type="datetime-local" value={startDt} onChange={(e) => e.target.value && setStartDt(e.target.value)} className="text-[12.5px] pl-8 bg-white" />
               </div>
-              <ArrowRight className="w-3.5 h-3.5 text-[#C4CBD8] flex-shrink-0" />
-              <div className="relative flex-1 min-w-[150px]">
+              <span className="text-[#C4CBD8] flex-shrink-0">→</span>
+              <div className="relative flex-1 min-w-[150px] max-w-[230px]">
                 <CalendarClock className="w-3.5 h-3.5 text-[#A0A0B2] absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-                <Input
-                  type="datetime-local"
-                  value={endDt}
-                  onChange={(e) => { if (e.target.value) { setEndDt(e.target.value); void fetchReport({ start: startDt, end: e.target.value }, { transType: transTypeFilter, search }); } }}
-                  className="text-[12.5px] pl-8 bg-white"
-                />
+                <Input type="datetime-local" value={endDt} onChange={(e) => e.target.value && setEndDt(e.target.value)} className="text-[12.5px] pl-8 bg-white" />
               </div>
-              <div className="flex items-center gap-1 flex-shrink-0">
-                <button
-                  onClick={() => { setStartDt(`${TODAY}T00:00`); setEndDt(`${TODAY}T23:59`); void fetchReport({ start: `${TODAY}T00:00`, end: `${TODAY}T23:59` }, { transType: transTypeFilter, search }); }}
-                  className={`px-2.5 py-1.5 rounded-md text-[11.5px] font-semibold transition-colors ${
-                    isQuickRange(0)
-                      ? "bg-[#1D4ED8]/10 text-[#1D4ED8]"
-                      : "text-[#6B7280] hover:bg-[#F4F5F7]"
-                  }`}
-                >
-                  Today
-                </button>
-                <button
-                  onClick={() => { const y = shiftDate(TODAY, -1); setStartDt(`${y}T00:00`); setEndDt(`${y}T23:59`); void fetchReport({ start: `${y}T00:00`, end: `${y}T23:59` }, { transType: transTypeFilter, search }); }}
-                  className={`px-2.5 py-1.5 rounded-md text-[11.5px] font-semibold transition-colors ${
-                    isQuickRange(-1)
-                      ? "bg-[#1D4ED8]/10 text-[#1D4ED8]"
-                      : "text-[#6B7280] hover:bg-[#F4F5F7]"
-                  }`}
-                >
-                  Yesterday
-                </button>
-              </div>
+              <button onClick={() => { setStartDt(`${TODAY}T00:00`); setEndDt(`${TODAY}T23:59`); }} className={`px-2.5 py-1.5 rounded-md text-[11.5px] font-semibold ${isQuickRange(0) ? "bg-[#1D4ED8]/10 text-[#1D4ED8]" : "text-[#6B7280] hover:bg-[#F4F5F7]"}`}>
+                Today
+              </button>
+              <button onClick={() => { const y = shiftDate(TODAY, -1); setStartDt(`${y}T00:00`); setEndDt(`${y}T23:59`); }} className={`px-2.5 py-1.5 rounded-md text-[11.5px] font-semibold ${isQuickRange(-1) ? "bg-[#1D4ED8]/10 text-[#1D4ED8]" : "text-[#6B7280] hover:bg-[#F4F5F7]"}`}>
+                Yesterday
+              </button>
+              <Button size="sm" onClick={() => void fetchReport(currentRange(), { search })} disabled={reportLoading} className="bg-gradient-to-r from-[#1D4ED8] to-[#8B5CF6] text-white hover:opacity-90 ml-1">
+                {reportLoading ? "Loading…" : "Get Report"}
+              </Button>
             </div>
-
-            {/* Row 2 — Filters */}
+            {/* Row 2 — account + filters + actions */}
             <div className="flex flex-wrap items-center gap-2 mt-2.5 pt-2.5 border-t border-[#F1F3F7]">
-              <span className="text-[11px] font-bold text-[#9CA3AF] uppercase tracking-wider w-14 flex-shrink-0">Filter</span>
-              <div className="relative flex-1 min-w-[180px] sm:min-w-[240px]">
+              <span className="text-[11px] font-bold text-[#9CA3AF] uppercase tracking-wider w-14 flex-shrink-0">Agent</span>
+              <span title="Report scope follows the logged-in agent — use Login Another Agent" className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#F8FAFC] border border-[#EAEBF1] text-[12.5px] font-semibold text-[#212529] flex-shrink-0">
+                <User className="w-3.5 h-3.5 text-[#6B7280]" /> {session?.agentUsername ?? "—"}
+              </span>
+              <div className="relative flex-1 min-w-[160px] sm:min-w-[220px]">
                 <Search className="w-4 h-4 text-[#A0A0B2] absolute left-2.5 top-1/2 -translate-y-1/2" />
-                {reportLoading && (
-                  <span className="absolute right-2.5 top-1/2 -translate-y-1/2">
-                    <span className="block w-3.5 h-3.5 rounded-full border-2 border-[#E2E8F0] border-t-[#1D4ED8] animate-spin" />
-                  </span>
-                )}
-                <Input
-                  value={search}
-                  onChange={(e) => onSearchInput(e.target.value)}
-                  placeholder="Account username…"
-                  className="pl-8 pr-8 text-[13px] bg-white"
-                />
+                <Input value={search} onChange={(e) => debounceSearch(e.target.value)} placeholder="Search customer name or Account ID…" className="pl-8 text-[13px] bg-white" />
               </div>
               <select
-                value={transTypeFilter}
-                onChange={(e) => { const v = e.target.value as "all" | "D" | "W"; setTransTypeFilter(v); void fetchReport({ start: startDt, end: endDt }, { transType: v, search }); }}
+                value={gameType}
+                onChange={(e) => setGameType(e.target.value)}
                 className="text-[12.5px] border border-[#E2E8F0] rounded-lg px-2.5 py-2 bg-white text-[#495057] flex-shrink-0"
+                title={gameTypeOptions.length === 0 ? "The provider does not send game-type values on transactions" : "Game type"}
               >
-                <option value="all">All types</option>
-                <option value="D">Deposits</option>
-                <option value="W">Withdrawals</option>
+                <option value="ALL">All game types</option>
+                {gameTypeOptions.map((g) => (<option key={g.key} value={g.key}>{g.label}</option>))}
               </select>
-              <div className="ml-auto flex items-center gap-2.5 flex-shrink-0">
-                <span className="text-[11.5px] text-[#9CA3AF]">
-                  {report && report.report
-                    ? `Last retrieval ${formatDateTime(report.fetchedAt)}`
-                    : "No report loaded yet"}
+              {hasFilters && (
+                <Button variant="outline" size="sm" className="bg-white text-[#1D4ED8] border-[#BFDBFE] hover:bg-[#EFF6FF] flex-shrink-0" onClick={resetFilters}>
+                  Reset
+                </Button>
+              )}
+              <div className="ml-auto flex items-center gap-2 flex-shrink-0">
+                <span className="text-[11.5px] text-[#9CA3AF] hidden sm:inline">
+                  {report ? `Last retrieval ${formatDateTime(report.fetchedAt)}` : "No report loaded yet"}
                 </span>
-                {report?.report && (
-                  <span className="text-[11.5px] text-[#6B7280]">
-                    {report.report.rows.length} row{report.report.rows.length !== 1 ? "s" : ""}
-                  </span>
-                )}
-                {reportLoading && (
-                  <span className="text-[11.5px] text-[#A0A0B2]">Loading…</span>
-                )}
-                {(search || transTypeFilter !== "all" || sortKey) && (
-                  <Button
-                    variant="outline" size="sm" className="bg-white text-[#1D4ED8] border-[#BFDBFE] hover:bg-[#EFF6FF] px-2.5"
-                    onClick={resetFilters}
-                  >
-                    Reset
-                  </Button>
-                )}
+                <Button variant="outline" size="sm" className="bg-white flex-shrink-0" onClick={printReport} disabled={!report || report.rows.length === 0} title="Print (landscape)">
+                  <Printer className="w-4 h-4 mr-1.5" /> Print
+                </Button>
+                <Button variant="outline" size="sm" className="bg-white flex-shrink-0" onClick={exportExcel} disabled={!report || report.rows.length === 0}>
+                  <FileSpreadsheet className="w-4 h-4 mr-1.5" /> Excel
+                </Button>
               </div>
             </div>
           </div>
-
 
           {reportError && (
             <div className="flex items-center gap-2 p-3 rounded-lg bg-[#FEF2F2] border border-[#FECACA] text-[13px] text-[#B91C1C]">
@@ -535,70 +479,305 @@ export function Sb24DailyReportsPage() {
             </div>
           )}
 
-          {/* Retrieving state */}
           {reportLoading && !report && (
-            <div className="bg-white rounded-xl border border-[#E2E8F0] p-10 text-center text-[#A0A0B2] text-[13px]">
-              Retrieving today&apos;s report…
-            </div>
+            <div className="bg-white rounded-xl border border-[#E2E8F0] p-10 text-center text-[#A0A0B2] text-[13px]">Retrieving report…</div>
           )}
 
-          {/* Report table + states */}
-          {report?.report && (report.state === "VALID" || report.state === "VALID_ZERO") && (
-            <ReportTable
-              report={report}
-              reportDateUsed={reportRangeUsed.start === reportRangeUsed.end ? reportRangeUsed.start : `${reportRangeUsed.start} → ${reportRangeUsed.end}`}
-              columns={columns}
-              pageRows={pageRows}
-              page={safePage}
-              pageSize={pageSize}
-              pageCount={pageCount}
-              setPage={setPage}
-              onPageSize={(n) => { setPageSize(n); setPage(0); }}
-              rowsFiltered={rowsFiltered}
-              sortKey={sortKey}
-              sortAsc={sortAsc}
-              onSort={(k) => {
-                if (sortKey === k) setSortAsc(!sortAsc);
-                else { setSortKey(k); setSortAsc(true); }
-                setPage(0);
-              }}
-              onExportCsv={exportCsv}
-              onExportExcel={exportExcel}
-            />
-          )}
-
-          {report?.report && report.state === "EMPTY" && (
-            <div className="bg-white rounded-xl border border-[#E2E8F0] p-10 text-center">
-              <History className="w-10 h-10 text-[#E2E8F0] mx-auto mb-3" />
-              <p className="text-[14px] font-semibold text-[#495057]">Empty report</p>
-              <p className="text-[12.5px] text-[#6B7280] mt-1">
-                No activity was returned by the provider for {session?.agentUsername ?? "this agent"} on ${reportRangeUsed.start} → ${reportRangeUsed.end}.
-              </p>
-            </div>
-          )}
-
-          {report?.report && report.state === "INCOMPLETE" && (
+          {report?.state === "INCOMPLETE" && (
             <div className="flex items-start gap-2.5 p-4 rounded-lg bg-[#FFF7ED] border border-[#FED7AA]">
               <AlertTriangle className="w-4 h-4 text-[#C2410C] flex-shrink-0 mt-0.5" />
               <p className="text-[12.5px] text-[#9A3412] leading-relaxed">
-                The provider reported this daily report as <strong>incomplete</strong> (missing
-                pages or unresolved totals). No values are invented; try Refresh, then contact
-                the partner if it persists.
+                The provider reported incomplete data (missing pages). All loaded values are shown
+                exactly as received; nothing is padded. Try Refresh or Get Report.
               </p>
             </div>
           )}
 
-          {report?.report && report.state === "DISCREPANCY" && (
-            <div className="flex items-start gap-2.5 p-4 rounded-lg bg-[#FEFCE8] border border-[#FDE68A]">
-              <AlertTriangle className="w-4 h-4 text-[#A16207] flex-shrink-0 mt-0.5" />
-              <p className="text-[12.5px] text-[#854D0E] leading-relaxed">{report.discrepancy}</p>
+          {report && report.state !== "EMPTY" && rowsFiltered.length > 0 && (
+            <LedgerTable
+              footer={
+                <div className="p-2.5 border-t" style={{ borderColor: "#E1E4EA" }}>
+                  <Sb24VerificationSection report={report} onExpose={verificationExpose} />
+                </div>
+              }
+              report={report}
+              rows={rowsFiltered}
+              totals={viewTotals}
+              rangeLabel={rangeLabel || rangeDescriptionLocal()}
+              sortKey={sortKey}
+              sortAsc={sortAsc}
+              onSort={(k) => { if (sortKey === k) setSortAsc(!sortAsc); else { setSortKey(k); setSortAsc(true); } }}
+              hasFilters={hasFilters}
+            />
+          )}
+
+          {report && report.state === "EMPTY" && (
+            <div className="bg-white rounded-xl border border-[#E2E8F0] p-10 text-center">
+              <History className="w-10 h-10 text-[#E2E8F0] mx-auto mb-3" />
+              <p className="text-[14px] font-semibold text-[#495057]">No transactions found</p>
+              <p className="text-[12.5px] text-[#6B7280] mt-1">
+                The provider returned no transactions for {session?.agentUsername ?? "this agent"} in the selected period.
+              </p>
+            </div>
+          )}
+
+          {report && report.rows.length > 0 && rowsFiltered.length === 0 && (
+            <div className="bg-white rounded-xl border border-[#E2E8F0] p-10 text-center text-[13px] text-[#A0A0B2]">
+              No rows match the filters
             </div>
           )}
         </>
       )}
     </div>
   );
+
+  function isQuickRange(daysAgo: number): boolean {
+    const d = shiftDate(TODAY, daysAgo);
+    return startDt === `${d}T00:00` && endDt === `${d}T23:59`;
+  }
+
+  function rangeDescription(r: LedgerResponse): string {
+    const { start, end, startTime, endTime } = r.rangeUsed;
+    const s = startTime ? `${start} ${startTime}` : start;
+    const e = endTime ? `${end} ${endTime}` : end;
+    return s === e ? s : `${s} → ${e}`;
+  }
 }
+
+// ============================================================================
+// Excel-style ledger table (two-level sticky header, sticky total row)
+// ============================================================================
+
+// group colors per the reference layout
+const DEP_BG = "#548235"; // green deposit group
+const WD_BG = "#C00000";  // red withdrawal group
+const NET_BG = "#2876B5"; // blue net group
+const BASE_BG = "#C6E0B4"; // light green general headers
+const DEP_SUB = "#A9D08E";
+const WD_SUB = "#F4B6B6";
+const NET_SUB = "#BDD7EE";
+const BORDER = "#9DA6B5";
+const GRID = "#D9D9D9";
+
+function cellCls(v: number | null | undefined): string {
+  if (v == null) return "";
+  return v < 0 ? "text-[#C00000]" : "text-[#1A1D27]";
+}
+
+function LedgerTable(props: {
+  footer?: React.ReactNode;
+  report: LedgerResponse;
+  rows: LedgerRowData[];
+  totals: { deposit: { USD: number; KHR: number }; withdraw: { USD: number; KHR: number }; net: { USD: number; KHR: number }; promotion: { USD: number; KHR: number } };
+  rangeLabel: string;
+  sortKey: string | null;
+  sortAsc: boolean;
+  onSort: (k: string) => void;
+  hasFilters: boolean;
+}) {
+  const p = props;
+  const subTH = (bg: string, label: string, group: string, cur: "USD" | "KHR") => (
+    <th
+      onClick={() => p.onSort(`${group}:${cur}`)}
+      className={`cursor-pointer select-none ${p.sortKey === `${group}:${cur}` ? "underline" : ""}`}
+      style={{ background: bg, border: `1px solid ${BORDER}`, padding: "3px 8px", color: "#1A1D27", minWidth: 90 }}
+    >
+      {label}
+    </th>
+  );
+
+  return (
+    <div className="bg-white border overflow-x-auto" style={{ borderColor: BORDER, borderRadius: 6 }}>
+      <table className="w-full text-[12px] ledger-table" style={{ borderCollapse: "collapse", minWidth: 1180 }}>
+        <thead>
+          {/* Title row */}
+          <tr>
+            <th colSpan={7} className="text-left" style={{ padding: "6px 10px", fontSize: 15, fontWeight: 700, borderBottom: `1px solid ${BORDER}` }}>
+              {p.report.title}
+            </th>
+            <th colSpan={7} className="text-right" style={{ padding: "6px 10px", fontSize: 13, fontWeight: 700, borderBottom: `1px solid ${BORDER}` }}>
+              {p.rangeLabel}
+            </th>
+          </tr>
+          {/* Group header row */}
+          <tr style={{ position: "sticky", top: 0, zIndex: 30 }}>
+            {([
+              ["NO.", 80, "num"], ["TIME", 110, "time"], ["Name", 140, "name"], ["Account ID", 140, "account"], ["Bank IN", 90, "num"], ["Game Type", 100, "num"],
+            ] as [string, number, string][]).map(([label, width, sortKey]) => (
+              <th
+                key={label}
+                onClick={() => sortKey !== "num" && p.onSort(sortKey)}
+                rowSpan={2}
+                className={sortKey === "num" ? "" : "cursor-pointer select-none"}
+                style={{ background: BASE_BG, border: `1px solid ${BORDER}`, padding: "4px 8px", fontWeight: 700, color: "#1A1D27", minWidth: width }}
+              >
+                {label}
+              </th>
+            ))}
+            <th colSpan={2} style={{ background: DEP_BG, border: `1px solid ${BORDER}`, padding: "4px", color: "#fff", fontWeight: 700 }}>ដាក់លុយ</th>
+            <th colSpan={2} style={{ background: WD_BG, border: `1px solid ${BORDER}`, padding: "4px", color: "#fff", fontWeight: 700 }}>ដកលុយ</th>
+            <th colSpan={2} style={{ background: NET_BG, border: `1px solid ${BORDER}`, padding: "4px", color: "#fff", fontWeight: 700 }}>ចំណេញ ខាត</th>
+            <th rowSpan={2} style={{ background: BASE_BG, border: `1px solid ${BORDER}`, padding: "4px 8px", fontWeight: 700, color: "#1A1D27", minWidth: 120 }}>
+              Promotion / លុយថែម
+            </th>
+          </tr>
+          {/* Currency sub-header row (sticky beneath the group row) */}
+          <tr style={{ position: "sticky", top: 30, zIndex: 29 }}>
+            {subTH(DEP_SUB, "USD", "deposit", "USD")}
+            {subTH(DEP_SUB, "KHR", "deposit", "KHR")}
+            {subTH(WD_SUB, "USD", "withdraw", "USD")}
+            {subTH(WD_SUB, "KHR", "withdraw", "KHR")}
+            {subTH(NET_SUB, "USD", "net", "USD")}
+            {subTH(NET_SUB, "KHR", "net", "KHR")}
+          </tr>
+        </thead>
+        <tbody>
+          {p.rows.map((r, i) => (
+            <tr key={`${r.account}-${i}`} className="hover:bg-[#F2F7EC]">
+              <td className="text-center" style={{ border: `1px solid ${GRID}`, padding: "2px 6px" }}>{i + 1}</td>
+              <td className="text-center tabular-nums" style={{ border: `1px solid ${GRID}`, padding: "2px 6px" }}>{fmtKhmerTime(r.firstTime)}</td>
+              <td style={{ border: `1px solid ${GRID}`, padding: "2px 6px" }}>{r.name || ""}</td>
+              <td className="font-semibold" style={{ border: `1px solid ${GRID}`, padding: "2px 6px" }}>{r.account}</td>
+              <td className="text-center" style={{ border: `1px solid ${GRID}`, padding: "2px 6px" }}></td>
+              <td className="text-center" style={{ border: `1px solid ${GRID}`, padding: "2px 6px" }}>{r.channels.length > 0 ? r.channels.join(", ") : ""}</td>
+              <td className={`text-right tabular-nums ${cellCls(r.deposit.USD)}`} style={{ border: `1px solid ${GRID}`, padding: "2px 6px" }}>{fmtUsd(r.deposit.USD)}</td>
+              <td className={`text-right tabular-nums ${cellCls(r.deposit.KHR)}`} style={{ border: `1px solid ${GRID}`, padding: "2px 6px" }}>{fmtKhr(r.deposit.KHR)}</td>
+              <td className={`text-right tabular-nums ${cellCls(r.withdraw.USD)}`} style={{ border: `1px solid ${GRID}`, padding: "2px 6px" }}>{fmtUsd(r.withdraw.USD)}</td>
+              <td className={`text-right tabular-nums ${cellCls(r.withdraw.KHR)}`} style={{ border: `1px solid ${GRID}`, padding: "2px 6px" }}>{fmtKhr(r.withdraw.KHR)}</td>
+              <td className={`text-right tabular-nums ${cellCls(r.net.USD)}`} style={{ border: `1px solid ${GRID}`, padding: "2px 6px" }}>{fmtUsd(r.net.USD)}</td>
+              <td className={`text-right tabular-nums ${cellCls(r.net.KHR)}`} style={{ border: `1px solid ${GRID}`, padding: "2px 6px" }}>{fmtKhr(r.net.KHR)}</td>
+              <td className={`text-right tabular-nums ${cellCls(r.promotion.KHR)}`} style={{ border: `1px solid ${GRID}`, padding: "2px 6px" }}>
+                {(r.promotion.USD != null || r.promotion.KHR != null) ? [fmtUsd(r.promotion.USD), fmtKhr(r.promotion.KHR)].filter(Boolean).join(" / ") : ""}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+        <tfoot>
+          <tr style={{ position: "sticky", bottom: 0, zIndex: 30, background: "#F1F3F7" }}>
+            <td colSpan={6} className="text-right font-bold" style={{ border: `1px solid ${BORDER}`, padding: "3px 8px", background: BASE_BG }}>
+              Total{p.hasFilters ? " (filtered)" : ""}
+            </td>
+            <td className={`text-right tabular-nums font-semibold ${cellCls(p.totals.deposit.USD)}`} style={{ border: `1px solid ${BORDER}`, padding: "3px 6px", background: DEP_SUB }}>{fmtUsd(p.totals.deposit.USD)}</td>
+            <td className={`text-right tabular-nums font-semibold ${cellCls(p.totals.deposit.KHR)}`} style={{ border: `1px solid ${BORDER}`, padding: "3px 6px", background: DEP_SUB }}>{fmtKhr(p.totals.deposit.KHR)}</td>
+            <td className={`text-right tabular-nums font-semibold ${cellCls(p.totals.withdraw.USD)}`} style={{ border: `1px solid ${BORDER}`, padding: "3px 6px", background: WD_SUB }}>{fmtUsd(p.totals.withdraw.USD)}</td>
+            <td className={`text-right tabular-nums font-semibold ${cellCls(p.totals.withdraw.KHR)}`} style={{ border: `1px solid ${BORDER}`, padding: "3px 6px", background: WD_SUB }}>{fmtKhr(p.totals.withdraw.KHR)}</td>
+            <td className={`text-right tabular-nums font-semibold ${cellCls(p.totals.net.USD)}`} style={{ border: `1px solid ${BORDER}`, padding: "3px 6px", background: NET_SUB }}>{fmtUsd(p.totals.net.USD)}</td>
+            <td className={`text-right tabular-nums font-semibold ${cellCls(p.totals.net.KHR)}`} style={{ border: `1px solid ${BORDER}`, padding: "3px 6px", background: NET_SUB }}>{fmtKhr(p.totals.net.KHR)}</td>
+            <td style={{ border: `1px solid ${BORDER}`, background: BASE_BG }}></td>
+          </tr>
+        </tfoot>
+      </table>
+      {p.footer}
+    </div>
+  );
+}
+
+// ============================================================================
+// Export (HTML-flavoured .xls preserves merged headers, colors, Khmer text)
+// ============================================================================
+
+const BASE_TH = `background:#C6E0B4;font-weight:bold;border:1px solid #9DA6B5;padding:3px`;
+const DEP_TH = `background:#548235;color:#fff;font-weight:bold;border:1px solid #9DA6B5;padding:3px`;
+const WD_TH = `background:#C00000;color:#fff;font-weight:bold;border:1px solid #9DA6B5;padding:3px`;
+const NET_TH = `background:#2876B5;color:#fff;font-weight:bold;border:1px solid #9DA6B5;padding:3px`;
+const DEP_SUB2 = `background:#A9D08E;font-weight:600;border:1px solid #9DA6B5;padding:2px`;
+const WD_SUB2 = `background:#F4B6B6;font-weight:600;border:1px solid #9DA6B5;padding:2px`;
+const NET_SUB2 = `background:#BDD7EE;font-weight:600;border:1px solid #9DA6B5;padding:2px`;
+
+function KH_TITLE(r: LedgerResponse, count: number): string {
+  return `${escapeHtml(r.title)} — ${escapeHtml(r.team)} / ${escapeHtml(r.agentUsername)} (${count} accounts)`;
+}
+function escapeHtml(s: string): string {
+  return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+}
+function exportXls(report: LedgerResponse, rows: LedgerRowData[], rangeL: string, verification: VerificationExportRow[] = []) {
+  const money = (v: number | null, khr: boolean) => (v == null ? "" : khr ? Math.round(v) : Math.round(v * 100) / 100);
+  const body = rows.map((r, i) => `
+<tr>
+  <td style="text-align:center">${i + 1}</td>
+  <td style="text-align:center">${fmtKhmerTime(r.firstTime)}</td>
+  <td>${escapeHtml(r.name || "")}</td>
+  <td style="font-weight:bold">${escapeHtml(r.account)}</td>
+  <td></td><td>${escapeHtml(r.channels.join(", "))}</td>
+  <td style="text-align:right;mso-number-format:'#,##0.00'">${money(r.deposit.USD, false)}</td>
+  <td style="text-align:right;mso-number-format:'#,##0'">${money(r.deposit.KHR, true)}</td>
+  <td style="text-align:right;mso-number-format:'#,##0.00'">${money(r.withdraw.USD, false)}</td>
+  <td style="text-align:right;mso-number-format:'#,##0'">${money(r.withdraw.KHR, true)}</td>
+  <td style="text-align:right;mso-number-format:'#,##0.00'">${money(r.net.USD, false)}</td>
+  <td style="text-align:right;mso-number-format:'#,##0'">${money(r.net.KHR, true)}</td>
+  <td style="text-align:right"></td>
+</tr>`).join("");
+  const t = report.totals;
+  const totalRow = `
+<tr style="font-weight:bold">
+  <td colspan="6" style="text-align:right;background:#C6E0B4;border:1px solid #9DA6B5">Total</td>
+  <td style="text-align:right;background:#A9D08E;mso-number-format:'#,##0.00'">${money(t.deposit.USD, false)}</td>
+  <td style="text-align:right;background:#A9D08E;mso-number-format:'#,##0'">${money(t.deposit.KHR, true)}</td>
+  <td style="text-align:right;background:#F4B6B6;mso-number-format:'#,##0.00'">${money(t.withdraw.USD, false)}</td>
+  <td style="text-align:right;background:#F4B6B6;mso-number-format:'#,##0'">${money(t.withdraw.KHR, true)}</td>
+  <td style="text-align:right;background:#BDD7EE;mso-number-format:'#,##0.00'">${money(t.net.USD, false)}</td>
+  <td style="text-align:right;background:#BDD7EE;mso-number-format:'#,##0'">${money(t.net.KHR, true)}</td>
+  <td style="background:#C6E0B4"></td>
+</tr>`;
+  const html = `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel"><head><meta charset="utf-8"/><!--[if gte mso 9]><xml><x:ExcelWorkbook><x:ExcelWorksheets><x:ExcelWorksheet><x:Name>Daily ${escapeHtml(report.team)}</x:Name><x:WorksheetOptions><x:DisplayGridlines/></x:WorksheetOptions></x:ExcelWorksheet></x:ExcelWorksheets></x:ExcelWorkbook></xml><![endif]--></head><body>
+<table border="1" cellspacing="0" style="border-collapse:collapse;font-family:'Khmer Battambang','Niroth',Arial;font-size:11px">
+<tr><th colspan="7" style="text-align:left;font-size:14px;padding:6px">${KH_TITLE(report, rows.length)}</th><th colspan="6" style="text-align:right;font-size:13px;font-weight:bold;padding:4px">${escapeHtml(rangeL)}</th></tr>
+<tr>${th(BASE_TH, "NO.")}${th(BASE_TH, "TIME")}${th(BASE_TH, "Name")}${th(BASE_TH, "Account ID")}${th(BASE_TH, "Bank IN")}${th(BASE_TH, "Game Type")}${th(DEP_TH, "ដាក់លុយ", 2)}${th(WD_TH, "ដកលុយ", 2)}${th(NET_TH, "ចំណេញ ខាត", 2)}${th(BASE_TH, "Promotion / លុយថែម")}</tr>
+<tr>${th(DEP_SUB2, "USD")}${th(DEP_SUB2, "KHR")}${th(WD_SUB2, "USD")}${th(WD_SUB2, "KHR")}${th(NET_SUB2, "USD")}${th(NET_SUB2, "KHR")}</tr>
+${body}${totalRow}${verificationXlsHtml(verification)}</table></body></html>`;
+  const blob = new Blob(["\ufeff", html], { type: "application/vnd.ms-excel;charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `sb24-${report.team}-${report.rangeUsed.start}-daily.xls`;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+function th(style: string, label: string, span?: number): string {
+  return span
+    ? `<th colspan="${span}" style="${style}">${label}</th>`
+    : `<th rowspan="2" style="${style}">${label}</th>`;
+}
+
+function printHtml(report: LedgerResponse, rows: LedgerRowData[], rangeL: string, verification: VerificationExportRow[] = []): string {
+  const money = (v: number | null, khr: boolean) => (v == null ? "" : khr ? `${Math.round(v).toLocaleString()}៛` : fmtUsd(v));
+  const body = rows.map((r, i) => `
+<tr>
+  <td class="c">${i + 1}</td><td class="c">${fmtKhmerTime(r.firstTime)}</td>
+  <td>${escapeHtml(r.name || "")}</td><td><b>${escapeHtml(r.account)}</b></td><td></td><td>${escapeHtml(r.channels.join(", "))}</td>
+  <td class="r${(r.deposit.USD ?? 0) < 0 ? " neg" : ""}">${money(r.deposit.USD, false)}</td>
+  <td class="r${(r.deposit.KHR ?? 0) < 0 ? " neg" : ""}">${money(r.deposit.KHR, true)}</td>
+  <td class="r${(r.withdraw.USD ?? 0) < 0 ? " neg" : ""}">${money(r.withdraw.USD, false)}</td>
+  <td class="r${(r.withdraw.KHR ?? 0) < 0 ? " neg" : ""}">${money(r.withdraw.KHR, true)}</td>
+  <td class="r${(r.net.USD ?? 0) < 0 ? " neg" : ""}">${money(r.net.USD, false)}</td>
+  <td class="r${(r.net.KHR ?? 0) < 0 ? " neg" : ""}">${money(r.net.KHR, true)}</td>
+  <td></td>
+</tr>`).join("");
+  const t = report.totals;
+  return `<html><head><meta charset="utf-8"/><title>${escapeHtml(report.title)}</title><style>
+@page { size: A4 landscape; margin: 10mm; }
+body { font-family: 'Khmer Battambang','Niroth',Arial; font-size: 11px; }
+table { border-collapse: collapse; width: 100%; }
+th, td { border: 1px solid #9DA6B5; padding: 2px 6px; }
+thead { display: table-header-group; }
+.r { text-align: right; font-variant-numeric: tabular-nums; } .c { text-align: center; }
+.neg { color: #C00000; }
+tr:hover { background: #F2F7EC; }
+</style></head><body>
+<table>
+<tr><th colspan="7" style="text-align:left;font-size:14px">${KH_TITLE(report, rows.length)}</th><th colspan="6" style="text-align:right">${escapeHtml(rangeL)}</th></tr>
+<tr><th rowspan="2" style="background:#C6E0B4">NO.</th><th rowspan="2" style="background:#C6E0B4">TIME</th><th rowspan="2" style="background:#C6E0B4">Name</th><th rowspan="2" style="background:#C6E0B4">Account ID</th><th rowspan="2" style="background:#C6E0B4">Bank IN</th><th rowspan="2" style="background:#C6E0B4">Game Type</th><th colspan="2" style="background:#548235;color:#fff">ដាក់លុយ</th><th colspan="2" style="background:#C00000;color:#fff">ដកលុយ</th><th colspan="2" style="background:#2876B5;color:#fff">ចំណេញ ខាត</th><th rowspan="2" style="background:#C6E0B4">Promotion / លុយថែម</th></tr>
+<tr><th style="background:#A9D08E">USD</th><th style="background:#A9D08E">KHR</th><th style="background:#F4B6B6">USD</th><th style="background:#F4B6B6">KHR</th><th style="background:#BDD7EE">USD</th><th style="background:#BDD7EE">KHR</th></tr>
+${body}
+<tr style="font-weight:bold;background:#F1F3F7"><td colspan="6" style="text-align:right">Total</td><td class="r">${money(t.deposit.USD, false)}</td><td class="r">${money(t.deposit.KHR, true)}</td><td class="r">${money(t.withdraw.USD, false)}</td><td class="r">${money(t.withdraw.KHR, true)}</td><td class="r">${money(t.net.USD, false)}</td><td class="r">${money(t.net.KHR, true)}</td><td></td></tr>
+${verificationPrintHtml(verification)}
+</table></body></html>`;
+}
+
+// ---------------------------------------------------------------------------
+
+export default Sb24DailyReportsPage;
 
 // ---------------------------------------------------------------------------
 
@@ -614,7 +793,7 @@ function StepBadge(props: { n: number; label: string; active: boolean; done: boo
       }`}
     >
       <span
-        className={`w-4 h-4 rounded-full flex items-center justify-center text-[10px] ${
+        className={`w-[18px] h-[18px] rounded-full flex items-center justify-center text-[10px] ${
           props.active ? "bg-[#1D4ED8] text-white" : props.done ? "bg-[#10B981] text-white" : "bg-[#C4CBD8] text-white"
         }`}
       >
@@ -624,8 +803,6 @@ function StepBadge(props: { n: number; label: string; active: boolean; done: boo
     </div>
   );
 }
-
-// ---------------------------------------------------------------------------
 
 function LoginCard(props: {
   teams: { team: string }[];
@@ -676,13 +853,7 @@ function LoginCard(props: {
 
       <label className="block mb-4">
         <Label className="text-[12.5px] mb-1 block">External Agent Username</Label>
-        <Input
-          value={p.agentUsername}
-          onChange={(e) => p.onAgentUsername(e.target.value)}
-          onKeyDown={onEnter}
-          autoComplete="off"
-          className="text-[13px]"
-        />
+        <Input value={p.agentUsername} onChange={(e) => p.onAgentUsername(e.target.value)} onKeyDown={onEnter} autoComplete="off" className="text-[13px]" />
       </label>
 
       <label className="block mb-5">
@@ -696,11 +867,7 @@ function LoginCard(props: {
             autoComplete="new-password"
             className="text-[13px] pr-9"
           />
-          <button
-            type="button"
-            onClick={p.onShowPassword}
-            className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#A0A0B2] hover:text-[#6B7280]"
-          >
+          <button type="button" onClick={p.onShowPassword} className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#A0A0B2] hover:text-[#6B7280]">
             {p.showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
           </button>
         </div>
@@ -723,111 +890,27 @@ function LoginCard(props: {
   );
 }
 
-// ---------------------------------------------------------------------------
 
-function ReportTable(props: {
-  report: DailyReportResponse;
-  reportDateUsed: string;
-  columns: string[];
-  pageRows: { id?: string; values: Record<string, string | number | null> }[];
-  page: number;
-  pageSize: number;
-  pageCount: number;
-  setPage: (p: number) => void;
-  onPageSize: (n: number) => void;
-  rowsFiltered: { id?: string; values: Record<string, string | number | null> }[];
-  sortKey: string | null;
-  sortAsc: boolean;
-  onSort: (k: string) => void;
-  onExportCsv: () => void;
-  onExportExcel: () => void;
-}) {
-  const p = props;
-  const fmtValue = (v: string | number | null | undefined) =>
-    v == null || v === "" ? "—" : String(v);
+// --- verification export block (2 columns: label | USD | KHR) ---
 
-  return (
-    <div className="bg-white rounded-xl border border-[#E2E8F0] shadow-sm overflow-hidden">
-      <div className="px-5 py-4 border-b border-[#E2E8F0] flex flex-wrap items-center gap-3">
-        <div className="text-[13.5px] font-semibold text-[#212529]">
-          {p.reportDateUsed}
-        </div>
-        <div className="ml-auto flex items-center gap-2">
-          <select
-            value={p.pageSize}
-            onChange={(e) => p.onPageSize(Number(e.target.value))}
-            className="text-[12.5px] border border-[#E2E8F0] rounded-lg px-2.5 py-1.5 bg-white text-[#495057]"
-          >
-            <option value={25}>25 rows</option>
-            <option value={50}>50 rows</option>
-            <option value={100}>100 rows</option>
-            <option value={500}>500 rows</option>
-          </select>
-          <Button variant="outline" size="sm" className="bg-white" onClick={p.onExportCsv}>
-            <Download className="w-4 h-4 mr-1.5" /> CSV
-          </Button>
-          <Button variant="outline" size="sm" className="bg-white" onClick={p.onExportExcel}>
-            <Download className="w-4 h-4 mr-1.5" /> Excel
-          </Button>
-        </div>
-      </div>
-
-      {p.rowsFiltered.length === 0 ? (
-        <div className="py-12 text-center text-[#A0A0B2] text-[13px]">No rows match the filter</div>
-      ) : (
-        <div className="overflow-x-auto">
-          <table className="w-full text-[13px]">
-            <thead>
-              <tr className="bg-[#F8FAFC] text-left">
-                <th className="px-4 py-3 font-semibold text-[#495057] whitespace-nowrap">#</th>
-                {p.columns.map((c) => (
-                  <th
-                    key={c}
-                    onClick={() => p.onSort(c)}
-                    className="px-3 py-3 font-semibold text-[#495057] whitespace-nowrap cursor-pointer select-none hover:text-[#1D4ED8]"
-                  >
-                    {c.replace(/_/g, " ")}
-                    {p.sortKey === c && (p.sortAsc ? " ▲" : " ▼")}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {p.pageRows.map((row, i) => (
-                <tr key={row.id ?? i} className="border-t border-[#F1F3F7] hover:bg-[#FAFBFE]">
-                  <td className="px-4 py-2.5 text-[#B0B4C4]">{p.page * p.pageSize + i + 1}</td>
-                  {p.columns.map((c) => (
-                    <td key={c} className="px-3 py-2.5 text-[#495057] whitespace-nowrap">
-                      {fmtValue(row.values[c])}
-                    </td>
-                  ))}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
-
-      {p.pageCount > 1 && (
-        <div className="px-4 py-3 border-t border-[#E2E8F0] flex items-center justify-between text-[12.5px] text-[#6B7280]">
-          <span>
-            Showing {p.page * p.pageSize + 1}–{Math.min((p.page + 1) * p.pageSize, p.rowsFiltered.length)} of {p.rowsFiltered.length}
-          </span>
-          <div className="flex items-center gap-1">
-            <Button variant="outline" size="sm" className="bg-white px-2" disabled={p.page === 0} onClick={() => p.setPage(p.page - 1)}>
-              <ArrowLeft className="w-4 h-4" />
-            </Button>
-            <span className="px-2">{p.page + 1} / {p.pageCount}</span>
-            <Button variant="outline" size="sm" className="bg-white px-2" disabled={p.page >= p.pageCount - 1} onClick={() => p.setPage(p.page + 1)}>
-              <ArrowRight className="w-4 h-4" />
-            </Button>
-          </div>
-        </div>
-      )}
-    </div>
-  );
+function verificationXlsHtml(rows: VerificationExportRow[]): string {
+  if (rows.length === 0) return "";
+  const trs = rows.map((r) => {
+    const color = r.kind === "final" ? "#FFFFFF" : "inherit";
+    const bold = r.kind === "final" || r.kind === "result" ? 'font-weight:bold;' : "";
+    return `<tr><td style="background:#F1F3F7;font-weight:600;border:1px solid #9DA6B5;padding:2px">&nbsp;</td><td style="border:1px solid #9DA6B5;padding:2px;${bold}color:${color}">${escapeHtml(r.label)}</td><td style="border:1px solid #9DA6B5;padding:2px;background:#DDEBF7;text-align:right;${bold}color:${color}">${escapeHtml(r.usd)}</td><td style="border:1px solid #9DA6B5;padding:2px;background:#E2EFDA;text-align:right;${bold}color:${color}">${escapeHtml(r.khr)}</td></tr>`;
+  }).join("");
+  return `<tr><td colspan="13" style="background:#F1F3F7;font-weight:bold;border:1px solid #9DA6B5;padding:4px">លទ្ធផលផ្ទៀងផ្ទាត់</td></tr>${trs}`;
 }
 
-// ---------------------------------------------------------------------------
-
-export default Sb24DailyReportsPage;
+function verificationPrintHtml(rows: VerificationExportRow[]): string {
+  if (rows.length === 0) return "";
+  const trs = rows.map((r) => {
+    const bold = r.kind === "final" || r.kind === "result" ? "font-weight:bold;" : "";
+    const result = r.kind === "result" ? (r.statusLabel ? ` (${r.statusLabel})` : "") : "";
+    const cellStyle = (bg: string) => `border:1px solid #9DA6B5;background:${bg};${bold}`;
+    const dark = r.kind === "final" ? "background:#375623;color:#fff;" : "";
+    return `<tr><td style="border:1px solid #9DA6B5;${bold}">${escapeHtml(r.label)}${result}</td><td style="${cellStyle("#DDEBF7")}text-align:right;${dark}">${escapeHtml(r.usd)}</td><td style="${cellStyle("#E2EFDA")}text-align:right;${dark}">${escapeHtml(r.khr)}</td></tr>`;
+  }).join("");
+  return `<tr><td colspan="13" style="background:#F1F3F7;font-weight:bold">លទ្ធផលផ្ទៀងផ្ទាត់</td></tr>${trs}`;
+}

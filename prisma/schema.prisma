@@ -545,3 +545,52 @@ enum ResultSource {
   FORCE_LOSE
   USER_CONTROLLED
 }
+
+// Verification Results (លទ្ធផលផ្ទៀងផ្ទាត់) for the SB24 daily ledger:
+// one saved record per (team, agent, report range). Manual system balances
+// are stored as entered; authoritative results are recomputed server-side.
+// Money columns hold exact integer units: USD in cents, KHR in whole riel
+// (IEEE-754 doubles represent integers up to 2^53 exactly).
+model SB24Verification {
+  id                 String   @id @default(cuid())
+  team               Team
+  agentUsername      String
+  reportKey          String // range signature (start..end with times)
+  rangeStart         String
+  rangeEnd           String
+  systemOpeningUsd   Float? // integer cents
+  systemOpeningKhr   Float? // integer riel
+  systemClosingUsd   Float?
+  systemClosingKhr   Float?
+  adjustmentUsd      Float?
+  adjustmentKhr      Float?
+  reportAmountUsd    Float?
+  reportAmountKhr    Float?
+  calculatedUsd      Float?
+  calculatedKhr      Float?
+  verificationDiffUsd Float?
+  verificationDiffKhr Float?
+  status             String   @default("PENDING") // MATCHED | MISMATCH | PENDING
+  updatedBy          String
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  audits SB24VerificationAudit[]
+
+  @@unique([team, agentUsername, reportKey])
+  @@index([team, reportKey])
+}
+
+// Append-only audit trail of every saved change (amounts only, never credentials).
+model SB24VerificationAudit {
+  id             String   @id @default(cuid())
+  verificationId String
+  adminName      String
+  changed        String // comma-joined changed field keys
+  snapshot       String // JSON of the saved values
+  createdAt      DateTime @default(now())
+
+  verification SB24Verification @relation(fields: [verificationId], references: [id], onDelete: Cascade)
+
+  @@index([verificationId, createdAt])
+}
