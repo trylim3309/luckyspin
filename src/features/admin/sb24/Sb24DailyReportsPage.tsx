@@ -765,7 +765,8 @@ async function exportXls(
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
-  a.download = `sb24-${report.team}-${report.rangeUsed.start}-daily.xlsx`;
+    const hhmm = new Date().toTimeString().slice(0, 5).replace(":", "");
+  a.download = `sb24-${report.team}-${report.rangeUsed.start}-daily-${hhmm}.xlsx`;
   a.click();
   URL.revokeObjectURL(url);
 }

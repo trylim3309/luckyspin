@@ -15,7 +15,7 @@
 
 export interface LedgerRow {
   account: string; // Account ID (provider username)
-  name: string | null; // local CRM name when it matches the provider account
+  name: string | null; // provider downline accountInfo (portal Account Info)
   /** Team's collection bank (user rule): ABA for KING88, ACLEDA for SKY24/B88. */
   bankIn: string;
   firstTime: string | null; // ISO UTC
@@ -47,31 +47,9 @@ export interface LedgerReport {
 
 export const KHMER_TITLE = "របាយការណ៍ចំណូលប្រចាំថ្ងៃ";
 
-// Local CRM names for provider accounts (best-effort join by accountId; blank
-// when the CRM has none — never invented).
-export async function lookupLocalNames(accounts: string[]): Promise<Map<string, string>> {
-  const { prisma } = await import("@/lib/prisma");
-  const out = new Map<string, string>();
-  if (accounts.length === 0) return out;
-  try {
-    const matched = await prisma.customer.findMany({
-      where: { accountId: { in: accounts } },
-      select: { accountId: true, name: true },
-    });
-    for (const c of matched) if (c.accountId) out.set(c.accountId, c.name);
-    const missed = accounts.filter((a) => !out.has(a));
-    if (missed.length > 0) {
-      const olds = await prisma.oldCustomer.findMany({
-        where: { accountId: { in: missed } },
-        select: { accountId: true, name: true },
-      });
-      for (const c of olds) out.set(c.accountId, c.name);
-    }
-  } catch {
-    // CRM unavailable → names stay blank; provider values are untouched
-  }
-  return out;
-}
+// Provider downline names are supplied by the caller (client.fetchDownlineNames:
+// username → accountInfo, the partner portal's own per-account info). Blank
+// when the provider has none — never invented, never filled from the CRM.
 
 const REPORT_PAGE_SIZE = 100;
 

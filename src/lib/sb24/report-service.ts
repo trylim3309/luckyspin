@@ -291,10 +291,21 @@ export async function getCashLedger(
   });
 
   const ledger = await import("@/lib/sb24/ledger-service");
-  // local CRM names by provider account (best-effort join; blank when absent)
-  const { lookupLocalNames } = ledger;
-  const accountList = Array.from(new Set(source.rows.map((r) => String(r.values.account ?? ""))));
-  const localNames = await lookupLocalNames(accountList);
+  // Names come from the PROVIDER (downline accountInfo), not the admin
+  // database — same source the partner portal displays. Best-effort: if the
+  // provider account list is unavailable the Name column stays blank, never
+  // invented and never filled from elsewhere.
+  const { serverUrl, timeoutMs } = cfg;
+
+  let localNames = new Map<string, string>();
+  try {
+    localNames = await client.fetchDownlineNames(
+      { serverUrl, timeoutMs },
+      { providerState, agentUsername: session.agentUsername }
+    );
+  } catch {
+    // downline list unavailable → names blank; report values still exact
+  }
   const { rows, totals, fxRateUsed } = ledger.buildLedgerFromTransactions(
     source.rows,
     source.currencies,

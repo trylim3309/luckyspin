@@ -822,6 +822,75 @@ export async function fetchLedgerSource(
   return { currencies, rows, providerTotals: totals, complete };
 }
 
+/**
+ * Provider-side account names (portal "Account Info") for the logged-in
+ * agent's own downline. VERIFIED from the provider's own frontend:
+ * /api/accounts/getDownLineByUserId (DataTables paging, userId filter) rows
+ * carry { user: { username, role, status }, accountInfo, accountVipId, ... }
+ * — agents edit accountInfo per downline account (updateInfo). Cash
+ * transaction rows carry NO name field, which is exactly why the portal shows
+ * names from the account lists. Returns username → accountInfo (empty when
+ * unavailable or unset — never invented).
+ */
+export async function fetchDownlineNames(
+  cfg: { serverUrl: string; timeoutMs: number },
+  session: { providerState: string | null; agentUsername: string }
+): Promise<Map<string, string>> {
+  if (!session.providerState) throw new SB24SessionExpiredError();
+  let state: PortalSessionState;
+  try {
+    state = JSON.parse(session.providerState) as PortalSessionState;
+  } catch {
+    throw new SB24SessionExpiredError();
+  }
+  if (state.kind !== "portal" || !state.cookieHeader) throw new SB24SessionExpiredError();
+
+  const origin = bffOrigin(cfg.serverUrl);
+  const headers = { cookie: state.cookieHeader };
+  const out = new Map<string, string>();
+
+  // The provider downlines by the numeric account id; the session carries both
+  // `id` and `accountId` — try the primary user id first, fall back once.
+  for (const key of ["id", "accountId"] as const) {
+    const userId = state.user?.[key];
+    if (typeof userId !== "number") continue;
+    let start = 0;
+    for (let page = 0; page < MAX_REPORT_PAGES; page++) {
+      const q = new URLSearchParams({
+        draw: String(page + 1),
+        start: String(start),
+        length: String(REPORT_PAGE_SIZE),
+        userId: String(userId),
+      });
+      const res = await portalRequest(
+        `${origin}/bff/api/accounts/getDownLineByUserId?${q.toString()}`,
+        { method: "GET", headers, timeoutMs: cfg.timeoutMs }
+      );
+      if (res.status === 401) throw new SB24SessionExpiredError();
+      if (!res.ok) break;
+      const body = (await res.json()) as {
+        recordsTotal?: number;
+        recordsFiltered?: number;
+        data?: unknown[];
+      } | null;
+      const rows = Array.isArray(body?.data) ? (body!.data as unknown[]) : [];
+      for (const raw of rows) {
+        if (!raw || typeof raw !== "object") continue;
+        const r = raw as Record<string, unknown>;
+        const user = r.user && typeof r.user === "object" ? (r.user as Record<string, unknown>) : r;
+        const username = typeof user.username === "string" ? user.username : null;
+        const info = typeof r.accountInfo === "string" ? r.accountInfo.trim() : "";
+        if (username && info) out.set(username, info);
+      }
+      start += rows.length;
+      const expected = Number(body?.recordsFiltered ?? body?.recordsTotal ?? 0);
+      if (rows.length < REPORT_PAGE_SIZE || start >= expected) break;
+    }
+    if (out.size > 0) break; // this userId resolved the downline
+  }
+  return out;
+}
+
 export async function fetchDailyReport(
   cfg: { serverUrl: string; reportEndpoint?: string | null; timeoutMs: number },
   session: { providerState: string | null; agentUsername: string },
