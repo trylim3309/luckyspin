@@ -571,6 +571,14 @@ model SB24Verification {
   verificationDiffUsd Float?
   verificationDiffKhr Float?
   status             String   @default("PENDING") // MATCHED | MISMATCH | PENDING
+  // Bank Balance section (ថវិកាធនាគារ) — manual inputs, same units as above
+  bankAmountUsd      Float? // cents
+  bankAmountKhr      Float? // whole riel
+  bankExtraKhr       Float? // whole riel
+  // Settlement (ចាញ់/ឈ្នះ): type WIN | LOSE (null = not chosen) + signed-by-type amounts
+  settleType         String?
+  settleUsd          Float?
+  settleKhr          Float?
   updatedBy          String
   createdAt          DateTime @default(now())
   updatedAt          DateTime @updatedAt

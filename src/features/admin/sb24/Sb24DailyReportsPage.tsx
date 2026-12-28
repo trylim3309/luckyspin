@@ -667,7 +667,11 @@ function LedgerTable(props: {
           </tr>
         </tfoot>
       </table>
-      {p.footer}
+      {/* Footer wrapper: same min-width as the table so the verification
+          section always spans the full (possibly scrolled) report width. */}
+      <div style={{ minWidth: 1180 }}>
+        {p.footer}
+      </div>
     </div>
   );
 }

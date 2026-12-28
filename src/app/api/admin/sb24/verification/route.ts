@@ -103,6 +103,12 @@ export async function PUT(req: NextRequest) {
       reportAmountUsd: numOrNull(body?.reportAmountUsd),
       reportAmountKhr: numOrNull(body?.reportAmountKhr),
       reportAvailable: body?.reportAvailable !== false,
+      bankAmountUsd: numOrNull(body?.bankAmountUsd),
+      bankAmountKhr: numOrNull(body?.bankAmountKhr),
+      bankExtraKhr: numOrNull(body?.bankExtraKhr),
+      settleType: body?.settleType === "WIN" || body?.settleType === "LOSE" ? body.settleType : null,
+      settleUsd: numOrNull(body?.settleUsd),
+      settleKhr: numOrNull(body?.settleKhr),
     });
 
     return NextResponse.json({ saved });

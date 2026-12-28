@@ -90,6 +90,12 @@ export interface SavedVerification {
   verificationDiffUsd: number | null;
   verificationDiffKhr: number | null;
   status: string;
+  bankAmountUsd: number | null;
+  bankAmountKhr: number | null;
+  bankExtraKhr: number | null;
+  settleType: string | null;
+  settleUsd: number | null;
+  settleKhr: number | null;
   updatedAt: string;
   audits: { id: string; adminName: string | null; changed: string | null; createdAt: string }[];
 }
@@ -123,6 +129,12 @@ export async function loadVerification(
     verificationDiffUsd: num(row.verificationDiffUsd),
     verificationDiffKhr: num(row.verificationDiffKhr),
     status: row.status,
+    bankAmountUsd: num(row.bankAmountUsd),
+    bankAmountKhr: num(row.bankAmountKhr),
+    bankExtraKhr: num(row.bankExtraKhr),
+    settleType: row.settleType ?? null,
+    settleUsd: num(row.settleUsd),
+    settleKhr: num(row.settleKhr),
     updatedAt: row.updatedAt.toISOString(),
     audits: row.audits.map((a) => ({ id: a.id, adminName: a.adminName, changed: a.changed, createdAt: a.createdAt.toISOString() })),
   };
@@ -145,6 +157,12 @@ export interface SaveVerificationInput {
   reportAmountUsd: number | null;
   reportAmountKhr: number | null;
   reportAvailable: boolean;
+  bankAmountUsd: number | null;
+  bankAmountKhr: number | null;
+  bankExtraKhr: number | null;
+  settleType: string | null;
+  settleUsd: number | null;
+  settleKhr: number | null;
 }
 
 export async function saveVerification(input: SaveVerificationInput): Promise<SavedVerification> {
@@ -189,18 +207,29 @@ export async function saveVerification(input: SaveVerificationInput): Promise<Sa
     verificationDiffUsd: usd.verificationDiff,
     verificationDiffKhr: khr.verificationDiff,
     status,
+    bankAmountUsd: input.bankAmountUsd,
+    bankAmountKhr: input.bankAmountKhr,
+    bankExtraKhr: input.bankExtraKhr,
+    settleType: input.settleType,
+    settleUsd: input.settleUsd,
+    settleKhr: input.settleKhr,
     updatedBy: input.updatedBy,
   };
 
   const existing = await prisma.sB24Verification.findUnique({
     where: { team_agentUsername_reportKey: { team: input.team as never, agentUsername: input.agentUsername, reportKey: input.reportKey } },
-    select: { id: true, systemOpeningUsd: true, systemOpeningKhr: true, systemClosingUsd: true, systemClosingKhr: true, adjustmentUsd: true, adjustmentKhr: true },
+    select: { id: true, systemOpeningUsd: true, systemOpeningKhr: true, systemClosingUsd: true, systemClosingKhr: true, adjustmentUsd: true, adjustmentKhr: true, bankAmountUsd: true, bankAmountKhr: true, bankExtraKhr: true, settleType: true, settleUsd: true, settleKhr: true },
   });
 
   const changedFields: string[] = [];
   if (existing) {
-    for (const f of ["systemOpeningUsd", "systemOpeningKhr", "systemClosingUsd", "systemClosingKhr", "adjustmentUsd", "adjustmentKhr"] as const) {
-      if (num(existing[f]) !== num(data[f])) changedFields.push(f);
+    const asRecord = existing as unknown as Record<string, unknown>;
+    const dataRecord = data as unknown as Record<string, unknown>;
+    for (const f of ["systemOpeningUsd", "systemOpeningKhr", "systemClosingUsd", "systemClosingKhr", "adjustmentUsd", "adjustmentKhr", "bankAmountUsd", "bankAmountKhr", "bankExtraKhr", "settleType", "settleUsd", "settleKhr"] as const) {
+      if (dataRecord[f] === undefined) continue;
+      const a = f === "settleType" ? (existing.settleType ?? null) : num(asRecord[f]);
+      const b = f === "settleType" ? (dataRecord[f] ?? null) : num(dataRecord[f]);
+      if (a !== b) changedFields.push(f);
     }
   } else {
     changedFields.push("created");

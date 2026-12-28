@@ -64,6 +64,12 @@ interface SavedVerification {
   systemClosingKhr: number | null;
   adjustmentUsd: number | null;
   adjustmentKhr: number | null;
+  bankAmountUsd: number | null;
+  bankAmountKhr: number | null;
+  bankExtraKhr: number | null;
+  settleType: string | null;
+  settleUsd: number | null;
+  settleKhr: number | null;
   updatedAt: string;
   audits: { id: string; adminName: string | null; changed: string | null; createdAt: string }[];
 }
@@ -93,6 +99,16 @@ export function Sb24VerificationSection(props: { report: LedgerResponse | null; 
   const [openKhr, setOpenKhr] = useState("");
   const [closeKhr, setCloseKhr] = useState("");
   const [adjKhr, setAdjKhr] = useState("");
+  // Bank Balance (right card) + Settlement
+  const [bankUsd, setBankUsd] = useState("");
+  const [bankKhr, setBankKhr] = useState("");
+  const [bankExtra, setBankExtra] = useState("");
+  const [settleType, setSettleType] = useState<"" | "WIN" | "LOSE">("");
+  const [settleUsdAmt, setSettleUsdAmt] = useState("");
+  const [settleKhrAmt, setSettleKhrAmt] = useState("");
+  // Persist payload: keeps the latest typed value of EVERY field across
+  // interleaved edits (handlers pass only their own, freshest fields).
+  const payloadRef = useRef<Record<string, number | string | null>>({});
   const [saved, setSaved] = useState<SavedVerification | null>(null);
   const [saveState, setSaveState] = useState<"idle" | "saving" | "saved" | "error">("idle");
   const [saveError, setSaveError] = useState("");
@@ -122,6 +138,13 @@ export function Sb24VerificationSection(props: { report: LedgerResponse | null; 
           setOpenKhr(fromKhr(s.systemOpeningKhr));
           setCloseKhr(fromKhr(s.systemClosingKhr));
           setAdjKhr(fromKhr(s.adjustmentKhr));
+          setBankUsd(fromUsd(s.bankAmountUsd));
+          setBankKhr(fromKhr(s.bankAmountKhr));
+          setBankExtra(fromKhr(s.bankExtraKhr));
+          setSettleType((s.settleType as "" | "WIN" | "LOSE" | null) ?? "");
+          setSettleUsdAmt(fromUsd(s.settleUsd));
+          setSettleKhrAmt(fromKhr(s.settleKhr));
+          payloadRef.current = {};
         } else {
           setSaved(null);
         }
@@ -133,18 +156,21 @@ export function Sb24VerificationSection(props: { report: LedgerResponse | null; 
     })();
   }, [reportKey, team, agent]);
 
-  const enqueueSave = useCallback((payload: {
+  const enqueueSave = useCallback((payload: Partial<{
     systemOpeningUsd: number | null; systemClosingUsd: number | null; adjustmentUsd: number | null;
     systemOpeningKhr: number | null; systemClosingKhr: number | null; adjustmentKhr: number | null;
-  }) => {
+    bankAmountUsd: number | null; bankAmountKhr: number | null; bankExtraKhr: number | null;
+    settleType: string | null; settleUsd: number | null; settleKhr: number | null;
+  }>) => {
     if (!team || !agent || !reportKey || !report) return;
     if (!hydrated.current) return; // never save before the DB restore completes
+    payloadRef.current = { ...payloadRef.current, ...payload };
     if (saveTimer.current) clearTimeout(saveTimer.current);
     setSaveState("saving");
     const body = {
       team, agentUsername: agent, reportKey,
       rangeStart: report.rangeUsed.start, rangeEnd: report.rangeUsed.end,
-      ...payload,
+      ...payloadRef.current,
       reportAmountUsd: report.totals?.net.USD != null ? Math.round(report.totals.net.USD * 100) : null,
       reportAmountKhr: report.totals?.net.KHR != null ? Math.round(report.totals.net.KHR) : null,
       reportAvailable: report.state !== "EMPTY",
@@ -208,7 +234,11 @@ export function Sb24VerificationSection(props: { report: LedgerResponse | null; 
     { label: "លុយរបាយការណ៍", usd: fmtUsd(report?.totals?.net.USD != null ? Math.round(report.totals.net.USD * 100) : null), khr: fmtKhr(report?.totals?.net.KHR != null ? Math.round(report.totals.net.KHR) : null), kind: "value" },
     { label: "លុយម៉ាស៉ីន ចំនេញខាត សរុប", usd: fmtUsd(usd.calculated), khr: fmtKhr(khr.calculated), kind: "final" },
     { label: "ផ្ទៀងផ្ទាត់", usd: signedUsd(usd.diff), khr: signedKhr(khr.diff), kind: "result", statusLabel: `${usdStatus.label} / ${khrStatus.label}` },
-  ], [openUsd, closeUsd, adjUsd, openKhr, closeKhr, adjKhr, usd, khr, report, usdStatus, khrStatus]);
+    { label: "Bank Amount — USD", usd: bankUsd ? fmtUsd(toUsd(bankUsd)) : "", khr: "", kind: "input" },
+    { label: "Bank Amount — KHR", usd: "", khr: bankKhr ? fmtKhr(toKhr(bankKhr)) : "", kind: "input" },
+    { label: "Extra Balance", usd: "", khr: bankExtra ? fmtKhr(toKhr(bankExtra)) : "", kind: "input" },
+    { label: `ចាញ់/ឈ្នះ${settleType ? (settleType === "WIN" ? " (ឈ្នះ)" : settleType === "LOSE" ? " (ចាញ់)" : "") : ""}`, usd: settleUsdAmt ? signedUsd(toUsd(settleUsdAmt)) : "", khr: settleKhrAmt ? signedKhr(toKhr(settleKhrAmt)) : "", kind: "input" },
+  ], [openUsd, closeUsd, adjUsd, openKhr, closeKhr, adjKhr, usd, khr, report, usdStatus, khrStatus, bankUsd, bankKhr, bankExtra, settleType, settleUsdAmt, settleKhrAmt]);
 
   useEffect(() => {
     onExpose?.(exportRows);
@@ -217,7 +247,7 @@ export function Sb24VerificationSection(props: { report: LedgerResponse | null; 
   return (
     <div>
       <div className="bg-white rounded-lg border overflow-hidden" style={{ borderColor: "#9DA6B5" }}>
-        <div className="px-3 py-1.5 font-bold text-[13px]" style={{ background: "#F1F3F7", borderBottom: "1px solid #9DA6B5" }}>
+        <div className="px-4 py-2.5 font-bold text-[13.5px]" style={{ background: "#F1F3F7", borderBottom: "1px solid #9DA6B5" }}>
           លទ្ធផលផ្ទៀងផ្ទាត់
           <span className="float-right text-[10.5px] font-normal text-[#9CA3AF] inline-flex items-center gap-1">
             {saveState === "saving" && <><Loader2 className="w-3 h-3 animate-spin" /> កំពុងរក្សាទុក…</>}
@@ -227,7 +257,7 @@ export function Sb24VerificationSection(props: { report: LedgerResponse | null; 
               `បានរក្សាទុក ${new Date(saved.updatedAt).toLocaleString()}`}
           </span>
         </div>
-        <div className="grid grid-cols-1 md:grid-cols-2 md:divide-x" style={{ ["--tw-divide-opacity" as string]: "1", borderColor: "#D9D9D9" }}>
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-3 p-3">
           {/* ---------------- USD ($) — left, blue theme ---------------- */}
           <VerificationPanel
             theme="usd"
@@ -256,11 +286,78 @@ export function Sb24VerificationSection(props: { report: LedgerResponse | null; 
               { label: "ផ្ទៀងផ្ទាត់", type: "result", value: signedKhr(khr.diff), status: khrStatus },
             ]}
           />
+          {/* ---------------- Bank Balance — right side card ---------------- */}
+          <div className="p-2.5 md:p-3" style={{ background: "#F5F3EA", borderRadius: 12, border: "1px solid #E3DDBB" }}>
+            <div className="text-center px-2.5 py-1.5 font-bold text-[12.5px] tracking-wide" style={{ background: "linear-gradient(135deg, #B08D2E 0%, #D4AF37 100%)", color: "#FFFFFF", borderRadius: 8, marginBottom: 10 }}>
+              Bank Balance
+            </div>
+            <table className="w-full text-[12px]" style={{ borderCollapse: "separate", borderSpacing: 0 }}>
+              <tbody>
+                <tr>
+                  <td className="font-semibold px-3 py-[7px] align-middle" style={{ background: "#F0EAD2", borderTop: "1px solid #E3DDBB", borderLeft: "1px solid #E3DDBB", borderBottom: "1px solid #E3DDBB", width: "42%", borderRadius: "6px 0 0 0" }}>ចំនួន USD</td>
+                  <td className="py-[4px] px-2.5" style={{ background: "#FFFFFF", borderTop: "1px solid #E3DDBB", borderRight: "1px solid #E3DDBB", borderBottom: "1px solid #E3DDBB", width: "56%", borderRadius: "0 6px 0 0" }}>
+                    <Input value={bankUsd} onChange={(e) => { setBankUsd(e.target.value); enqueueSave({ bankAmountUsd: e.target.value.trim() ? toUsd(e.target.value) : null }); }} className="text-right text-[12.5px] bg-white w-full h-8" inputMode="decimal" placeholder="0.00" />
+                  </td>
+                </tr>
+                <tr>
+                  <td className="font-semibold px-3 py-[7px] align-middle" style={{ background: "#F0EAD2", borderTop: "1px solid #E3DDBB", borderLeft: "1px solid #E3DDBB", borderBottom: "1px solid #E3DDBB" }}>ចំនួន KHR</td>
+                  <td className="py-[4px] px-2.5" style={{ background: "#FFFFFF", borderTop: "1px solid #E3DDBB", borderRight: "1px solid #E3DDBB", borderBottom: "1px solid #E3DDBB" }}>
+                    <Input value={bankKhr} onChange={(e) => { setBankKhr(e.target.value); enqueueSave({ bankAmountKhr: e.target.value.trim() ? toKhr(e.target.value) : null }); }} className="text-right text-[12.5px] bg-white w-full h-8" inputMode="numeric" placeholder="0" />
+                  </td>
+                </tr>
+                <tr>
+                  <td className="font-semibold px-3 py-[7px] align-middle" style={{ background: "#F0EAD2", borderTop: "1px solid #E3DDBB", borderLeft: "1px solid #E3DDBB", borderBottom: "1px solid #E3DDBB" }}>Extra Balance</td>
+                  <td className="py-[4px] px-2.5" style={{ background: "#FFFFFF", borderTop: "1px solid #E3DDBB", borderRight: "1px solid #E3DDBB", borderBottom: "1px solid #E3DDBB" }}>
+                    <Input value={bankExtra} onChange={(e) => { setBankExtra(e.target.value); enqueueSave({ bankExtraKhr: e.target.value.trim() ? toKhr(e.target.value) : null }); }} className="text-right text-[12.5px] bg-white w-full h-8" inputMode="numeric" placeholder="0" />
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+            {/* Settlement — ចាញ់/ឈ្នះ */}
+            <div className="mt-3 text-center px-2.5 py-1.5 font-bold text-[12.5px] tracking-wide" style={{ background: "#7C9070", color: "#FFFFFF", borderRadius: 8, marginBottom: 10 }}>
+              ការទូទាត់ Settlement
+            </div>
+            <table className="w-full text-[12px]" style={{ borderCollapse: "separate", borderSpacing: 0 }}>
+              <tbody>
+                <tr>
+                  <td className="font-semibold px-3 py-[7px] align-middle" style={{ background: "#F0EAD2", borderTop: "1px solid #E3DDBB", borderLeft: "1px solid #E3DDBB", borderBottom: "1px solid #E3DDBB", width: "42%", borderRadius: "6px 0 0 0" }}>ចាញ់ / ឈ្នះ</td>
+                  <td className="py-[4px] px-2.5" style={{ background: "#FFFFFF", borderTop: "1px solid #E3DDBB", borderRight: "1px solid #E3DDBB", borderBottom: "1px solid #E3DDBB", width: "56%", borderRadius: "0 6px 0 0" }}>
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        onClick={() => { const next = settleType === "LOSE" ? "" : "LOSE"; setSettleType(next); enqueueSave({ settleType: next || null }); }}
+                        className={`flex-1 px-2 py-1 rounded-md text-[12px] font-semibold border transition-colors ${settleType === "LOSE" ? "bg-[#C00000] text-white border-[#C00000]" : "text-[#6B7280] border-[#E3DDBB] hover:bg-[#F4F2E8]"}`}
+                      >
+                        ចាញ់
+                      </button>
+                      <button
+                        onClick={() => { const next = settleType === "WIN" ? "" : "WIN"; setSettleType(next); enqueueSave({ settleType: next || null }); }}
+                        className={`flex-1 px-2 py-1 rounded-md text-[12px] font-semibold border transition-colors ${settleType === "WIN" ? "bg-[#1E7B34] text-white border-[#1E7B34]" : "text-[#6B7280] border-[#E3DDBB] hover:bg-[#F4F2E8]"}`}
+                      >
+                        ឈ្នះ
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+                <tr>
+                  <td className="font-semibold px-3 py-[7px] align-middle" style={{ background: "#F0EAD2", borderTop: "1px solid #E3DDBB", borderLeft: "1px solid #E3DDBB", borderBottom: "1px solid #E3DDBB" }}>ចំនួន USD</td>
+                  <td className="py-[4px] px-2.5" style={{ background: "#FFFFFF", borderTop: "1px solid #E3DDBB", borderRight: "1px solid #E3DDBB", borderBottom: "1px solid #E3DDBB" }}>
+                    <Input value={settleUsdAmt} onChange={(e) => { setSettleUsdAmt(e.target.value); enqueueSave({ settleUsd: e.target.value.trim() ? (settleType === "LOSE" ? -Math.abs(toUsd(e.target.value) ?? 0) : Math.abs(toUsd(e.target.value) ?? 0)) : null }); }} className="text-right text-[12.5px] bg-white w-full h-8" inputMode="decimal" placeholder="0.00" />
+                  </td>
+                </tr>
+                <tr>
+                  <td className="font-semibold px-3 py-[7px] align-middle" style={{ background: "#F0EAD2", borderTop: "1px solid #E3DDBB", borderLeft: "1px solid #E3DDBB", borderBottom: "1px solid #E3DDBB" }}>ចំនួន KHR</td>
+                  <td className="py-[4px] px-2.5" style={{ background: "#FFFFFF", borderTop: "1px solid #E3DDBB", borderRight: "1px solid #E3DDBB", borderBottom: "1px solid #E3DDBB" }}>
+                    <Input value={settleKhrAmt} onChange={(e) => { setSettleKhrAmt(e.target.value); enqueueSave({ settleKhr: e.target.value.trim() ? (settleType === "LOSE" ? -Math.abs(toKhr(e.target.value) ?? 0) : Math.abs(toKhr(e.target.value) ?? 0)) : null }); }} className="text-right text-[12.5px] bg-white w-full h-8" inputMode="numeric" placeholder="0" />
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
         </div>
       </div>
 
       {/* audit history */}
-      <div className="mt-1">
+      <div className="mt-2 px-0.5">
         <button onClick={() => setShowAudit((v) => !v)} className="text-[11.5px] text-[#1D4ED8] hover:underline">
           ប្រវត្តិនៃកាផ្លាស់ប្តូរ{saved?.audits?.length ? ` (${saved.audits.length})` : ""}
         </button>
@@ -289,71 +386,104 @@ interface PanelRow {
 }
 
 const THEMES = {
-  usd: { headerBg: "#DDEBF7", headerText: "#1F3864", rowBg: "rgba(221,235,247,0.25)" },
-  khr: { headerBg: "#E2EFDA", headerText: "#375623", rowBg: "rgba(226,239,218,0.25)" },
+  usd: {
+    panelBg: "#EAF3FC",
+    panelBorder: "#BBD7F0",
+    headerBg: "linear-gradient(135deg, #1D4ED8 0%, #3B82F6 100%)",
+    headerText: "#FFFFFF",
+    labelBg: "#DDEBF7",
+    rowLine: "#CFE3F7",
+  },
+  khr: {
+    panelBg: "#EDF7EC",
+    panelBorder: "#BFE3BC",
+    headerBg: "linear-gradient(135deg, #2E7D32 0%, #4CAF50 100%)",
+    headerText: "#FFFFFF",
+    labelBg: "#E2EFDA",
+    rowLine: "#D4EACF",
+  },
 } as const;
 
 function VerificationPanel(props: { theme: "usd" | "khr"; unit: string; rows: PanelRow[] }) {
-  const theme = THEMES[props.theme];
-  const rowStyle = (type: PanelRow["type"]): React.CSSProperties => {
-    switch (type) {
-      case "input": return { background: "#FFFFFF" };
-      case "autoLightBlue": return { background: "#DDEBF7" };
-      case "report": return { background: "#EAEDEF" };
-      case "autoFinalDarkGreen": return { background: "#375623", color: "#FFFFFF" };
-      case "result": return { background: type ? "#DDEBF7" : "#fff" };
-    }
-  };
-  void rowStyle;
+  const t = THEMES[props.theme];
 
   return (
-    <table className="w-full text-[12px]" style={{ borderCollapse: "collapse" }}>
-      <thead>
-        <tr>
-          <th colSpan={2} className="text-left px-2.5 py-1.5 font-bold" style={{ background: theme.headerBg, color: theme.headerText, borderBottom: "1px solid #9DA6B5" }}>
-            {props.theme === "usd" ? "USD ($)" : "KHR (៛)"}
-          </th>
-        </tr>
-      </thead>
-      <tbody>
-        {props.rows.map((row) => (
-          <tr key={row.label}>
-            <td className="font-semibold px-2.5 py-1" style={{ width: "42%", border: "1px solid #E1E4EA" }}>{row.label}</td>
-            {row.type === "input" ? (
-              <td className="py-0.5 px-1.5" style={{ border: "1px solid #E1E4EA", width: "58%" }}>
-                <Input
-                  value={row.value}
-                  onChange={(e) => row.onInput?.(e.target.value)}
-                  className="text-right text-[12.5px] bg-white w-full"
-                  inputMode={props.theme === "usd" ? "decimal" : "numeric"}
-                  placeholder={props.theme === "usd" ? "0.00" : "0"}
-                />
-              </td>
-            ) : row.type === "result" ? (
-              <td className="text-right px-2.5 py-1 tabular-nums font-bold" style={{ border: "1px solid #E1E4EA" }}>
-                <span className={row.status?.cls}>{row.status?.label}</span>
-                <span className={`ml-1.5 inline-block ${row.status?.cls ?? ""}`}>{row.value === "" ? "—" : row.value}</span>
-              </td>
-            ) : row.type === "autoFinalDarkGreen" ? (
-              <td className="text-right px-2.5 py-1 tabular-nums font-bold" style={{ background: "#375623", color: "#FFFFFF", border: "1px solid #9DA6B5" }}>
-                {(row.value || "—")}
-              </td>
-            ) : (
+    <div
+      className="p-2.5 md:p-3"
+      style={{ background: t.panelBg, borderRadius: 12, border: `1px solid ${t.panelBorder}` }}
+    >
+      <div
+        className="text-center px-2.5 py-1.5 font-bold text-[12.5px] tracking-wide"
+        style={{ background: t.headerBg, color: t.headerText, borderRadius: 8, marginBottom: 10 }}
+      >
+        {props.theme === "usd" ? "USD ($)" : "KHR (៛)"}
+      </div>
+      <table className="w-full text-[12px]" style={{ borderCollapse: "separate", borderSpacing: 0 }}>
+        <tbody>
+          {props.rows.map((row, idx) => (
+            <tr key={row.label}>
               <td
-                className="text-right px-2.5 py-1 tabular-nums"
-                style={{
-                  border: "1px solid #E1E4EA",
-                  background: row.type === "autoLightBlue" ? "#DDEBF7" : "#EAEDEF", // calculated rows light blue; report field gray
-                }}
+                className="font-semibold px-3 py-[7px] align-middle"
+                style={{ background: t.labelBg, borderTop: `1px solid ${t.rowLine}`, borderLeft: `1px solid ${t.rowLine}`, borderBottom: `1px solid ${t.rowLine}`, width: "42%", borderRadius: idx === 0 ? "6px 0 0 0" : 0 }}
               >
-                {row.value || "—"}
+                {row.label}
               </td>
-            )}
-          </tr>
-        ))}
-      </tbody>
-    </table>
+              {row.type === "input" ? (
+                <td
+                  className="py-[4px] px-2.5"
+                  style={{ background: "#FFFFFF", borderTop: `1px solid ${t.rowLine}`, borderRight: `1px solid ${t.rowLine}`, borderBottom: `1px solid ${t.rowLine}`, width: "56%", borderRadius: idx === 0 ? "0 6px 0 0" : 0 }}
+                >
+                  <Input
+                    value={row.value}
+                    onChange={(e) => row.onInput?.(e.target.value)}
+                    className="text-right text-[12.5px] bg-white w-full h-8"
+                    inputMode={props.theme === "usd" ? "decimal" : "numeric"}
+                    placeholder={props.theme === "usd" ? "0.00" : "0"}
+                  />
+                </td>
+              ) : row.type === "result" ? (
+                <td
+                  className="text-right px-3 py-[7px] tabular-nums font-bold"
+                  style={{ background: "#FFFFFF", borderTop: `1px solid ${t.rowLine}`, borderRight: `1px solid ${t.rowLine}`, borderBottom: `1px solid ${t.rowLine}` }}
+                >
+                  <span className={row.status?.cls}>{row.status?.label}</span>
+                  <span className={`ml-1.5 ${row.status?.cls ?? ""}`}>{row.value === "" ? "—" : row.value}</span>
+                </td>
+              ) : row.type === "autoFinalDarkGreen" ? (
+                <td
+                  className="text-right px-3 py-[7px] tabular-nums font-bold"
+                  style={{ background: "#375623", color: "#FFFFFF", borderTop: `1px solid ${t.rowLine}`, borderRight: `1px solid ${t.rowLine}`, borderBottom: `1px solid ${t.rowLine}`, borderRadius: "0 6px 6px 0" }}
+                >
+                  {row.value || "—"}
+                </td>
+              ) : (
+                <td
+                  className="text-right px-3 py-[7px] tabular-nums"
+                  style={{
+                    background: row.type === "autoLightBlue" ? "#DDEBF7" : "#EAEDEF",
+                    borderTop: `1px solid ${t.rowLine}`,
+                    borderRight: `1px solid ${t.rowLine}`,
+                    borderBottom: `1px solid ${t.rowLine}`,
+                  }}
+                >
+                  {row.value || "—"}
+                </td>
+              )}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
   );
+}
+// ---------------------------------------------------------------------------
+
+interface PanelRow {
+  label: string;
+  type: "input" | "autoLightBlue" | "report" | "autoFinalDarkGreen" | "result";
+  value: string;
+  onInput?: (v: string) => void;
+  status?: { label: string; cls: string };
 }
 
 function rangeSignature(r: LedgerResponse): string {
