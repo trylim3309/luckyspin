@@ -40,7 +40,11 @@ export interface SideResult {
   status: "MATCHED" | "MISMATCH" | "PENDING";
 }
 
-/** Pure per-currency verification. Integer units in, integer units out. */
+/** Pure per-currency verification. Integer units in, integer units out.
+ * The លុប្រូម៉ូសិន/លុយទឹក adjustment input was removed (2026-12-28): the
+ * calculated total (លុយម៉ាស៉ីន ចំនេញខាត សរុប) now equals the machine diff,
+ * and any adjustment stored by older versions is treated as 0 (the client
+ * always clears it on the next save). */
 export function computeSide(input: {
   systemOpening: number | null;
   systemClosing: number | null;
@@ -48,23 +52,23 @@ export function computeSide(input: {
   reportAmount: number | null;
   reportAvailable: boolean;
 }): SideResult {
-  const { systemOpening, systemClosing, adjustment, reportAmount, reportAvailable } = input;
+  const { systemOpening, systemClosing, reportAmount, reportAvailable } = input;
   const hasSystemPair = systemOpening != null && systemClosing != null;
   const hasCalculated = hasSystemPair; // SystemDiff requires BOTH system balances
-  const hasFinal = hasCalculated && adjustment != null;
+  const hasFinal = hasCalculated; // == calculated ( Adjustment removed — always 0)
   const hasVerified = hasFinal && reportAvailable && reportAmount != null;
 
   if (!hasVerified) {
     return {
       systemDiff: hasSystemPair ? round0(systemOpening! - systemClosing!) : null,
-      calculated: hasFinal ? round0(systemDiffRaw(systemOpening!, systemClosing!) - adjustment!) : null,
+      calculated: hasFinal ? round0(systemDiffRaw(systemOpening!, systemClosing!)) : null,
       verificationDiff: null,
       status: "PENDING",
     };
   }
 
   const systemDiff = round0(systemOpening! - systemClosing!);
-  const calculated = round0(systemDiff - adjustment!);
+  const calculated = systemDiff;
   const verificationDiff = round0(calculated - reportAmount!);
   return {
     systemDiff, calculated, verificationDiff,

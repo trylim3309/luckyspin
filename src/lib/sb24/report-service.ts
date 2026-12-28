@@ -313,6 +313,29 @@ export async function getCashLedger(
     TEAM_BANK_IN[session.team] ?? ""
   );
 
+  // Promotion / លុយថែម: admin-typed manual entries (KHR only, whole riel),
+  // keyed by the provider transaction id. The provider sends no promotion
+  // field — these are bookkeeping-only values, shown only when saved.
+  // Untyped rows stay blank.
+  try {
+    const ids = rows.map((r) => r.txId).filter((id): id is string => !!id);
+    const saved = ids.length
+      ? await prisma.sB24Promotion.findMany({
+          where: { team: session.team as never, agentUsername: session.agentUsername, txId: { in: ids } },
+          select: { txId: true, account: true, khr: true },
+        })
+      : [];
+    const byTx = new Map(saved.map((p) => [p.txId, p]));
+    for (const r of rows) {
+      if (!r.txId) continue;
+      const p = byTx.get(r.txId);
+      if (!p) continue;
+      r.promotion = p.khr ?? null;
+    }
+  } catch {
+    // promotion storage unavailable → cells stay blank; ledger values intact
+  }
+
   // Verification balances (របាយការណ៍ផ្ទៀងផ្ទាត់): the provider's own balance
   // history within the range — opening = oldBalance of the FIRST movement,
   // closing = newBalance of the LAST movement, per currency; USD side derived
@@ -350,7 +373,7 @@ export async function getCashLedger(
       adminName: actorInfo?.adminName,
       action: "REPORT",
       status: "OK",
-      message: `Daily ledger ${range.start}${range.startTime ? " " + range.startTime : ""}${range.end !== range.start ? ` → ${range.end}` : ""}${range.endTime ? " " + range.endTime : ""}${source.complete ? "" : " (INCOMPLETE per provider)"} — ${rows.length} accounts for ${session.agentUsername}`,
+      message: `Daily ledger ${range.start}${range.startTime ? " " + range.startTime : ""}${range.end !== range.start ? ` → ${range.end}` : ""}${range.endTime ? " " + range.endTime : ""}${source.complete ? "" : " (INCOMPLETE per provider)"} — ${rows.length} transactions for ${session.agentUsername}`,
     });
   }
 

@@ -42,14 +42,16 @@ const signedUsd = (cents: number | null): string =>
 const signedKhr = (riel: number | null): string =>
   riel == null ? "" : riel === 0 ? "0៛" : `${riel > 0 ? "+" : "−"}${Math.abs(riel).toLocaleString()}៛`;
 
-// per-currency pure client preview (backend recomputes, never trusts these)
+// per-currency pure client preview (backend recomputes, never trusts these).
+// Theលុប្រូម៉ូសិន/លុយទឹក adjustment input was removed (2026-12-28) — the
+// calculated total now equals the machine diff directly.
 function computePreview(input: {
   systemOpening: number | null; systemClosing: number | null;
-  adjustment: number | null; reportAmount: number | null; reportAvailable: boolean;
+  reportAmount: number | null; reportAvailable: boolean;
 }) {
   const hasPair = input.systemOpening != null && input.systemClosing != null;
   const systemDiff = hasPair ? input.systemOpening! - input.systemClosing! : null;
-  const calculated = hasPair && input.adjustment != null ? systemDiff! - input.adjustment : null;
+  const calculated = systemDiff;
   const diff = calculated != null && input.reportAvailable && input.reportAmount != null
     ? calculated - input.reportAmount
     : null;
@@ -89,6 +91,8 @@ export interface VerificationExport {
   bank: VerificationPanelExportRow[];
   /** Settlement: ចាញ់ / ឈ្នះ selection (blank when unselected) + amounts. */
   settle: VerificationPanelExportRow[];
+  /** Separate final-verification section: លុយចំណេញ ខាត សរុប. */
+  final: VerificationPanelExportRow[];
   /** Last saved timestamp of the verification record, when available. */
   savedAt?: string | null;
 }
@@ -106,10 +110,8 @@ export function Sb24VerificationSection(props: { report: LedgerResponse | null; 
   // manual inputs (display strings: USD decimal, KHR whole)
   const [openUsd, setOpenUsd] = useState("");
   const [closeUsd, setCloseUsd] = useState("");
-  const [adjUsd, setAdjUsd] = useState("");
   const [openKhr, setOpenKhr] = useState("");
   const [closeKhr, setCloseKhr] = useState("");
-  const [adjKhr, setAdjKhr] = useState("");
   // Bank Balance (right card) + Settlement
   const [bankUsd, setBankUsd] = useState("");
   const [bankKhr, setBankKhr] = useState("");
@@ -145,10 +147,8 @@ export function Sb24VerificationSection(props: { report: LedgerResponse | null; 
           setSaved(s);
           setOpenUsd(fromUsd(s.systemOpeningUsd));
           setCloseUsd(fromUsd(s.systemClosingUsd));
-          setAdjUsd(fromUsd(s.adjustmentUsd));
           setOpenKhr(fromKhr(s.systemOpeningKhr));
           setCloseKhr(fromKhr(s.systemClosingKhr));
-          setAdjKhr(fromKhr(s.adjustmentKhr));
           setBankUsd(fromUsd(s.bankAmountUsd));
           setBankKhr(fromKhr(s.bankAmountKhr));
           setBankExtra(fromKhr(s.bankExtraKhr));
@@ -168,8 +168,8 @@ export function Sb24VerificationSection(props: { report: LedgerResponse | null; 
   }, [reportKey, team, agent]);
 
   const enqueueSave = useCallback((payload: Partial<{
-    systemOpeningUsd: number | null; systemClosingUsd: number | null; adjustmentUsd: number | null;
-    systemOpeningKhr: number | null; systemClosingKhr: number | null; adjustmentKhr: number | null;
+    systemOpeningUsd: number | null; systemClosingUsd: number | null;
+    systemOpeningKhr: number | null; systemClosingKhr: number | null;
     bankAmountUsd: number | null; bankAmountKhr: number | null; bankExtraKhr: number | null;
     settleType: string | null; settleUsd: number | null; settleKhr: number | null;
   }>) => {
@@ -182,6 +182,8 @@ export function Sb24VerificationSection(props: { report: LedgerResponse | null; 
       team, agentUsername: agent, reportKey,
       rangeStart: report.rangeUsed.start, rangeEnd: report.rangeUsed.end,
       ...payloadRef.current,
+      // the លុប្រូម៉ូសិន/លុយទឹក input was removed — always clear stored adjustments
+      adjustmentUsd: null, adjustmentKhr: null,
       reportAmountUsd: report.totals?.net.USD != null ? Math.round(report.totals.net.USD * 100) : null,
       reportAmountKhr: report.totals?.net.KHR != null ? Math.round(report.totals.net.KHR) : null,
       reportAvailable: report.state !== "EMPTY",
@@ -215,14 +217,12 @@ export function Sb24VerificationSection(props: { report: LedgerResponse | null; 
   const usd = computePreview({
     systemOpening: openUsd.trim() ? toUsd(openUsd) : null,
     systemClosing: closeUsd.trim() ? toUsd(closeUsd) : null,
-    adjustment: adjUsd.trim() ? toUsd(adjUsd) : null,
     reportAmount: report?.totals?.net.USD != null ? Math.round(report.totals.net.USD * 100) : null,
     reportAvailable: !!report && report.state !== "EMPTY",
   });
   const khr = computePreview({
     systemOpening: openKhr.trim() ? toKhr(openKhr) : null,
     systemClosing: closeKhr.trim() ? toKhr(closeKhr) : null,
-    adjustment: adjKhr.trim() ? toKhr(adjKhr) : null,
     reportAmount: report?.totals?.net.KHR != null ? Math.round(report.totals.net.KHR) : null,
     reportAvailable: !!report && report.state !== "EMPTY",
   });
@@ -236,6 +236,14 @@ export function Sb24VerificationSection(props: { report: LedgerResponse | null; 
   const usdStatus = statusLabel(usd.status, !!report && report.state !== "EMPTY");
   const khrStatus = statusLabel(khr.status, !!report && report.state !== "EMPTY");
 
+  // លុយចំណេញ ខাএ សរុប (KHR panel) = លុយរបាយការណ៍ (total ចំណេញខាត) −
+  // total Promotion / លុយថែម typed in the table (KHR, whole riel).
+  const promoKhrTotal = report ? report.rows.reduce((a, r) => a + (r.promotion ?? 0), 0) : 0;
+  const bizGrandKhr =
+    report?.totals?.net.KHR != null || promoKhrTotal !== 0
+      ? Math.round(report?.totals?.net.KHR ?? 0) - Math.round(promoKhrTotal)
+      : null;
+
   // Export/print snapshot: the FULL verification panel pair as shown on screen.
   const exportSnap = useMemo<VerificationExport>(() => {
     const reportNetUsd = fmtUsd(report?.totals?.net.USD != null ? Math.round(report.totals.net.USD * 100) : null);
@@ -246,18 +254,14 @@ export function Sb24VerificationSection(props: { report: LedgerResponse | null; 
         { label: "លុយម៉ាស៉ីនបើក", value: openUsd ? fmtUsd(toUsd(openUsd)) : "", kind: "input" },
         { label: "លុយម៉ាស៉ីនបិទ", value: closeUsd ? fmtUsd(toUsd(closeUsd)) : "", kind: "input" },
         { label: "លុយម៉ាស៉ីន ចំនេញខាត", value: fmtUsd(usd.systemDiff), kind: "value" },
-        { label: "លុប្រូម៉ូសិន / លុយទឹក", value: adjUsd ? fmtUsd(toUsd(adjUsd)) : "", kind: "input" },
         { label: "លុយរបាយការណ៍", value: reportNetUsd, kind: "value" },
-        { label: "លុយម៉ាស៉ីន ចំនេញខាត សរុប", value: fmtUsd(usd.calculated), kind: "final" },
         { label: "ផ្ទៀងផ្ទាត់", value: signedUsd(usd.diff), kind: "result", statusLabel: usdStatus.label },
       ],
       khr: [
         { label: "លុយម៉ាស៉ីនបើក", value: openKhr ? fmtKhr(toKhr(openKhr)) : "", kind: "input" },
         { label: "លុយម៉ាស៉ីនបិទ", value: closeKhr ? fmtKhr(toKhr(closeKhr)) : "", kind: "input" },
         { label: "លុយម៉ាស៉ីន ចំនេញខាត", value: fmtKhr(khr.systemDiff), kind: "value" },
-        { label: "លុប្រូម៉ូសិន / លុយទឹក", value: adjKhr ? fmtKhr(toKhr(adjKhr)) : "", kind: "input" },
         { label: "លុយរបាយការណ៍", value: reportNetKhr, kind: "value" },
-        { label: "លុយម៉ាស៉ីន ចំនេញខាត សរុប", value: fmtKhr(khr.calculated), kind: "final" },
         { label: "ផ្ទៀងផ្ទាត់", value: signedKhr(khr.diff), kind: "result", statusLabel: khrStatus.label },
       ],
       bank: [
@@ -270,9 +274,15 @@ export function Sb24VerificationSection(props: { report: LedgerResponse | null; 
         { label: "ចំនួន USD", value: settleUsdAmt ? signedUsd(toUsd(settleUsdAmt)) : "", kind: "input" },
         { label: "ចំនួន KHR", value: settleKhrAmt ? signedKhr(toKhr(settleKhrAmt)) : "", kind: "input" },
       ],
+      final: [
+        { label: "លុយរបាយការណ៍ ($)", value: report?.totals?.net.USD != null ? fmtUsd(Math.round(report.totals.net.USD * 100)) : "", kind: "value" },
+        { label: "លុយរបាយការណ៍ (៛)", value: reportNetKhr, kind: "value" },
+        { label: "Promotion / លុយថែម", value: promoKhrTotal !== 0 ? fmtKhr(Math.round(promoKhrTotal)) : "", kind: "value" },
+        { label: "លុយចំណេញ ខាត សរុប", value: fmtKhr(bizGrandKhr), kind: "final" },
+      ],
       savedAt: saved?.updatedAt ?? null,
     };
-  }, [openUsd, closeUsd, adjUsd, openKhr, closeKhr, adjKhr, usd, khr, report, usdStatus, khrStatus, bankUsd, bankKhr, bankExtra, settleType, settleUsdAmt, settleKhrAmt, saved]);
+  }, [openUsd, closeUsd, openKhr, closeKhr, usd, khr, report, bizGrandKhr, usdStatus, khrStatus, bankUsd, bankKhr, bankExtra, settleType, settleUsdAmt, settleKhrAmt, saved]);
 
   useEffect(() => {
     onExpose?.(exportSnap);
@@ -297,12 +307,10 @@ export function Sb24VerificationSection(props: { report: LedgerResponse | null; 
             theme="usd"
             unit="$"
             rows={[
-              { label: "លុយម៉ាស៉ីនបើក", type: "input", value: openUsd, onInput: (v) => { setOpenUsd(v); enqueueSave({ systemOpeningUsd: v.trim() ? toUsd(v) : null, systemClosingUsd: closeUsd.trim() ? toUsd(closeUsd) : null, adjustmentUsd: adjUsd.trim() ? toUsd(adjUsd) : null, systemOpeningKhr: openKhr.trim() ? toKhr(openKhr) : null, systemClosingKhr: closeKhr.trim() ? toKhr(closeKhr) : null, adjustmentKhr: adjKhr.trim() ? toKhr(adjKhr) : null }); } },
-              { label: "លុយម៉ាស៉ីនបិទ", type: "input", value: closeUsd, onInput: (v) => { setCloseUsd(v); enqueueSave({ systemOpeningUsd: openUsd.trim() ? toUsd(openUsd) : null, systemClosingUsd: v.trim() ? toUsd(v) : null, adjustmentUsd: adjUsd.trim() ? toUsd(adjUsd) : null, systemOpeningKhr: openKhr.trim() ? toKhr(openKhr) : null, systemClosingKhr: closeKhr.trim() ? toKhr(closeKhr) : null, adjustmentKhr: adjKhr.trim() ? toKhr(adjKhr) : null }); } },
+              { label: "លុយម៉ាស៉ីនបើក", type: "input", value: openUsd, onInput: (v) => { setOpenUsd(v); enqueueSave({ systemOpeningUsd: v.trim() ? toUsd(v) : null, systemClosingUsd: closeUsd.trim() ? toUsd(closeUsd) : null, systemOpeningKhr: openKhr.trim() ? toKhr(openKhr) : null, systemClosingKhr: closeKhr.trim() ? toKhr(closeKhr) : null }); } },
+              { label: "លុយម៉ាស៉ីនបិទ", type: "input", value: closeUsd, onInput: (v) => { setCloseUsd(v); enqueueSave({ systemOpeningUsd: openUsd.trim() ? toUsd(openUsd) : null, systemClosingUsd: v.trim() ? toUsd(v) : null, systemOpeningKhr: openKhr.trim() ? toKhr(openKhr) : null, systemClosingKhr: closeKhr.trim() ? toKhr(closeKhr) : null }); } },
               { label: "លុយម៉ាស៉ីន ចំនេញខាត", type: "autoLightBlue", value: fmtUsd(usd.systemDiff) },
-              { label: "លុប្រូម៉ូសិន / លុយទឹក", type: "input", value: adjUsd, onInput: (v) => { setAdjUsd(v); enqueueSave({ systemOpeningUsd: openUsd.trim() ? toUsd(openUsd) : null, systemClosingUsd: closeUsd.trim() ? toUsd(closeUsd) : null, adjustmentUsd: v.trim() ? toUsd(v) : null, systemOpeningKhr: openKhr.trim() ? toKhr(openKhr) : null, systemClosingKhr: closeKhr.trim() ? toKhr(closeKhr) : null, adjustmentKhr: adjKhr.trim() ? toKhr(adjKhr) : null }); } },
               { label: "លុយរបាយការណ៍", type: "report", value: fmtUsd(report?.totals?.net.USD != null ? Math.round(report.totals.net.USD * 100) : null) },
-              { label: "លុយម៉ាស៉ីន ចំនេញខាត សរុប", type: "autoFinalDarkGreen", value: fmtUsd(usd.calculated) },
               { label: "ផ្ទៀងផ្ទាត់", type: "result", value: signedUsd(usd.diff), status: usdStatus },
             ]}
           />
@@ -311,12 +319,10 @@ export function Sb24VerificationSection(props: { report: LedgerResponse | null; 
             theme="khr"
             unit="៛"
             rows={[
-              { label: "លុយម៉ាស៉ីនបើក", type: "input", value: openKhr, onInput: (v) => { setOpenKhr(v); enqueueSave({ systemOpeningUsd: openUsd.trim() ? toUsd(openUsd) : null, systemClosingUsd: closeUsd.trim() ? toUsd(closeUsd) : null, adjustmentUsd: adjUsd.trim() ? toUsd(adjUsd) : null, systemOpeningKhr: v.trim() ? toKhr(v) : null, systemClosingKhr: closeKhr.trim() ? toKhr(closeKhr) : null, adjustmentKhr: adjKhr.trim() ? toKhr(adjKhr) : null }); } },
-              { label: "លុយម៉ាស៉ីនបិទ", type: "input", value: closeKhr, onInput: (v) => { setCloseKhr(v); enqueueSave({ systemOpeningUsd: openUsd.trim() ? toUsd(openUsd) : null, systemClosingUsd: closeUsd.trim() ? toUsd(closeUsd) : null, adjustmentUsd: adjUsd.trim() ? toUsd(adjUsd) : null, systemOpeningKhr: openKhr.trim() ? toKhr(openKhr) : null, systemClosingKhr: v.trim() ? toKhr(v) : null, adjustmentKhr: adjKhr.trim() ? toKhr(adjKhr) : null }); } },
+              { label: "លុយម៉ាស៉ីនបើក", type: "input", value: openKhr, onInput: (v) => { setOpenKhr(v); enqueueSave({ systemOpeningUsd: openUsd.trim() ? toUsd(openUsd) : null, systemClosingUsd: closeUsd.trim() ? toUsd(closeUsd) : null, systemOpeningKhr: v.trim() ? toKhr(v) : null, systemClosingKhr: closeKhr.trim() ? toKhr(closeKhr) : null }); } },
+              { label: "លុយម៉ាស៉ីនបិទ", type: "input", value: closeKhr, onInput: (v) => { setCloseKhr(v); enqueueSave({ systemOpeningUsd: openUsd.trim() ? toUsd(openUsd) : null, systemClosingUsd: closeUsd.trim() ? toUsd(closeUsd) : null, systemOpeningKhr: openKhr.trim() ? toKhr(openKhr) : null, systemClosingKhr: v.trim() ? toKhr(v) : null }); } },
               { label: "លុយម៉ាស៉ីន ចំនេញខាត", type: "autoLightBlue", value: fmtKhr(khr.systemDiff) },
-              { label: "លុប្រូម៉ូសិន / លុយទឹក", type: "input", value: adjKhr, onInput: (v) => { setAdjKhr(v); enqueueSave({ systemOpeningUsd: openUsd.trim() ? toUsd(openUsd) : null, systemClosingUsd: closeUsd.trim() ? toUsd(closeUsd) : null, adjustmentUsd: adjUsd.trim() ? toUsd(adjUsd) : null, systemOpeningKhr: openKhr.trim() ? toKhr(openKhr) : null, systemClosingKhr: closeKhr.trim() ? toKhr(closeKhr) : null, adjustmentKhr: v.trim() ? toKhr(v) : null }); } },
               { label: "លុយរបាយការណ៍", type: "report", value: fmtKhr(report?.totals?.net.KHR != null ? Math.round(report.totals.net.KHR) : null) },
-              { label: "លុយម៉ាស៉ីន ចំនេញខាត សរុប", type: "autoFinalDarkGreen", value: fmtKhr(khr.calculated) },
               { label: "ផ្ទៀងផ្ទាត់", type: "result", value: signedKhr(khr.diff), status: khrStatus },
             ]}
           />
@@ -386,6 +392,35 @@ export function Sb24VerificationSection(props: { report: LedgerResponse | null; 
                 </tr>
               </tbody>
             </table>
+          </div>
+        </div>
+
+        {/* -------- separate FINAL verification section: លុយចំណេញ ខាត សរុប -------- */}
+        <div className="px-3 pb-3">
+          <div className="p-2.5 md:p-3" style={{ background: "#F1F5EC", borderRadius: 12, border: "1px solid #B7CCA8" }}>
+            <div
+              className="text-center px-2.5 py-1.5 font-bold text-[12.5px] tracking-wide"
+              style={{ background: "#375623", color: "#FFFFFF", borderRadius: 8, marginBottom: 10 }}
+            >
+              ផ្ទៀងផ្ទាត់ចុងក្រោយ — លុយចំណេញ ខាត សរុប
+            </div>
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
+              {[
+                { label: "លុយរបាយការណ៍ ($)", value: report?.totals?.net.USD != null ? fmtUsd(Math.round(report.totals.net.USD * 100)) : "" },
+                { label: "លុយរបាយការណ៍ (៛)", value: report?.totals?.net.KHR != null ? fmtKhr(Math.round(report.totals.net.KHR)) : "" },
+                { label: "Promotion / លុយថែម", value: promoKhrTotal !== 0 ? fmtKhr(Math.round(promoKhrTotal)) : "" },
+                { label: "លុយចំណេញ ខាត សរុប", value: fmtKhr(bizGrandKhr), strong: true },
+              ].map((b) => (
+                <div
+                  key={b.label}
+                  className="px-3 py-2.5 rounded-lg text-right"
+                  style={{ background: b.strong ? "#A9D08E" : "#FFFFFF", border: "1px solid #B7CCA8" }}
+                >
+                  <div className="text-[10.5px] text-[#495057] text-left font-semibold">{b.label}</div>
+                  <div className={`text-[14px] tabular-nums font-bold ${b.strong ? "text-[#17212B]" : "text-[#17212B]"}`}>{b.value || "—"}</div>
+                </div>
+              ))}
+            </div>
           </div>
         </div>
       </div>

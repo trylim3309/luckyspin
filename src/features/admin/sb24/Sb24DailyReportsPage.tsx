@@ -3,8 +3,9 @@
 // SB24 → Daily Reports. Two-step flow:
 //   1. Login with the external agent account (never persisted, admin-session
 //      independent).
-//   2. The Excel-style daily ledger របាយការណ៍ចំណូលប្រចាំថ្ងៃ — one row per
-//      customer, ដាក់លុយ / ដកលុយ / ចំណេញ ខាត in USD and KHR, Promotion column,
+//   2. The Excel-style daily ledger របាយការណ៍ចំណូលប្រចាំថ្ងៃ — DETAIL BY TIME,
+//      one row per transaction (not summarized per account), ដាក់លុយ / ដកលុយ /
+//      ចំណេញ ខាត in USD and KHR, Promotion column,
 //      sticky two-level header + sticky total row covering the whole filtered
 //      report. Net = deposit − withdrawal per currency (cash flow, NOT profit).
 // Financial engine is server-side (ledger-service, integer-precision buckets);
@@ -28,6 +29,7 @@ import { buildDailyWorkbook } from "@/lib/sb24/sheet-builder";
 // ---------------------------------------------------------------- types
 
 interface LedgerRowData {
+  txId: string | null; // provider transaction id (key for manual Promotion entries)
   account: string;
   name: string | null;
   /** Team's collection bank: ABA (KING88) / ACLEDA (SKY24, B88). */
@@ -37,7 +39,7 @@ interface LedgerRowData {
   deposit: { USD: number | null; KHR: number | null };
   withdraw: { USD: number | null; KHR: number | null };
   net: { USD: number | null; KHR: number | null };
-  promotion: { USD: number | null; KHR: number | null };
+  promotion: number | null; // manual KHR entry (លុយថែម)
   txCount: number;
   channels: string[];
 }
@@ -309,7 +311,7 @@ export function Sb24DailyReportsPage() {
   /** Totals cover the WHOLE filtered report (all rows, not a page). */
   const viewTotals = useMemo(() => {
     const t = {
-      deposit: { USD: 0, KHR: 0 }, withdraw: { USD: 0, KHR: 0 }, net: { USD: 0, KHR: 0 }, promotion: { USD: 0, KHR: 0 },
+      deposit: { USD: 0, KHR: 0 }, withdraw: { USD: 0, KHR: 0 }, net: { USD: 0, KHR: 0 }, promotion: 0,
     };
     for (const r of rowsFiltered) {
       t.deposit.USD += r.deposit.USD ?? 0;
@@ -318,8 +320,7 @@ export function Sb24DailyReportsPage() {
       t.withdraw.KHR += r.withdraw.KHR ?? 0;
       t.net.USD += r.net.USD ?? 0;
       t.net.KHR += r.net.KHR ?? 0;
-      t.promotion.USD += r.promotion.USD ?? 0;
-      t.promotion.KHR += r.promotion.KHR ?? 0;
+      t.promotion += r.promotion ?? 0;
     }
     return t;
   }, [rowsFiltered]);
@@ -327,6 +328,42 @@ export function Sb24DailyReportsPage() {
   const hasFilters = !!(search.trim() || gameType !== "ALL" || sortKey);
 
   // ---------------------------------------------------------------- export / print
+
+  /** Manual Promotion (លុយថែម) KHR entry: updates the report state immediately
+   * (totals follow), debounced save per row via /ledger/promotion. */
+  const promotionTimers = useRef(new Map<string, ReturnType<typeof setTimeout>>());
+  const handlePromotionChange = useCallback((row: LedgerRowData, khr: number | null) => {
+    setReport((prev) => prev
+      ? { ...prev, rows: prev.rows.map((r) => (r.txId && r.txId === row.txId ? { ...r, promotion: khr } : r)) }
+      : prev);
+    const setErr = (m: string) => setReportError(m);
+    if (!row.txId) { setErr("Provider row has no transaction id — promotion cannot be saved"); return; }
+    const txId = row.txId;
+    const timers = promotionTimers.current;
+    const pending = timers.get(txId);
+    if (pending) clearTimeout(pending);
+    timers.set(txId, setTimeout(() => {
+      timers.delete(txId);
+      void (async () => {
+        try {
+          const res = await fetch("/api/admin/sb24/reports/ledger/promotion", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            credentials: "include",
+            body: JSON.stringify({ txId, account: row.account, khr }),
+          });
+          if (!res.ok) {
+            const d = await res.json().catch(() => ({}));
+            setErr(d?.error || "Failed to save promotion");
+            return;
+          }
+          setErr("");
+        } catch {
+          setErr("Failed to save promotion");
+        }
+      })();
+    }, 700));
+  }, []);
 
   const exportExcel = async () => {
     if (!report) return;
@@ -438,12 +475,8 @@ export function Sb24DailyReportsPage() {
                 {reportLoading ? "Loading…" : "Get Report"}
               </Button>
             </div>
-            {/* Row 2 — account + filters + actions */}
+            {/* Row 2 — filters + actions (agent shown in the header chip above) */}
             <div className="flex flex-wrap items-center gap-2 mt-2.5 pt-2.5 border-t border-[#F1F3F7]">
-              <span className="text-[11px] font-bold text-[#9CA3AF] uppercase tracking-wider w-14 flex-shrink-0">Agent</span>
-              <span title="Report scope follows the logged-in agent — use Login Another Agent" className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#F8FAFC] border border-[#EAEBF1] text-[12.5px] font-semibold text-[#212529] flex-shrink-0">
-                <User className="w-3.5 h-3.5 text-[#6B7280]" /> {session?.agentUsername ?? "—"}
-              </span>
               <div className="relative flex-1 min-w-[160px] sm:min-w-[220px]">
                 <Search className="w-4 h-4 text-[#A0A0B2] absolute left-2.5 top-1/2 -translate-y-1/2" />
                 <Input value={search} onChange={(e) => debounceSearch(e.target.value)} placeholder="Search customer name or Account ID…" className="pl-8 text-[13px] bg-white" />
@@ -506,6 +539,7 @@ export function Sb24DailyReportsPage() {
               report={report}
               rows={rowsFiltered}
               totals={viewTotals}
+              onPromotionChange={handlePromotionChange}
               rangeLabel={rangeLabel || rangeDescriptionLocal()}
               sortKey={sortKey}
               sortAsc={sortAsc}
@@ -567,11 +601,46 @@ function cellCls(v: number | null | undefined): string {
   return v < 0 ? "text-[#C00000]" : "text-[#1A1D27]";
 }
 
+function PromotionCell(props: {
+  value: number | null; // KHR whole riel
+  disabled: boolean;
+  disabledTitle?: string;
+  onChange: (khr: number | null) => void;
+}) {
+  const focusedRef = useRef(false);
+  const [text, setText] = useState(props.value == null ? "" : String(props.value));
+  useEffect(() => {
+    if (focusedRef.current) return;
+    setText(props.value == null ? "" : String(props.value));
+  }, [props.value]);
+  const parse = (t: string): number | null => {
+    const v = t.trim();
+    if (v === "") return null;
+    const n = Number(v);
+    return Number.isFinite(n) ? n : null;
+  };
+  const inputCls = "w-full bg-transparent text-right text-[11px] tabular-nums outline-none rounded-sm border border-transparent focus:border-[#1D4ED8] focus:bg-white px-1 disabled:text-[#C4CBD8]";
+  if (props.disabled) {
+    return <div className="text-right text-[11px] tabular-nums px-1" title={props.disabledTitle}>{props.value == null ? "" : fmtKhr(props.value)}</div>;
+  }
+  return (
+    <input
+      type="number" step="1" min="0" inputMode="numeric" placeholder="៛"
+      value={text}
+      onFocus={() => { focusedRef.current = true; }}
+      onBlur={() => { focusedRef.current = false; }}
+      onChange={(e) => { setText(e.target.value); props.onChange(parse(e.target.value)); }}
+      className={inputCls}
+    />
+  );
+}
+
 function LedgerTable(props: {
   footer?: React.ReactNode;
   report: LedgerResponse;
   rows: LedgerRowData[];
-  totals: { deposit: { USD: number; KHR: number }; withdraw: { USD: number; KHR: number }; net: { USD: number; KHR: number }; promotion: { USD: number; KHR: number } };
+  totals: { deposit: { USD: number; KHR: number }; withdraw: { USD: number; KHR: number }; net: { USD: number; KHR: number }; promotion: number };
+  onPromotionChange: (row: LedgerRowData, khr: number | null) => void;
   rangeLabel: string;
   sortKey: string | null;
   sortAsc: boolean;
@@ -584,9 +653,29 @@ function LedgerTable(props: {
   // two header rows pin just below it instead of sliding underneath.
   const boxRef = useRef<HTMLDivElement | null>(null);
   const groupRowRef = useRef<HTMLTableRowElement | null>(null);
+  const tableRef = useRef<HTMLTableElement | null>(null);
   const [stickyTop, setStickyTop] = useState(0);
   const [headH, setHeadH] = useState(30);
+  const [footerMinW, setFooterMinW] = useState(1320);
   const headHRef = useRef(30);
+  useEffect(() => {
+    // The verification footer must span the table's REAL width: column content
+    // (long numbers) can push columns past their minWidth, and a footer that
+    // lags behind leaves an empty gap at the right edge when the table scrolls.
+    const syncFooter = () => {
+      const t = tableRef.current;
+      if (t) setFooterMinW(Math.max(1320, Math.ceil(t.getBoundingClientRect().width)));
+    };
+    syncFooter();
+    const t = tableRef.current;
+    const ro = typeof ResizeObserver !== "undefined" && t ? new ResizeObserver(syncFooter) : null;
+    if (t && ro) ro.observe(t);
+    window.addEventListener("resize", syncFooter);
+    return () => {
+      ro?.disconnect();
+      window.removeEventListener("resize", syncFooter);
+    };
+  }, [p.rows]);
   useEffect(() => {
     const update = () => {
       const el = boxRef.current;
@@ -636,7 +725,7 @@ function LedgerTable(props: {
         height: "calc(100vh - 92px)",
       }}
     >
-      <table className="w-full text-[12px] ledger-table" style={{ borderCollapse: "collapse", minWidth: 1180 }}>
+      <table ref={tableRef} className="w-full text-[12px] ledger-table" style={{ borderCollapse: "collapse", minWidth: 1320 }}>
         <thead>
           {/* Title row */}
           <tr>
@@ -694,8 +783,13 @@ function LedgerTable(props: {
               <td className={`text-right tabular-nums ${cellCls(r.withdraw.KHR)}`} style={{ border: `1px solid ${GRID}`, padding: "2px 6px" }}>{fmtKhr(r.withdraw.KHR)}</td>
               <td className={`text-right tabular-nums ${cellCls(r.net.USD)}`} style={{ border: `1px solid ${GRID}`, padding: "2px 6px" }}>{fmtUsd(r.net.USD)}</td>
               <td className={`text-right tabular-nums ${cellCls(r.net.KHR)}`} style={{ border: `1px solid ${GRID}`, padding: "2px 6px" }}>{fmtKhr(r.net.KHR)}</td>
-              <td className={`text-right tabular-nums ${cellCls(r.promotion.KHR)}`} style={{ border: `1px solid ${GRID}`, padding: "2px 6px" }}>
-                {(r.promotion.USD != null || r.promotion.KHR != null) ? [fmtUsd(r.promotion.USD), fmtKhr(r.promotion.KHR)].filter(Boolean).join(" / ") : ""}
+              <td className="text-right" style={{ border: `1px solid ${GRID}`, padding: "2px 4px" }}>
+                <PromotionCell
+                  value={r.promotion}
+                  disabled={!r.txId}
+                  disabledTitle="Provider row has no transaction id — cannot save a promotion"
+                  onChange={(khr) => p.onPromotionChange(r, khr)}
+                />
               </td>
             </tr>
           ))}
@@ -711,13 +805,17 @@ function LedgerTable(props: {
             <td className={`text-right tabular-nums font-semibold ${cellCls(p.totals.withdraw.KHR)}`} style={{ border: `1px solid ${BORDER}`, padding: "3px 6px", background: WD_SUB }}>{fmtKhr(p.totals.withdraw.KHR)}</td>
             <td className={`text-right tabular-nums font-semibold ${cellCls(p.totals.net.USD)}`} style={{ border: `1px solid ${BORDER}`, padding: "3px 6px", background: NET_SUB }}>{fmtUsd(p.totals.net.USD)}</td>
             <td className={`text-right tabular-nums font-semibold ${cellCls(p.totals.net.KHR)}`} style={{ border: `1px solid ${BORDER}`, padding: "3px 6px", background: NET_SUB }}>{fmtKhr(p.totals.net.KHR)}</td>
-            <td style={{ border: `1px solid ${BORDER}`, background: BASE_BG }}></td>
+            <td className="text-right text-[11px] tabular-nums font-semibold" style={{ border: `1px solid ${BORDER}`, background: BASE_BG }}>
+              {fmtKhr(p.totals.promotion)}
+            </td>
           </tr>
         </tfoot>
       </table>
-      {/* Footer wrapper: same min-width as the table so the verification
-          section always spans the full (possibly scrolled) report width. */}
-      <div style={{ minWidth: 1180 }}>
+      {/* Footer wrapper: same min-width as the table (sum of the column
+          minimums ~= 1312px) so the verification section always spans the
+          full (possibly scrolled) report width — a smaller value leaves an
+          empty gap at the right when the table scrolls. */}
+      <div style={{ minWidth: footerMinW }}>
         {p.footer}
       </div>
     </div>
@@ -728,7 +826,7 @@ function escapeHtml(s: string): string {
   return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 }
 function KH_TITLE(r: LedgerResponse, count: number): string {
-  return `${r.title} — ${r.team} / ${r.agentUsername} (${count} accounts)`;
+  return `${r.title} — ${r.team} / ${r.agentUsername} (${count} transactions)`;
 }
 
 // ============================================================================
@@ -741,7 +839,7 @@ async function exportXls(
   rows: LedgerRowData[],
   rangeL: string,
   verification?: VerificationExport | null,
-  screenTotals?: { deposit: { USD: number; KHR: number }; withdraw: { USD: number; KHR: number }; net: { USD: number; KHR: number } },
+  screenTotals?: { deposit: { USD: number; KHR: number }; withdraw: { USD: number; KHR: number }; net: { USD: number; KHR: number }; promotion: number },
   hasFilters?: boolean
 ): Promise<void> {
   const buf = await buildDailyWorkbook({
@@ -754,6 +852,7 @@ async function exportXls(
       deposit: r.deposit,
       withdraw: r.withdraw,
       net: r.net,
+      promotion: r.promotion,
       channels: r.channels,
     })),
     rangeLabel: rangeL,
@@ -776,7 +875,7 @@ function printHtml(
   rows: LedgerRowData[],
   rangeL: string,
   verification?: VerificationExport | null,
-  screenTotals?: { deposit: { USD: number; KHR: number }; withdraw: { USD: number; KHR: number }; net: { USD: number; KHR: number }; promotion: { USD: number; KHR: number } },
+  screenTotals?: { deposit: { USD: number; KHR: number }; withdraw: { USD: number; KHR: number }; net: { USD: number; KHR: number }; promotion: number },
   hasFilters?: boolean
 ): string {
   const money = (v: number | null, khr: boolean) => (v == null ? "" : khr ? `${Math.round(v).toLocaleString("en-US")}៛` : fmtUsd(v));
@@ -790,7 +889,7 @@ function printHtml(
   <td class="r${(r.withdraw.KHR ?? 0) < 0 ? " neg" : ""}">${money(r.withdraw.KHR, true)}</td>
   <td class="r${(r.net.USD ?? 0) < 0 ? " neg" : ""}">${money(r.net.USD, false)}</td>
   <td class="r${(r.net.KHR ?? 0) < 0 ? " neg" : ""}">${money(r.net.KHR, true)}</td>
-  <td></td>
+  <td class="r">${money(r.promotion, true)}</td>
 </tr>`).join("");
   const t = screenTotals ?? report.totals;
   const totalLabel = hasFilters ? "Total (filtered)" : "Total";
@@ -809,7 +908,7 @@ tr:hover { background: #F2F7EC; }
 <tr><th rowspan="2" style="background:#C6E0B4">NO.</th><th rowspan="2" style="background:#C6E0B4">TIME</th><th rowspan="2" style="background:#C6E0B4">Name</th><th rowspan="2" style="background:#C6E0B4">Account ID</th><th rowspan="2" style="background:#C6E0B4">Bank IN</th><th rowspan="2" style="background:#C6E0B4">Game Type</th><th colspan="2" style="background:#548235;color:#fff">ដាក់លុយ</th><th colspan="2" style="background:#C00000;color:#fff">ដកលុយ</th><th colspan="2" style="background:#2876B5;color:#fff">ចំណេញ ខាត</th><th rowspan="2" style="background:#C6E0B4">Promotion / លុយថែម</th></tr>
 <tr><th style="background:#A9D08E">USD</th><th style="background:#A9D08E">KHR</th><th style="background:#F4B6B6">USD</th><th style="background:#F4B6B6">KHR</th><th style="background:#BDD7EE">USD</th><th style="background:#BDD7EE">KHR</th></tr>
 ${body}
-<tr style="font-weight:bold;background:#F1F3F7"><td colspan="6" style="text-align:right">${totalLabel}</td><td class="r">${money(t.deposit.USD, false)}</td><td class="r">${money(t.deposit.KHR, true)}</td><td class="r">${money(t.withdraw.USD, false)}</td><td class="r">${money(t.withdraw.KHR, true)}</td><td class="r">${money(t.net.USD, false)}</td><td class="r">${money(t.net.KHR, true)}</td><td></td></tr>
+<tr style="font-weight:bold;background:#F1F3F7"><td colspan="6" style="text-align:right">${totalLabel}</td><td class="r">${money(t.deposit.USD, false)}</td><td class="r">${money(t.deposit.KHR, true)}</td><td class="r">${money(t.withdraw.USD, false)}</td><td class="r">${money(t.withdraw.KHR, true)}</td><td class="r">${money(t.net.USD, false)}</td><td class="r">${money(t.net.KHR, true)}</td><td class="r">${money(t.promotion, true)}</td></tr>
 ${verificationPrintHtml(verification)}
 </table></body></html>`;
 }
@@ -954,5 +1053,13 @@ function verificationPrintHtml(verification?: VerificationExport | null): string
       ${panel("KHR (៛)", "#2E7D32", verification.khr)}
       ${panel("Bank Balance", "#B08D2E", verification.bank ?? [])}
     </tr></table>
+    ${(verification.final ?? []).length > 0 ? `
+    <table style="width:100%;table-layout:fixed;margin-top:5px">
+      <tr><th colspan="2" style="background:#375623;color:#fff;border:1px solid #9DA6B5;padding:3px">ផ្ទៀងផ្ទាត់ចុងក្រោយ — លុយចំណេញ ខាត សរុប</th></tr>
+      ${(verification.final ?? []).map((r) => {
+        const bold = r.kind === "final" ? "font-weight:bold;background:#A9D08E;" : "";
+        return `<tr><td style="border:1px solid #9DA6B5;background:#F1F3F7;${bold}">${escapeHtml(r.label)}</td><td style="border:1px solid #9DA6B5;text-align:right;${bold}">${escapeHtml(r.value || "—")}</td></tr>`;
+      }).join("")}
+    </table>` : ""}
   </td></tr>`;
 }

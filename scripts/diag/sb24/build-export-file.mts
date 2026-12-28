@@ -128,6 +128,7 @@ async function main() {
       KHR: b.depKhr || b.wdKhr ? Math.round(((b.depKhr - b.wdKhr) / 1000) * 1000) / 1000 : null,
     },
     channels: [],
+    promotion: null,
   }));
   const depU = accountRows.reduce((a, r) => a + (r.deposit.USD ?? 0), 0);
   const wdU = accountRows.reduce((a, r) => a + (r.withdraw.USD ?? 0), 0);
@@ -139,7 +140,7 @@ async function main() {
     rows: accountRows,
     rangeLabel: `${date} 00:00 → ${date} 23:59`,
     verification,
-    screenTotals: { deposit: { USD: depU, KHR: depK }, withdraw: { USD: wdU, KHR: wdK }, net: { USD: depU - wdU, KHR: depK - wdK } },
+    screenTotals: { deposit: { USD: depU, KHR: depK }, withdraw: { USD: wdU, KHR: wdK }, net: { USD: depU - wdU, KHR: depK - wdK }, promotion: 0 },
     hasFilters: false,
   });
   const fs = await import("fs");

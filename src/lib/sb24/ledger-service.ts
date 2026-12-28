@@ -1,8 +1,8 @@
 // SB24 Daily Ledger service — builds the Excel-style របាយការណ៍ចំណូលប្រចាំថ្ងៃ
-// from verified provider data. Aggregation model: one row per customer
-// account; deposit/withdraw bucketed by the provider's currency; net =
-// deposit − withdrawal per currency (cash-flow semantics — explicitly NOT
-// business profit).
+// from verified provider data. Aggregation model: DETAIL BY TIME — one row per
+// provider transaction (NOT summarized per customer account); deposit/withdraw
+// bucketed by the provider's currency; net = deposit − withdrawal per currency
+// (cash-flow semantics — explicitly NOT business profit).
 //
 // Provider facts verified live 2026-12-27/28:
 //   - transaction rows carry account, currency.name, amount, old/new balance,
@@ -14,6 +14,8 @@
 //   - provider timestamps are UTC; the UI shows Asia/Phnom_Penh (+7)
 
 export interface LedgerRow {
+  /** Provider transaction id (stable key for manual Promotion entries). */
+  txId: string | null;
   account: string; // Account ID (provider username)
   name: string | null; // provider downline accountInfo (portal Account Info)
   /** Team's collection bank (user rule): ABA for KING88, ACLEDA for SKY24/B88. */
@@ -23,7 +25,7 @@ export interface LedgerRow {
   deposit: { USD: number | null; KHR: number | null };
   withdraw: { USD: number | null; KHR: number | null };
   net: { USD: number | null; KHR: number | null };
-  promotion: { USD: number | null; KHR: number | null };
+  promotion: number | null; // manual KHR entry (លុយថែម) attached by the caller
   /** Provider tx count aggregated into this row (completeness audit). */
   txCount: number;
   /** Channel ids seen on this account's transactions, if the provider sends them. */
@@ -80,22 +82,17 @@ class MoneyBucket {
   }
 }
 
-const sideSum = (bucket: MoneyBucket) => {
-  const netKhr = bucket.khr === 0 ? null : bucket.khr / 1000;
-  const netUsd = bucket.usdValue();
-  return { khr: netKhr, usd: netUsd };
-};
-
 export interface LedgerTx {
   id?: string;
   values: Record<string, string | number | null>;
 }
 
 /**
- * Aggregate verified provider transaction rows into LedgerRows (per customer
- * account), with totals computed over the whole report. By-time rows carry
- * deposit AND withdraw columns; day-mode rows carry amount + type. USD is
- * derived only through the provider's explicit exchange rate.
+ * Detail ledger: one row per provider transaction (detail by time, NOT
+ * summarized by account). A D row fills the deposit columns, a W row the
+ * withdraw columns; net = deposit − withdrawal of that single movement
+ * (signed, cash-flow semantics — explicitly NOT business profit). Totals are
+ * computed over the whole report and therefore equal the per-account sums.
  */
 export function buildLedgerFromTransactions(
   txRows: LedgerTx[],
@@ -103,85 +100,60 @@ export function buildLedgerFromTransactions(
   localNames: Map<string, string>,
   bankIn: string = ""
 ): { rows: LedgerRow[]; totals: LedgerRow; fxRateUsed: LedgerReport["fxRateUsed"] } {
+  void currencies;
 
-  interface Acc {
-    account: string;
-    firstTime: string | null;
-    lastTime: string | null;
-    dep: MoneyBucket;
-    wd: MoneyBucket;
-    txCount: number;
-    channels: Set<string>;
-  }
-  const byAccount = new Map<string, Acc>();
-  const getAcc = (account: string): Acc => {
-    let acc = byAccount.get(account);
-    if (!acc) {
-      acc = { account, firstTime: null, lastTime: null, dep: new MoneyBucket(), wd: new MoneyBucket(), txCount: 0, channels: new Set() };
-      byAccount.set(account, acc);
-    }
-    return acc;
-  };
+  const rows: LedgerRow[] = [];
+  let tDepUsd = 0, tDepKhr = 0, tWdUsd = 0, tWdKhr = 0, tNetUsd = 0, tNetKhr = 0;
 
   for (const tx of txRows) {
     const v = tx.values;
     const account = String(v.account ?? "");
     if (!account) continue;
-    const acc = getAcc(account);
     const currency = String(v.currency ?? "");
     const created = String(v.created_at ?? "");
 
     // amounts for this row: D/W in by-time mode (explicit columns), amount in day mode
     const deps: number[] = typeof v.deposit === "number" ? [v.deposit] : typeof v.amount === "number" && v.type === "DEPOSIT" ? [v.amount] : [];
     const wds: number[] = typeof v.withdraw === "number" ? [v.withdraw] : typeof v.amount === "number" && v.type === "WITHDRAWAL" ? [v.amount] : [];
-    for (const a of deps) acc.dep.add(a, currency);
-    for (const a of wds) acc.wd.add(a, currency);
     if (deps.length + wds.length === 0) continue; // missing amount → row not counted
-    acc.txCount += 1;
-    if (created) {
-      if (!acc.firstTime || created < acc.firstTime) acc.firstTime = created;
-      if (!acc.lastTime || created > acc.lastTime) acc.lastTime = created;
-    }
-    for (const k of Object.keys(v)) {
-      if (/channel/i.test(k) && v[k] != null) acc.channels.add(String(v[k]));
-    }
-  }
 
-  const rows: LedgerRow[] = [...byAccount.values()].map((acc) => {
-    const depUsd = acc.dep.usdValue();
-    const wdUsd = acc.wd.usdValue();
-    const depKhr = acc.dep.khrOrNull();
-    const wdKhr = acc.wd.khrOrNull();
+    const dep = new MoneyBucket();
+    const wd = new MoneyBucket();
+    for (const a of deps) dep.add(a, currency);
+    for (const a of wds) wd.add(a, currency);
+
+    const depUsd = dep.usdValue();
+    const wdUsd = wd.usdValue();
+    const depKhr = dep.khrOrNull();
+    const wdKhr = wd.khrOrNull();
     const netUsd = depUsd === null && wdUsd === null ? null : Math.round(((depUsd ?? 0) - (wdUsd ?? 0)) * 100) / 100;
-    const netKhr = depKhr === null && wdKhr === null ? null : Math.round(((acc.dep.khr - acc.wd.khr) / 1000) * 1000) / 1000;
-    const depOwn = sideSum(acc.dep);
-    void depOwn;
-    return {
-      account: acc.account,
-      name: localNames.get(acc.account) ?? null,
+    const netKhr = depKhr === null && wdKhr === null ? null : Math.round(((dep.khr - wd.khr) / 1000) * 1000) / 1000;
+
+    rows.push({
+      txId: tx.id ?? null,
+      account,
+      name: localNames.get(account) ?? null,
       bankIn,
-      firstTime: acc.firstTime || null,
-      lastTime: acc.lastTime || null,
+      firstTime: created || null,
+      lastTime: created || null,
       deposit: { USD: depUsd, KHR: depKhr },
       withdraw: { USD: wdUsd, KHR: wdKhr },
       net: { USD: netUsd, KHR: netKhr },
-      promotion: { USD: null, KHR: null }, // no provider field — never invented
-      txCount: acc.txCount,
-      channels: [...acc.channels],
-    };
-  });
+      promotion: null, // manual KHR entry attached by the caller
+      txCount: 1,
+      channels: [],
+    });
 
-  // totals over the ENTIRE report (whole filtered scope, not a visible page)
-  let tDepUsd = 0, tDepKhr = 0, tWdUsd = 0, tWdKhr = 0, tNetUsd = 0, tNetKhr = 0;
-  for (const r of rows) {
-    tDepUsd += r.deposit.USD ?? 0;
-    tDepKhr += r.deposit.KHR ?? 0;
-    tWdUsd += r.withdraw.USD ?? 0;
-    tWdKhr += r.withdraw.KHR ?? 0;
-    tNetUsd += r.net.USD ?? 0;
-    tNetKhr += r.net.KHR ?? 0;
+    tDepUsd += depUsd ?? 0;
+    tDepKhr += depKhr ?? 0;
+    tWdUsd += wdUsd ?? 0;
+    tWdKhr += wdKhr ?? 0;
+    tNetUsd += netUsd ?? 0;
+    tNetKhr += netKhr ?? 0;
   }
+
   const total: LedgerRow = {
+    txId: null,
     account: "TOTAL",
     name: null,
     bankIn,
@@ -190,8 +162,8 @@ export function buildLedgerFromTransactions(
     deposit: { USD: tDepUsd === 0 ? null : tDepUsd, KHR: tDepKhr === 0 ? null : tDepKhr },
     withdraw: { USD: tWdUsd === 0 ? null : tWdUsd, KHR: tWdKhr === 0 ? null : tWdKhr },
     net: { USD: tNetUsd === 0 ? null : tNetUsd, KHR: tNetKhr === 0 ? null : tNetKhr },
-    promotion: { USD: null, KHR: null }, // no provider field — never invented
-    txCount: rows.reduce((n, r) => n + r.txCount, 0),
+    promotion: null, // manual entries live per-row; totals follow the rows
+    txCount: rows.length,
     channels: [],
   };
 

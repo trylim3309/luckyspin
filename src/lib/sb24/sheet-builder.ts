@@ -27,6 +27,7 @@ export interface SheetInput {
     deposit: { USD: number | null; KHR: number | null };
     withdraw: { USD: number | null; KHR: number | null };
     net: { USD: number | null; KHR: number | null };
+    promotion: number | null; // manual KHR entry
     channels: string[];
   }[];
   rangeLabel: string;
@@ -35,12 +36,14 @@ export interface SheetInput {
     khr: SheetPanelRow[];
     bank: SheetPanelRow[];
     settle: SheetPanelRow[];
+    final: SheetPanelRow[];
     savedAt?: string | null;
   } | null;
   screenTotals?: {
     deposit: { USD: number; KHR: number };
     withdraw: { USD: number; KHR: number };
     net: { USD: number; KHR: number };
+    promotion: number;
   } | null;
   hasFilters?: boolean;
 }
@@ -53,6 +56,7 @@ const C = {
   vUsdHead: "2563EB", vUsdPanel: "EAF3FC", vUsdLabel: "DCE9F5", vUsdBorder: "C6DDF5",
   vKhrHead: "368D39", vKhrPanel: "EAF5E7", vKhrLabel: "DEEDD5", vKhrBorder: "C5E3BC",
   vBankHead: "BA982E", vBankPanel: "F5F2E6", vBankLabel: "EDE7CF", vBankBorder: "E2D9B8",
+  finalHead: "375623", finalPanel: "F1F5EC", finalLabel: "E3EED8", finalBorder: "B7CCA8",
   settleHead: "829674", finalGreen: "375623",
   green: "1E7B34", red: "C00000", pending: "9CA3AF",
 };
@@ -77,13 +81,14 @@ export async function buildDailyWorkbook(input: SheetInput): Promise<Uint8Array>
     deposit: t ? t.deposit : null,
     withdraw: t ? t.withdraw : null,
     net: t ? t.net : null,
+    promotion: t ? t.promotion : null,
   };
 
   type XlCell = { v?: string | number; s?: Record<string, unknown> };
   const borderAll = (color: string) => { const b = { style: "thin", color: { rgb: color } }; return { top: b, bottom: b, left: b, right: b }; };
   const mk = (
     v: string | number,
-    o?: { bold?: boolean; size?: number; color?: string; fill?: string; borderColor?: string; align?: "left" | "center" | "right"; numFmt?: string }
+    o?: { bold?: boolean; size?: number; color?: string; fill?: string; borderColor?: string; align?: "left" | "center" | "right"; numFmt?: string; wrap?: boolean }
   ): XlCell => {
     const text = String(v);
     const style: Record<string, unknown> = {
@@ -93,7 +98,7 @@ export async function buildDailyWorkbook(input: SheetInput): Promise<Uint8Array>
         bold: !!o?.bold,
         ...(o?.color ? { color: { rgb: o.color } } : {}),
       },
-      alignment: { horizontal: o?.align ?? "right", vertical: "center", wrapText: false },
+      alignment: { horizontal: o?.align ?? "right", vertical: "center", wrapText: !!o?.wrap },
       border: borderAll(o?.borderColor ?? C.border),
     };
     if (o?.fill) style.fill = { patternType: "solid", fgColor: { rgb: o.fill } };
@@ -110,7 +115,7 @@ export async function buildDailyWorkbook(input: SheetInput): Promise<Uint8Array>
   const span = (r0: number, c0: number, r1: number, c1: number) => { ws["!merges"].push({ s: { r: r0, c: c0 }, e: { r: r1, c: c1 } }); };
 
   // ---- title (row 0) ----
-  set(0, 0, mk(`${input.report.title} — ${input.report.team} / ${input.report.agentUsername} (${input.rows.length} accounts)`, { bold: true, size: 14, align: "left"}));
+  set(0, 0, mk(`${input.report.title} — ${input.report.team} / ${input.report.agentUsername} (${input.rows.length} transactions)`, { bold: true, size: 14, align: "left"}));
   set(0, 7, mk(input.rangeLabel, { bold: true, size: 13, align: "center"}));
   span(0, 0, 0, 6);
   span(0, 7, 0, 12);
@@ -151,7 +156,7 @@ export async function buildDailyWorkbook(input: SheetInput): Promise<Uint8Array>
     set(R, 9, pick(r.withdraw.KHR) == null ? blank(rowFill) : mk(r.withdraw.KHR as number, { fill: rowFill, numFmt: "#,##0\"៛\"" }));
     set(R, 10, pick(r.net.USD) == null ? blank(rowFill) : mk(r.net.USD as number, { fill: rowFill, numFmt: "#,##0.00" }));
     set(R, 11, pick(r.net.KHR) == null ? blank(rowFill) : mk(r.net.KHR as number, { fill: rowFill, numFmt: "#,##0\"៛\"" }));
-    set(R, 12, blank(rowFill));
+    set(R, 12, r.promotion == null ? blank(rowFill) : mk(r.promotion, { fill: rowFill, numFmt: "#,##0\"៛\"" }));
     R++;
   }
 
@@ -160,6 +165,7 @@ export async function buildDailyWorkbook(input: SheetInput): Promise<Uint8Array>
     depUsd: totals.deposit?.USD ?? null, depKhr: totals.deposit?.KHR ?? null,
     wdUsd: totals.withdraw?.USD ?? null, wdKhr: totals.withdraw?.KHR ?? null,
     netUsd: totals.net?.USD ?? null, netKhr: totals.net?.KHR ?? null,
+    promoKhr: t.promotion,
   } : null;
   set(R, 0, mk(totalLabel, { bold: true, fill: C.headBase, align: "right" }));
   for (let c = 1; c < 6; c++) set(R, c, blank(C.headBase));
@@ -170,7 +176,7 @@ export async function buildDailyWorkbook(input: SheetInput): Promise<Uint8Array>
   set(R, 9, tr && tr.wdKhr != null ? mk(tr.wdKhr, { bold: true, fill: "F4B4B4", numFmt: "#,##0\"៛\"" }) : blank("F4B4B4"));
   set(R, 10, tr && tr.netUsd != null ? mk(tr.netUsd, { bold: true, fill: "BDD7EE", numFmt: "#,##0.00" }) : blank("BDD7EE"));
   set(R, 11, tr && tr.netKhr != null ? mk(tr.netKhr, { bold: true, fill: "BDD7EE", numFmt: "#,##0\"៛\"" }) : blank("BDD7EE"));
-  set(R, 12, blank(C.headBase));
+  set(R, 12, tr && tr.promoKhr != null ? mk(tr.promoKhr, { bold: true, fill: C.headBase, numFmt: "#,##0\"៛\"" }) : blank(C.headBase));
   R += 1;
 
   // spacing row
@@ -178,7 +184,8 @@ export async function buildDailyWorkbook(input: SheetInput): Promise<Uint8Array>
   R += 1;
 
   // ---- verification section: three panels on one row ----
-  const ver = input.verification && (input.verification.usd.length > 0 || input.verification.khr.length > 0 || (input.verification.bank ?? []).length > 0) ? input.verification : null;
+  const ver = input.verification && (input.verification.usd.length > 0 || input.verification.khr.length > 0 || (input.verification.bank ?? []).length > 0 || (input.verification.final ?? []).length > 0) ? input.verification : null;
+  const finalRows = ver?.final ?? [];
   if (ver) {
     set(R, 0, mk("លទ្ធផលផ្ទៀងផ្ទាត់", { bold: true, size: 12, color: C.text, align: "left"}));
     for (let c = 1; c < 12; c++) set(R, c, blank("FFFFFF"));
@@ -221,6 +228,23 @@ export async function buildDailyWorkbook(input: SheetInput): Promise<Uint8Array>
         span(R, pn.c0, R, pn.c1 - 1);
       }
       R++;
+    }
+
+    // ---- separate final-verification panel: លុយចំណេញ ខាត សរុប ----
+    if (finalRows.length > 0) {
+      set(R, 0, mk("ផ្ទៀងផ្ទាត់ចុងក្រោយ — លុយចំណេញ ខាត សរុប", { bold: true, size: 12, fill: C.finalHead, color: "FFFFFF", align: "center", borderColor: C.finalBorder }));
+      for (let c = 1; c <= 12; c++) set(R, c, blank(C.finalHead, C.finalBorder));
+      span(R, 0, R, 12);
+      R += 1;
+      for (const frow of finalRows) {
+        const isFinal = frow.kind === "final";
+        for (let c = 0; c <= 12; c++) set(R, c, blank(C.finalPanel, C.finalBorder));
+        set(R, 0, mk(frow.label, { bold: true, fill: C.finalLabel, align: "left", borderColor: C.finalBorder }));
+        set(R, 12, mk(frow.value || "", { bold: !!isFinal, fill: isFinal ? "A9D08E" : C.finalPanel, color: C.text, align: "right", borderColor: C.finalBorder }));
+        span(R, 0, R, 11);
+        span(R, 12, R, 12);
+        R += 1;
+      }
     }
   }
 

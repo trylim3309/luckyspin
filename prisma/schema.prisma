@@ -591,6 +591,25 @@ model SB24Verification {
   @@index([team, reportKey])
 }
 
+// Promotion / លុយថែម — admin-typed per-row manual entries for the Daily
+// Reports ledger (KHR only, whole riel). The provider sends no promotion
+// field, so every value here is manual bookkeeping attached to a provider
+// transaction id (stable across refetches). One per team + agent + tx.
+model SB24Promotion {
+  id            String   @id @default(cuid())
+  team          Team
+  agentUsername String
+  txId          String
+  account       String
+  khr           Float? // whole riel
+  updatedBy     String
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@unique([team, agentUsername, txId])
+  @@index([team, agentUsername])
+}
+
 // Append-only audit trail of every saved change (amounts only, never credentials).
 model SB24VerificationAudit {
   id             String   @id @default(cuid())
