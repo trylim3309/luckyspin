@@ -22,7 +22,8 @@ import {
   AlertTriangle, History, Printer, FileSpreadsheet,
 } from "lucide-react";
 import { AgentSessionInfo, formatDateTime, providerToday, shiftDate } from "./shared";
-import { Sb24VerificationSection, VerificationExportRow } from "./Sb24Verification";
+import { Sb24VerificationSection, VerificationExport } from "./Sb24Verification";
+import { buildDailyWorkbook } from "@/lib/sb24/sheet-builder";
 
 // ---------------------------------------------------------------- types
 
@@ -63,11 +64,11 @@ const TODAY = providerToday();
 // formatting: USD 2dp; KHR thousands separators + ៛; negative red handled by CSS
 function fmtUsd(v: number | null | undefined): string {
   if (v == null) return "";
-  return v.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  return v.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 }
 function fmtKhr(v: number | null | undefined): string {
   if (v == null) return "";
-  return `${Math.round(v).toLocaleString()}៛`;
+  return `${Math.round(v).toLocaleString("en-US")}៛`;
 }
 /** Provider timestamps are UTC → display Cambodia time (+7). */
 function fmtKhmerTime(iso: string | null | undefined): string {
@@ -109,9 +110,9 @@ export function Sb24DailyReportsPage() {
 
   const submittedRef = useRef(false);
   const searchTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const verificationRowsRef = useRef<VerificationExportRow[]>([]);
-  const verificationExpose = useCallback((rows: VerificationExportRow[]) => {
-    verificationRowsRef.current = rows;
+  const verificationSnapRef = useRef<VerificationExport | null>(null);
+  const verificationExpose = useCallback((snap: VerificationExport) => {
+    verificationSnapRef.current = snap;
   }, []);
 
   // ---------------------------------------------------------------- boot
@@ -329,14 +330,14 @@ export function Sb24DailyReportsPage() {
 
   const exportExcel = async () => {
     if (!report) return;
-    exportXls(report, rowsFiltered, rangeDescription(report), verificationRowsRef.current);
+    exportXls(report, rowsFiltered, rangeDescription(report), verificationSnapRef.current, viewTotals, hasFilters);
   };
 
   const printReport = () => {
     if (!report) return;
     const w = window.open("", "_blank", "width=1200,height=800");
     if (!w) return;
-    w.document.write(printHtml(report, rowsFiltered, rangeDescription(report), verificationRowsRef.current));
+    w.document.write(printHtml(report, rowsFiltered, rangeDescription(report), verificationSnapRef.current, viewTotals, hasFilters));
     w.document.close();
     w.focus();
     setTimeout(() => w.print(), 400);
@@ -627,9 +628,9 @@ function LedgerTable(props: {
         ...headVarStyle,
         borderColor: BORDER,
         borderRadius: 6,
-        // The table region itself pins under the fixed admin layout header
-        // (60px) as the page scrolls: sticky top 60 + full remaining height,
-        // so the rows fill the viewport and the header/total rows stay pinned.
+        // The table region pins under the fixed admin layout header (60px)
+        // as the page scrolls; the two-level header pins via the dynamic
+        // offset and the Total row stays pinned at the bottom.
         position: "sticky",
         top: 60,
         height: "calc(100vh - 92px)",
@@ -723,76 +724,61 @@ function LedgerTable(props: {
   );
 }
 
-// ============================================================================
-// Export (HTML-flavoured .xls preserves merged headers, colors, Khmer text)
-// ============================================================================
-
-const BASE_TH = `background:#C6E0B4;font-weight:bold;border:1px solid #9DA6B5;padding:3px`;
-const DEP_TH = `background:#548235;color:#fff;font-weight:bold;border:1px solid #9DA6B5;padding:3px`;
-const WD_TH = `background:#C00000;color:#fff;font-weight:bold;border:1px solid #9DA6B5;padding:3px`;
-const NET_TH = `background:#2876B5;color:#fff;font-weight:bold;border:1px solid #9DA6B5;padding:3px`;
-const DEP_SUB2 = `background:#A9D08E;font-weight:600;border:1px solid #9DA6B5;padding:2px`;
-const WD_SUB2 = `background:#F4B6B6;font-weight:600;border:1px solid #9DA6B5;padding:2px`;
-const NET_SUB2 = `background:#BDD7EE;font-weight:600;border:1px solid #9DA6B5;padding:2px`;
-
-function KH_TITLE(r: LedgerResponse, count: number): string {
-  return `${escapeHtml(r.title)} — ${escapeHtml(r.team)} / ${escapeHtml(r.agentUsername)} (${count} accounts)`;
-}
 function escapeHtml(s: string): string {
   return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 }
-function exportXls(report: LedgerResponse, rows: LedgerRowData[], rangeL: string, verification: VerificationExportRow[] = []) {
-  const money = (v: number | null, khr: boolean) => (v == null ? "" : khr ? Math.round(v) : Math.round(v * 100) / 100);
-  const body = rows.map((r, i) => `
-<tr>
-  <td style="text-align:center">${i + 1}</td>
-  <td style="text-align:center">${fmtKhmerTime(r.firstTime)}</td>
-  <td>${escapeHtml(r.name || "")}</td>
-  <td style="font-weight:bold">${escapeHtml(r.account)}</td>
-  <td></td><td>${escapeHtml(r.channels.join(", "))}</td>
-  <td style="text-align:right;mso-number-format:'#,##0.00'">${money(r.deposit.USD, false)}</td>
-  <td style="text-align:right;mso-number-format:'#,##0'">${money(r.deposit.KHR, true)}</td>
-  <td style="text-align:right;mso-number-format:'#,##0.00'">${money(r.withdraw.USD, false)}</td>
-  <td style="text-align:right;mso-number-format:'#,##0'">${money(r.withdraw.KHR, true)}</td>
-  <td style="text-align:right;mso-number-format:'#,##0.00'">${money(r.net.USD, false)}</td>
-  <td style="text-align:right;mso-number-format:'#,##0'">${money(r.net.KHR, true)}</td>
-  <td style="text-align:right"></td>
-</tr>`).join("");
-  const t = report.totals;
-  const totalRow = `
-<tr style="font-weight:bold">
-  <td colspan="6" style="text-align:right;background:#C6E0B4;border:1px solid #9DA6B5">Total</td>
-  <td style="text-align:right;background:#A9D08E;mso-number-format:'#,##0.00'">${money(t.deposit.USD, false)}</td>
-  <td style="text-align:right;background:#A9D08E;mso-number-format:'#,##0'">${money(t.deposit.KHR, true)}</td>
-  <td style="text-align:right;background:#F4B6B6;mso-number-format:'#,##0.00'">${money(t.withdraw.USD, false)}</td>
-  <td style="text-align:right;background:#F4B6B6;mso-number-format:'#,##0'">${money(t.withdraw.KHR, true)}</td>
-  <td style="text-align:right;background:#BDD7EE;mso-number-format:'#,##0.00'">${money(t.net.USD, false)}</td>
-  <td style="text-align:right;background:#BDD7EE;mso-number-format:'#,##0'">${money(t.net.KHR, true)}</td>
-  <td style="background:#C6E0B4"></td>
-</tr>`;
-  const html = `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel"><head><meta charset="utf-8"/><!--[if gte mso 9]><xml><x:ExcelWorkbook><x:ExcelWorksheets><x:ExcelWorksheet><x:Name>Daily ${escapeHtml(report.team)}</x:Name><x:WorksheetOptions><x:DisplayGridlines/></x:WorksheetOptions></x:ExcelWorksheet></x:ExcelWorksheets></x:ExcelWorkbook></xml><![endif]--></head><body>
-<table border="1" cellspacing="0" style="border-collapse:collapse;font-family:'Khmer Battambang','Niroth',Arial;font-size:11px">
-<tr><th colspan="7" style="text-align:left;font-size:14px;padding:6px">${KH_TITLE(report, rows.length)}</th><th colspan="6" style="text-align:right;font-size:13px;font-weight:bold;padding:4px">${escapeHtml(rangeL)}</th></tr>
-<tr>${th(BASE_TH, "NO.")}${th(BASE_TH, "TIME")}${th(BASE_TH, "Name")}${th(BASE_TH, "Account ID")}${th(BASE_TH, "Bank IN")}${th(BASE_TH, "Game Type")}${th(DEP_TH, "ដាក់លុយ", 2)}${th(WD_TH, "ដកលុយ", 2)}${th(NET_TH, "ចំណេញ ខាត", 2)}${th(BASE_TH, "Promotion / លុយថែម")}</tr>
-<tr>${th(DEP_SUB2, "USD")}${th(DEP_SUB2, "KHR")}${th(WD_SUB2, "USD")}${th(WD_SUB2, "KHR")}${th(NET_SUB2, "USD")}${th(NET_SUB2, "KHR")}</tr>
-${body}${totalRow}${verificationXlsHtml(verification)}</table></body></html>`;
-  const blob = new Blob(["\ufeff", html], { type: "application/vnd.ms-excel;charset=utf-8" });
+function KH_TITLE(r: LedgerResponse, count: number): string {
+  return `${r.title} — ${r.team} / ${r.agentUsername} (${count} accounts)`;
+}
+
+// ============================================================================
+// Excel export — real .xlsx (styled cells via xlsx-js-style): merged headers,
+// group colors, Khmer labels, numeric currency cells, total + verification.
+// ============================================================================
+
+async function exportXls(
+  report: LedgerResponse,
+  rows: LedgerRowData[],
+  rangeL: string,
+  verification?: VerificationExport | null,
+  screenTotals?: { deposit: { USD: number; KHR: number }; withdraw: { USD: number; KHR: number }; net: { USD: number; KHR: number } },
+  hasFilters?: boolean
+): Promise<void> {
+  const buf = await buildDailyWorkbook({
+    report: { title: report.title, team: report.team, agentUsername: report.agentUsername },
+    rows: rows.map((r) => ({
+      account: r.account,
+      name: r.name,
+      bankIn: r.bankIn,
+      firstTime: r.firstTime,
+      deposit: r.deposit,
+      withdraw: r.withdraw,
+      net: r.net,
+      channels: r.channels,
+    })),
+    rangeLabel: rangeL,
+    verification: verification ?? null,
+    screenTotals: screenTotals ?? null,
+    hasFilters: !!hasFilters,
+  });
+  const blob = new Blob([buf as BlobPart], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
-  a.download = `sb24-${report.team}-${report.rangeUsed.start}-daily.xls`;
+  a.download = `sb24-${report.team}-${report.rangeUsed.start}-daily.xlsx`;
   a.click();
   URL.revokeObjectURL(url);
 }
 
-function th(style: string, label: string, span?: number): string {
-  return span
-    ? `<th colspan="${span}" style="${style}">${label}</th>`
-    : `<th rowspan="2" style="${style}">${label}</th>`;
-}
-
-function printHtml(report: LedgerResponse, rows: LedgerRowData[], rangeL: string, verification: VerificationExportRow[] = []): string {
-  const money = (v: number | null, khr: boolean) => (v == null ? "" : khr ? `${Math.round(v).toLocaleString()}៛` : fmtUsd(v));
+function printHtml(
+  report: LedgerResponse,
+  rows: LedgerRowData[],
+  rangeL: string,
+  verification?: VerificationExport | null,
+  screenTotals?: { deposit: { USD: number; KHR: number }; withdraw: { USD: number; KHR: number }; net: { USD: number; KHR: number }; promotion: { USD: number; KHR: number } },
+  hasFilters?: boolean
+): string {
+  const money = (v: number | null, khr: boolean) => (v == null ? "" : khr ? `${Math.round(v).toLocaleString("en-US")}៛` : fmtUsd(v));
   const body = rows.map((r, i) => `
 <tr>
   <td class="c">${i + 1}</td><td class="c">${fmtKhmerTime(r.firstTime)}</td>
@@ -805,7 +791,8 @@ function printHtml(report: LedgerResponse, rows: LedgerRowData[], rangeL: string
   <td class="r${(r.net.KHR ?? 0) < 0 ? " neg" : ""}">${money(r.net.KHR, true)}</td>
   <td></td>
 </tr>`).join("");
-  const t = report.totals;
+  const t = screenTotals ?? report.totals;
+  const totalLabel = hasFilters ? "Total (filtered)" : "Total";
   return `<html><head><meta charset="utf-8"/><title>${escapeHtml(report.title)}</title><style>
 @page { size: A4 landscape; margin: 10mm; }
 body { font-family: 'Khmer Battambang','Niroth',Arial; font-size: 11px; }
@@ -821,7 +808,7 @@ tr:hover { background: #F2F7EC; }
 <tr><th rowspan="2" style="background:#C6E0B4">NO.</th><th rowspan="2" style="background:#C6E0B4">TIME</th><th rowspan="2" style="background:#C6E0B4">Name</th><th rowspan="2" style="background:#C6E0B4">Account ID</th><th rowspan="2" style="background:#C6E0B4">Bank IN</th><th rowspan="2" style="background:#C6E0B4">Game Type</th><th colspan="2" style="background:#548235;color:#fff">ដាក់លុយ</th><th colspan="2" style="background:#C00000;color:#fff">ដកលុយ</th><th colspan="2" style="background:#2876B5;color:#fff">ចំណេញ ខាត</th><th rowspan="2" style="background:#C6E0B4">Promotion / លុយថែម</th></tr>
 <tr><th style="background:#A9D08E">USD</th><th style="background:#A9D08E">KHR</th><th style="background:#F4B6B6">USD</th><th style="background:#F4B6B6">KHR</th><th style="background:#BDD7EE">USD</th><th style="background:#BDD7EE">KHR</th></tr>
 ${body}
-<tr style="font-weight:bold;background:#F1F3F7"><td colspan="6" style="text-align:right">Total</td><td class="r">${money(t.deposit.USD, false)}</td><td class="r">${money(t.deposit.KHR, true)}</td><td class="r">${money(t.withdraw.USD, false)}</td><td class="r">${money(t.withdraw.KHR, true)}</td><td class="r">${money(t.net.USD, false)}</td><td class="r">${money(t.net.KHR, true)}</td><td></td></tr>
+<tr style="font-weight:bold;background:#F1F3F7"><td colspan="6" style="text-align:right">${totalLabel}</td><td class="r">${money(t.deposit.USD, false)}</td><td class="r">${money(t.deposit.KHR, true)}</td><td class="r">${money(t.withdraw.USD, false)}</td><td class="r">${money(t.withdraw.KHR, true)}</td><td class="r">${money(t.net.USD, false)}</td><td class="r">${money(t.net.KHR, true)}</td><td></td></tr>
 ${verificationPrintHtml(verification)}
 </table></body></html>`;
 }
@@ -942,26 +929,29 @@ function LoginCard(props: {
 }
 
 
-// --- verification export block (2 columns: label | USD | KHR) ---
+// --- verification export block: two panels USD left / KHR right ---
 
-function verificationXlsHtml(rows: VerificationExportRow[]): string {
-  if (rows.length === 0) return "";
-  const trs = rows.map((r) => {
-    const color = r.kind === "final" ? "#FFFFFF" : "inherit";
-    const bold = r.kind === "final" || r.kind === "result" ? 'font-weight:bold;' : "";
-    return `<tr><td style="background:#F1F3F7;font-weight:600;border:1px solid #9DA6B5;padding:2px">&nbsp;</td><td style="border:1px solid #9DA6B5;padding:2px;${bold}color:${color}">${escapeHtml(r.label)}</td><td style="border:1px solid #9DA6B5;padding:2px;background:#DDEBF7;text-align:right;${bold}color:${color}">${escapeHtml(r.usd)}</td><td style="border:1px solid #9DA6B5;padding:2px;background:#E2EFDA;text-align:right;${bold}color:${color}">${escapeHtml(r.khr)}</td></tr>`;
-  }).join("");
-  return `<tr><td colspan="13" style="background:#F1F3F7;font-weight:bold;border:1px solid #9DA6B5;padding:4px">លទ្ធផលផ្ទៀងផ្ទាត់</td></tr>${trs}`;
-}
-
-function verificationPrintHtml(rows: VerificationExportRow[]): string {
-  if (rows.length === 0) return "";
-  const trs = rows.map((r) => {
-    const bold = r.kind === "final" || r.kind === "result" ? "font-weight:bold;" : "";
-    const result = r.kind === "result" ? (r.statusLabel ? ` (${r.statusLabel})` : "") : "";
-    const cellStyle = (bg: string) => `border:1px solid #9DA6B5;background:${bg};${bold}`;
-    const dark = r.kind === "final" ? "background:#375623;color:#fff;" : "";
-    return `<tr><td style="border:1px solid #9DA6B5;${bold}">${escapeHtml(r.label)}${result}</td><td style="${cellStyle("#DDEBF7")}text-align:right;${dark}">${escapeHtml(r.usd)}</td><td style="${cellStyle("#E2EFDA")}text-align:right;${dark}">${escapeHtml(r.khr)}</td></tr>`;
-  }).join("");
-  return `<tr><td colspan="13" style="background:#F1F3F7;font-weight:bold">លទ្ធផលផ្ទៀងផ្ទាត់</td></tr>${trs}`;
+function verificationPrintHtml(verification?: VerificationExport | null): string {
+  if (!verification || (verification.usd.length === 0 && verification.khr.length === 0)) return "";
+  const panel = (header: string, bg: string, rows: { label: string; value: string; kind: string; statusLabel?: string }[]): string => {
+    const trs = rows.map((r) => {
+      const bold = r.kind === "final" || r.kind === "result" ? "font-weight:bold;" : "";
+      const tag = r.statusLabel && r.kind === "result" ? ` (${r.statusLabel})` : "";
+      const dark = r.kind === "final" ? "background:#A9D08E;color:#17212B;" : "";
+      const valueBg = r.label === "លុយរបាយការណ៍" ? "#EAEDEF" : "#FFFFFF";
+      return `<tr><td style="border:1px solid #9DA6B5;background:#F1F3F7;${bold}">${escapeHtml(r.label)}${tag}</td><td style="border:1px solid #9DA6B5;${bold}${dark}background:${valueBg};text-align:right;">${escapeHtml(r.value || "—")}</td></tr>`;
+    }).join("");
+    return `<table style="border-collapse:collapse;width:100%;font-size:11px">
+      <tr><th colspan="2" style="background:${bg};color:#fff;border:1px solid #9DA6B5;padding:3px">${header}</th></tr>
+      ${trs}
+    </table>`;
+  };
+  return `<tr><td colspan="13" style="padding:6px 4px 2px;background:#F1F3F7;font-weight:bold;border:1px solid #9DA6B5">លទ្ធផលផ្ទៀងផ្ទាត់</td></tr>
+  <tr><td colspan="13" style="padding:0 4px 6px">
+    <table style="width:100%;table-layout:fixed"><tr style="vertical-align:top">
+      ${panel("USD ($)", "#2F6FED", verification.usd)}
+      ${panel("KHR (៛)", "#2E7D32", verification.khr)}
+      ${panel("Bank Balance", "#B08D2E", verification.bank ?? [])}
+    </tr></table>
+  </td></tr>`;
 }

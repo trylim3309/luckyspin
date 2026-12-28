@@ -1,0 +1,272 @@
+// SB24 Daily Report workbook builder — single source of truth for the Excel
+// export. Used by BOTH the browser (Excel button) and Node-side verification
+// scripts, so the generated file is always the exact same report layout:
+// title, two-level 13-column table, colored total, then the three-panel
+// verification block (USD blue / KHR green / Bank Balance gold + Settlement).
+//
+// Pure module: no DOM. The caller triggers the download.
+
+export interface SheetPanelRow {
+  label: string;
+  value: string;
+  kind: "value" | "input" | "final" | "result";
+  statusLabel?: string;
+}
+
+export interface SheetInput {
+  report: {
+    title: string;
+    team: string;
+    agentUsername: string;
+  };
+  rows: {
+    account: string;
+    name: string | null;
+    bankIn: string;
+    firstTime: string | null;
+    deposit: { USD: number | null; KHR: number | null };
+    withdraw: { USD: number | null; KHR: number | null };
+    net: { USD: number | null; KHR: number | null };
+    channels: string[];
+  }[];
+  rangeLabel: string;
+  verification: {
+    usd: SheetPanelRow[];
+    khr: SheetPanelRow[];
+    bank: SheetPanelRow[];
+    settle: SheetPanelRow[];
+    savedAt?: string | null;
+  } | null;
+  screenTotals?: {
+    deposit: { USD: number; KHR: number };
+    withdraw: { USD: number; KHR: number };
+    net: { USD: number; KHR: number };
+  } | null;
+  hasFilters?: boolean;
+}
+
+// ---- palette (report-page identity) ----
+const C = {
+  border: "D5DAD5", text: "17212B", data: "FFFFFF", alt: "FAFBFA",
+  headBase: "C5DDB5", depHead: "548235", depSub: "A9D18E",
+  wdHead: "C00000", wdSub: "F4B4B4", plHead: "2874A6", plSub: "BDD7EE",
+  vUsdHead: "2563EB", vUsdPanel: "EAF3FC", vUsdLabel: "DCE9F5", vUsdBorder: "C6DDF5",
+  vKhrHead: "368D39", vKhrPanel: "EAF5E7", vKhrLabel: "DEEDD5", vKhrBorder: "C5E3BC",
+  vBankHead: "BA982E", vBankPanel: "F5F2E6", vBankLabel: "EDE7CF", vBankBorder: "E2D9B8",
+  settleHead: "829674", finalGreen: "375623",
+  green: "1E7B34", red: "C00000", pending: "9CA3AF",
+};
+
+const isKhmer = (s: string): boolean => /[\u1780-\u17FF]/.test(s);
+/** The khmer flag is implied by the text itself — dropped from options. */
+/** Provider timestamps are UTC → display Cambodia time (+7). */
+export function fmtKhmerTime(iso: string | null | undefined): string {
+  if (!iso) return "";
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "";
+  return new Date(d.getTime() + 7 * 3600_000).toISOString().slice(11, 19);
+}
+
+export async function buildDailyWorkbook(input: SheetInput): Promise<Uint8Array> {
+  const XLSXmod = await import("xlsx-js-style");
+  const XLSX = (XLSXmod as unknown as { default: typeof XLSXmod }).default ?? XLSXmod;
+  const t = input.screenTotals ?? null;
+  const totalLabel = input.hasFilters ? "Total (filtered)" : "Total";
+  const pick = (v: number | null | undefined): number | null => (v == null ? null : v);
+  const totals = {
+    deposit: t ? t.deposit : null,
+    withdraw: t ? t.withdraw : null,
+    net: t ? t.net : null,
+  };
+
+  type XlCell = { v?: string | number; s?: Record<string, unknown> };
+  const borderAll = (color: string) => { const b = { style: "thin", color: { rgb: color } }; return { top: b, bottom: b, left: b, right: b }; };
+  const mk = (
+    v: string | number,
+    o?: { bold?: boolean; size?: number; color?: string; fill?: string; borderColor?: string; align?: "left" | "center" | "right"; numFmt?: string }
+  ): XlCell => {
+    const text = String(v);
+    const style: Record<string, unknown> = {
+      font: {
+        name: isKhmer(text) ? "Khmer OS Siemreap" : "Calibri",
+        sz: o?.size ?? 10,
+        bold: !!o?.bold,
+        ...(o?.color ? { color: { rgb: o.color } } : {}),
+      },
+      alignment: { horizontal: o?.align ?? "right", vertical: "center", wrapText: false },
+      border: borderAll(o?.borderColor ?? C.border),
+    };
+    if (o?.fill) style.fill = { patternType: "solid", fgColor: { rgb: o.fill } };
+    if (o?.numFmt) style.numFmt = o.numFmt;
+    return { v, s: style } as XlCell;
+  };
+  const blank = (fill: string, borderColor?: string): XlCell => mk("", { fill, borderColor, align: "left" });
+
+  const ws = {
+    "!cols": [], "!merges": [], "!rows": [],
+    "!margins": [{ left: 0.4, right: 0.3, top: 0.5, bottom: 0.5, header: 0.2, footer: 0.2 }],
+  } as unknown as Record<string, unknown> & { "!cols": unknown[]; "!merges": unknown[]; "!rows": unknown[] };
+  const set = (r: number, c: number, cell: XlCell) => { ws[XLSX.utils.encode_cell({ r, c })] = cell; };
+  const span = (r0: number, c0: number, r1: number, c1: number) => { ws["!merges"].push({ s: { r: r0, c: c0 }, e: { r: r1, c: c1 } }); };
+
+  // ---- title (row 0) ----
+  set(0, 0, mk(`${input.report.title} — ${input.report.team} / ${input.report.agentUsername} (${input.rows.length} accounts)`, { bold: true, size: 14, align: "left"}));
+  set(0, 7, mk(input.rangeLabel, { bold: true, size: 13, align: "center"}));
+  span(0, 0, 0, 6);
+  span(0, 7, 0, 12);
+
+  // ---- grouped headers (rows 1-2) ----
+  const topCols: [string, number][] = [["NO.", 0], ["TIME", 1], ["Name", 2], ["Account ID", 3], ["Bank IN", 4], ["Game Type", 5]];
+  for (const [label, c] of topCols) {
+    set(1, c, mk(label, { bold: true, fill: C.headBase, align: "center" }));
+    set(2, c, blank(C.headBase));
+    span(1, c, 2, c);
+  }
+  const groups: [string, string, string][] = [["ដាក់លុយ", C.depHead, "FFFFFF"], ["ដកលុយ", C.wdHead, "FFFFFF"], ["ចំណេញ ខាត", C.plHead, "FFFFFF"]];
+  groups.forEach(([label, fill, color], g) => {
+    set(1, 6 + g * 2, mk(label, { bold: true, fill, color, align: "center"}));
+    set(1, 7 + g * 2, blank(fill));
+    span(1, 6 + g * 2, 1, 7 + g * 2);
+  });
+  set(1, 12, mk("Promotion / លុយថែម", { bold: true, fill: C.headBase, align: "center"}));
+  set(2, 12, blank(C.headBase));
+  span(1, 12, 2, 12);
+  const subs: [string, string][] = [["USD", C.depSub], ["KHR", C.depSub], ["USD", C.wdSub], ["KHR", C.wdSub], ["USD", C.plSub], ["KHR", C.plSub]];
+  subs.forEach(([label, fill], i) => set(2, 6 + i, mk(label, { bold: true, fill, align: "center" })));
+
+  // ---- data rows ----
+  let R = 3;
+  for (let i = 0; i < input.rows.length; i++) {
+    const r = input.rows[i];
+    const rowFill = i % 2 === 1 ? C.alt : C.data;
+    set(R, 0, mk(i + 1, { fill: rowFill, align: "center" }));
+    set(R, 1, mk(fmtKhmerTime(r.firstTime), { fill: rowFill, align: "center" }));
+    set(R, 2, mk(r.name || "", { fill: rowFill, align: "left" }));
+    set(R, 3, mk(r.account, { bold: true, fill: rowFill, align: "left" }));
+    set(R, 4, mk(r.bankIn, { fill: rowFill, align: "center" }));
+    set(R, 5, mk(r.channels.join(", "), { fill: rowFill, align: "center" }));
+    set(R, 6, pick(r.deposit.USD) == null ? blank(rowFill) : mk(r.deposit.USD as number, { fill: rowFill, numFmt: "#,##0.00" }));
+    set(R, 7, pick(r.deposit.KHR) == null ? blank(rowFill) : mk(r.deposit.KHR as number, { fill: rowFill, numFmt: "#,##0\"៛\"" }));
+    set(R, 8, pick(r.withdraw.USD) == null ? blank(rowFill) : mk(r.withdraw.USD as number, { fill: rowFill, numFmt: "#,##0.00" }));
+    set(R, 9, pick(r.withdraw.KHR) == null ? blank(rowFill) : mk(r.withdraw.KHR as number, { fill: rowFill, numFmt: "#,##0\"៛\"" }));
+    set(R, 10, pick(r.net.USD) == null ? blank(rowFill) : mk(r.net.USD as number, { fill: rowFill, numFmt: "#,##0.00" }));
+    set(R, 11, pick(r.net.KHR) == null ? blank(rowFill) : mk(r.net.KHR as number, { fill: rowFill, numFmt: "#,##0\"៛\"" }));
+    set(R, 12, blank(rowFill));
+    R++;
+  }
+
+  // ---- total row ----
+  const tr = t ? {
+    depUsd: totals.deposit?.USD ?? null, depKhr: totals.deposit?.KHR ?? null,
+    wdUsd: totals.withdraw?.USD ?? null, wdKhr: totals.withdraw?.KHR ?? null,
+    netUsd: totals.net?.USD ?? null, netKhr: totals.net?.KHR ?? null,
+  } : null;
+  set(R, 0, mk(totalLabel, { bold: true, fill: C.headBase, align: "right" }));
+  for (let c = 1; c < 6; c++) set(R, c, blank(C.headBase));
+  span(R, 0, R, 5);
+  set(R, 6, tr && tr.depUsd != null ? mk(tr.depUsd, { bold: true, fill: "A9D18E", numFmt: "#,##0.00" }) : blank("A9D18E"));
+  set(R, 7, tr && tr.depKhr != null ? mk(tr.depKhr, { bold: true, fill: "A9D18E", numFmt: "#,##0\"៛\"" }) : blank("A9D18E"));
+  set(R, 8, tr && tr.wdUsd != null ? mk(tr.wdUsd, { bold: true, fill: "F4B4B4", numFmt: "#,##0.00" }) : blank("F4B4B4"));
+  set(R, 9, tr && tr.wdKhr != null ? mk(tr.wdKhr, { bold: true, fill: "F4B4B4", numFmt: "#,##0\"៛\"" }) : blank("F4B4B4"));
+  set(R, 10, tr && tr.netUsd != null ? mk(tr.netUsd, { bold: true, fill: "BDD7EE", numFmt: "#,##0.00" }) : blank("BDD7EE"));
+  set(R, 11, tr && tr.netKhr != null ? mk(tr.netKhr, { bold: true, fill: "BDD7EE", numFmt: "#,##0\"៛\"" }) : blank("BDD7EE"));
+  set(R, 12, blank(C.headBase));
+  R += 1;
+
+  // spacing row
+  set(R, 0, blank(C.data));
+  R += 1;
+
+  // ---- verification section: three panels on one row ----
+  const ver = input.verification && (input.verification.usd.length > 0 || input.verification.khr.length > 0 || (input.verification.bank ?? []).length > 0) ? input.verification : null;
+  if (ver) {
+    set(R, 0, mk("លទ្ធផលផ្ទៀងផ្ទាត់", { bold: true, size: 12, color: C.text, align: "left"}));
+    for (let c = 1; c < 12; c++) set(R, c, blank("FFFFFF"));
+    set(R, 12, mk(ver.savedAt ? `បានរក្សាទុក ${new Date(ver.savedAt).toLocaleString("en-US")}` : "", { color: C.text, align: "right", size: 9 }));
+    span(R, 0, R, 11);
+    R += 1;
+
+    const panels = [
+      { label: "USD ($)", head: C.vUsdHead, panel: C.vUsdPanel, lbl: C.vUsdLabel, border: C.vUsdBorder, c0: 0, c1: 3, rows: ver.usd },
+      { label: "KHR (៛)", head: C.vKhrHead, panel: C.vKhrPanel, lbl: C.vKhrLabel, border: C.vKhrBorder, c0: 4, c1: 7, rows: ver.khr },
+      { label: "Bank Balance", head: C.vBankHead, panel: C.vBankPanel, lbl: C.vBankLabel, border: C.vBankBorder, c0: 8, c1: 12, rows: [...(ver.bank ?? []), ...(ver.settle ?? [])] },
+    ];
+    for (const pn of panels) {
+      set(R, pn.c0, mk(pn.label, { bold: true, fill: pn.head, color: "FFFFFF", align: "center" }));
+      for (let c = pn.c0 + 1; c <= pn.c1; c++) set(R, c, blank(pn.head, pn.border));
+      span(R, pn.c0, R, pn.c1);
+    }
+    R += 1;
+
+    const statusColor = (label: string): string | undefined => {
+      if (label.includes("ត្រឹមត្រូវ")) return C.green;
+      if (label.includes("មិនត្រូវគ្នា")) return C.red;
+      return C.pending;
+    };
+    const nRows = Math.max(panels[0].rows.length, panels[1].rows.length, panels[2].rows.length, 7);
+    for (let i = 0; i < nRows; i++) {
+      for (const pn of panels) {
+        const row = pn.rows[i] as SheetPanelRow | undefined;
+        const isFinal = row?.kind === "final";
+        const isResult = row?.kind === "result";
+        const isReport = row?.label === "លុយរបាយការណ៍";
+
+        for (let c = pn.c0; c < pn.c1; c++) set(R, c, blank(pn.panel, pn.border));
+        set(R, pn.c0, mk((row?.label ?? "") + (isResult && row?.statusLabel ? ` (${row.statusLabel})` : ""), {
+          bold: !!isFinal || !!isResult, fill: row ? pn.lbl : pn.panel, align: "left", borderColor: pn.border,
+        }));
+        const valueColor = isResult ? statusColor(row?.statusLabel ?? "") : C.text;
+        const valueFill = isFinal ? "A9D18E" : isReport ? "EAEDEF" : pn.c0 === 8 ? "FFFFFF" : pn.panel;
+        set(R, pn.c1, mk(row?.value || "", { bold: !!isFinal, fill: valueFill, color: valueColor, align: "right", borderColor: pn.border }));
+        span(R, pn.c0, R, pn.c1 - 1);
+      }
+      R++;
+    }
+  }
+
+  // ---- column widths: spec base, widened to the formatted text of the TABLE
+  // region only — title/metadata and verification cells are merged across
+  // columns and must never inflate their anchor column's width ----
+  const baseWidths = [6, 12, 20, 18, 12, 13, 14, 16, 14, 16, 14, 16, 18];
+  const khmerW = (str: string): number => { let w = 0; for (const ch of str) w += /[\u1780-\u17FF]/.test(ch) ? 1.35 : 1; return w; };
+  const contentMax: number[] = new Array(13).fill(0);
+  const scanF = (r: number, c: number): void => {
+    const cell = ws[XLSX.utils.encode_cell({ r, c })] as { v?: string | number } | undefined;
+    if (!cell || cell.v == null) return;
+    let len = khmerW(String(cell.v)) + 1.2;
+    if (typeof cell.v === "number") {
+      const intDigits = String(Math.round(Math.abs(cell.v))).length;
+      const decimals = c % 2 === 0 ? 3 : 0;
+      const seps = Math.floor(Math.max(0, intDigits - 1) / 3);
+      const marker = c % 2 === 1 ? 1.3 : 0;
+      len = intDigits + decimals + seps + marker + 1.2;
+    }
+    if (c === 0) len = Math.min(len, 5); // NO.
+    if (c === 2) len = Math.min(len, 26); // Name compacts, long names clip
+    if (len > contentMax[c]) contentMax[c] = len;
+  };
+  // headers + data + total only
+  for (let c = 0; c < 13; c++) { scanF(1, c); scanF(2, c); }
+  const dataRowsCount = input.rows.length;
+  for (let r = 3; r < 3 + dataRowsCount; r++) for (let c = 0; c < 13; c++) scanF(r, c);
+  for (let c = 0; c < 13; c++) scanF(3 + dataRowsCount, c); // total
+  ws["!cols"] = baseWidths.map((base, c) => ({ wch: Math.round(Math.max(base, Math.min(contentMax[c], 34))) }));
+  ws["!ref"] = XLSX.utils.encode_range({ s: { r: 0, c: 0 }, e: { r: R - 1, c: 12 } });
+
+  // ---- row heights ----
+  const heights = new Array(Math.max(R, 0)).fill(23) as number[];
+  heights[0] = 34; heights[1] = 28; heights[2] = 23;
+  for (let r = 0; r < R; r++) {
+    const first = ws[XLSX.utils.encode_cell({ r, c: 0 })] as { v?: string | number } | undefined;
+    const v = first?.v != null ? String(first.v) : "";
+    if (v.startsWith("Total")) heights[r] = 29;
+    else if (v.startsWith("លទ្ធផលផ្ទៀងផ្ទាត់")) heights[r] = 32;
+    else if (v.startsWith("USD ($)") || v.startsWith("KHR (៛)") || v.startsWith("Bank Balance")) heights[r] = 30;
+  }
+  ws["!rows"] = heights.map((hpt) => ({ hpt, customHeight: 1 }));
+
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws as never, `Daily ${input.report.team}`.slice(0, 31));
+  const out = XLSX.write(wb, { type: "array", bookType: "xlsx" });
+  return new Uint8Array(out as ArrayBuffer);
+}

@@ -74,15 +74,26 @@ interface SavedVerification {
   audits: { id: string; adminName: string | null; changed: string | null; createdAt: string }[];
 }
 
-export interface VerificationExportRow {
+export interface VerificationPanelExportRow {
   label: string;
-  usd: string;
-  khr: string;
+  value: string;
   kind: "value" | "input" | "final" | "result";
   statusLabel?: string;
 }
 
-export function Sb24VerificationSection(props: { report: LedgerResponse | null; onExpose?: (rows: VerificationExportRow[]) => void }) {
+/** Two-panel export snapshot mirroring the on-screen layout. */
+export interface VerificationExport {
+  usd: VerificationPanelExportRow[];
+  khr: VerificationPanelExportRow[];
+  /** Bank Balance section: ចំនួន USD/KHR, Extra Balance. */
+  bank: VerificationPanelExportRow[];
+  /** Settlement: ចាញ់ / ឈ្នះ selection (blank when unselected) + amounts. */
+  settle: VerificationPanelExportRow[];
+  /** Last saved timestamp of the verification record, when available. */
+  savedAt?: string | null;
+}
+
+export function Sb24VerificationSection(props: { report: LedgerResponse | null; onExpose?: (snap: VerificationExport) => void }) {
   const { report, onExpose } = props;
 
   const team = report?.team ?? "";
@@ -225,24 +236,47 @@ export function Sb24VerificationSection(props: { report: LedgerResponse | null; 
   const usdStatus = statusLabel(usd.status, !!report && report.state !== "EMPTY");
   const khrStatus = statusLabel(khr.status, !!report && report.state !== "EMPTY");
 
-  // Export/print snapshot: the 7 verification rows as they currently read.
-  const exportRows = useMemo<VerificationExportRow[]>(() => [
-    { label: "លុយម៉ាស៉ីនបើក", usd: openUsd ? fmtUsd(toUsd(openUsd)) : "", khr: openKhr ? fmtKhr(toKhr(openKhr)) : "", kind: "input" },
-    { label: "លុយម៉ាស៉ីនបិទ", usd: closeUsd ? fmtUsd(toUsd(closeUsd)) : "", khr: closeKhr ? fmtKhr(toKhr(closeKhr)) : "", kind: "input" },
-    { label: "លុយម៉ាស៉ីន ចំនេញខាត", usd: fmtUsd(usd.systemDiff), khr: fmtKhr(khr.systemDiff), kind: "value" },
-    { label: "លុប្រូម៉ូសិន / លុយទឹក", usd: adjUsd ? fmtUsd(toUsd(adjUsd)) : "", khr: adjKhr ? fmtKhr(toKhr(adjKhr)) : "", kind: "input" },
-    { label: "លុយរបាយការណ៍", usd: fmtUsd(report?.totals?.net.USD != null ? Math.round(report.totals.net.USD * 100) : null), khr: fmtKhr(report?.totals?.net.KHR != null ? Math.round(report.totals.net.KHR) : null), kind: "value" },
-    { label: "លុយម៉ាស៉ីន ចំនេញខាត សរុប", usd: fmtUsd(usd.calculated), khr: fmtKhr(khr.calculated), kind: "final" },
-    { label: "ផ្ទៀងផ្ទាត់", usd: signedUsd(usd.diff), khr: signedKhr(khr.diff), kind: "result", statusLabel: `${usdStatus.label} / ${khrStatus.label}` },
-    { label: "Bank Amount — USD", usd: bankUsd ? fmtUsd(toUsd(bankUsd)) : "", khr: "", kind: "input" },
-    { label: "Bank Amount — KHR", usd: "", khr: bankKhr ? fmtKhr(toKhr(bankKhr)) : "", kind: "input" },
-    { label: "Extra Balance", usd: "", khr: bankExtra ? fmtKhr(toKhr(bankExtra)) : "", kind: "input" },
-    { label: `ចាញ់/ឈ្នះ${settleType ? (settleType === "WIN" ? " (ឈ្នះ)" : settleType === "LOSE" ? " (ចាញ់)" : "") : ""}`, usd: settleUsdAmt ? signedUsd(toUsd(settleUsdAmt)) : "", khr: settleKhrAmt ? signedKhr(toKhr(settleKhrAmt)) : "", kind: "input" },
-  ], [openUsd, closeUsd, adjUsd, openKhr, closeKhr, adjKhr, usd, khr, report, usdStatus, khrStatus, bankUsd, bankKhr, bankExtra, settleType, settleUsdAmt, settleKhrAmt]);
+  // Export/print snapshot: the FULL verification panel pair as shown on screen.
+  const exportSnap = useMemo<VerificationExport>(() => {
+    const reportNetUsd = fmtUsd(report?.totals?.net.USD != null ? Math.round(report.totals.net.USD * 100) : null);
+    const reportNetKhr = fmtKhr(report?.totals?.net.KHR != null ? Math.round(report.totals.net.KHR) : null);
+    const settleTag = settleType === "WIN" ? "ឈ្នះ" : settleType === "LOSE" ? "ចាញ់" : "";
+    return {
+      usd: [
+        { label: "លុយម៉ាស៉ីនបើក", value: openUsd ? fmtUsd(toUsd(openUsd)) : "", kind: "input" },
+        { label: "លុយម៉ាស៉ីនបិទ", value: closeUsd ? fmtUsd(toUsd(closeUsd)) : "", kind: "input" },
+        { label: "លុយម៉ាស៉ីន ចំនេញខាត", value: fmtUsd(usd.systemDiff), kind: "value" },
+        { label: "លុប្រូម៉ូសិន / លុយទឹក", value: adjUsd ? fmtUsd(toUsd(adjUsd)) : "", kind: "input" },
+        { label: "លុយរបាយការណ៍", value: reportNetUsd, kind: "value" },
+        { label: "លុយម៉ាស៉ីន ចំនេញខាត សរុប", value: fmtUsd(usd.calculated), kind: "final" },
+        { label: "ផ្ទៀងផ្ទាត់", value: signedUsd(usd.diff), kind: "result", statusLabel: usdStatus.label },
+      ],
+      khr: [
+        { label: "លុយម៉ាស៉ីនបើក", value: openKhr ? fmtKhr(toKhr(openKhr)) : "", kind: "input" },
+        { label: "លុយម៉ាស៉ីនបិទ", value: closeKhr ? fmtKhr(toKhr(closeKhr)) : "", kind: "input" },
+        { label: "លុយម៉ាស៉ីន ចំនេញខាត", value: fmtKhr(khr.systemDiff), kind: "value" },
+        { label: "លុប្រូម៉ូសិន / លុយទឹក", value: adjKhr ? fmtKhr(toKhr(adjKhr)) : "", kind: "input" },
+        { label: "លុយរបាយការណ៍", value: reportNetKhr, kind: "value" },
+        { label: "លុយម៉ាស៉ីន ចំនេញខាត សរុប", value: fmtKhr(khr.calculated), kind: "final" },
+        { label: "ផ្ទៀងផ្ទាត់", value: signedKhr(khr.diff), kind: "result", statusLabel: khrStatus.label },
+      ],
+      bank: [
+        { label: "ចំនួន USD", value: bankUsd ? fmtUsd(toUsd(bankUsd)) : "", kind: "input" },
+        { label: "ចំនួន KHR", value: bankKhr ? fmtKhr(toKhr(bankKhr)) : "", kind: "input" },
+        { label: "Extra Balance", value: bankExtra ? fmtKhr(toKhr(bankExtra)) : "", kind: "input" },
+      ],
+      settle: [
+        { label: "ចាញ់ / ឈ្នះ", value: settleTag, kind: "input" },
+        { label: "ចំនួន USD", value: settleUsdAmt ? signedUsd(toUsd(settleUsdAmt)) : "", kind: "input" },
+        { label: "ចំនួន KHR", value: settleKhrAmt ? signedKhr(toKhr(settleKhrAmt)) : "", kind: "input" },
+      ],
+      savedAt: saved?.updatedAt ?? null,
+    };
+  }, [openUsd, closeUsd, adjUsd, openKhr, closeKhr, adjKhr, usd, khr, report, usdStatus, khrStatus, bankUsd, bankKhr, bankExtra, settleType, settleUsdAmt, settleKhrAmt, saved]);
 
   useEffect(() => {
-    onExpose?.(exportRows);
-  }, [exportRows, onExpose]);
+    onExpose?.(exportSnap);
+  }, [exportSnap, onExpose]);
 
   return (
     <div>
@@ -451,8 +485,8 @@ function VerificationPanel(props: { theme: "usd" | "khr"; unit: string; rows: Pa
                 </td>
               ) : row.type === "autoFinalDarkGreen" ? (
                 <td
-                  className="text-right px-3 py-[7px] tabular-nums font-bold"
-                  style={{ background: "#375623", color: "#FFFFFF", borderTop: `1px solid ${t.rowLine}`, borderRight: `1px solid ${t.rowLine}`, borderBottom: `1px solid ${t.rowLine}`, borderRadius: "0 6px 6px 0" }}
+                  className="text-right px-3 py-[7px] tabular-nums font-bold text-[#17212B]"
+                  style={{ background: "#A9D08E", borderTop: `1px solid ${t.rowLine}`, borderRight: `1px solid ${t.rowLine}`, borderBottom: `1px solid ${t.rowLine}`, borderRadius: "0 6px 6px 0" }}
                 >
                   {row.value || "—"}
                 </td>
