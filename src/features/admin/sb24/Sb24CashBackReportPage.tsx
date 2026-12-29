@@ -14,7 +14,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
   Coins, RefreshCw, Search, KeyRound, CheckCircle2, XCircle, LogOut,
-  AlertTriangle, Download, CalendarClock, ArrowRight, User, History, Eye, EyeOff,
+  AlertTriangle, Download, CalendarClock, User, History, Eye, EyeOff,
 } from "lucide-react";
 import { AgentSessionInfo, formatDateTime, providerToday, shiftDate } from "./shared";
 
@@ -375,21 +375,6 @@ export function Sb24CashBackReportPage() {
               </Button>
             </>
           )}
-
-          {/* Step badges — always on the title row, right side */}
-          {step === 1 ? (
-            <>
-              <StepBadge n={1} label="Login" active done={false} />
-              <ArrowRight className="w-4 h-4 text-[#C4CBD8]" />
-              <StepBadge n={2} label="Cash Back Report" active={false} done={false} />
-            </>
-          ) : (
-            <>
-              <StepBadge n={1} label="Login" active={false} done />
-              <ArrowRight className="w-4 h-4 text-[#C4CBD8]" />
-              <StepBadge n={2} label="Cash Back Report" active done={false} />
-            </>
-          )}
         </div>
       </div>
 
@@ -503,28 +488,7 @@ export function Sb24CashBackReportPage() {
 
 // ---------------------------------------------------------------- StepBadge + LoginCard (Daily Reports style)
 
-function StepBadge(props: { n: number; label: string; active: boolean; done: boolean }) {
-  return (
-    <div
-      className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[12px] font-semibold border ${
-        props.active
-          ? "bg-[#1D4ED8]/10 text-[#1D4ED8] border-[#BFDBFE]"
-          : props.done
-            ? "bg-[#ECFDF5] text-[#047857] border-[#A7F3D0]"
-            : "bg-[#F4F5F7] text-[#9CA3AF] border-[#E2E8F0]"
-      }`}
-    >
-      <span
-        className={`w-[18px] h-[18px] rounded-full flex items-center justify-center text-[10px] ${
-          props.active ? "bg-[#1D4ED8] text-white" : props.done ? "bg-[#10B981] text-white" : "bg-[#C4CBD8] text-white"
-        }`}
-      >
-        {props.done ? "✓" : props.n}
-      </span>
-      {props.label}
-    </div>
-  );
-}
+// ---------------------------------------------------------------- LoginCard (Daily Reports style)
 
 function LoginCard(props: {
   teams: { team: string }[];
