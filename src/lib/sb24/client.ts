@@ -914,25 +914,37 @@ export async function fetchAccountDetailReport(
   const headers = { cookie: state.cookieHeader };
 
   // Currency catalogs (own scopes) — first currency is the account default.
+  // The provider portal ALWAYS has own currencies for an authenticated
+  // agent; an empty/unavailable catalog against a fresh cookie means the BFF
+  // session was not fully initialized. Querying accountWinLoseDetail without
+  // the provider's currencyId filter then returns EMPTY rows silently — so
+  // retry the catalog once, and if it still fails, surface the problem
+  // instead of showing a misleading "no accounts" report.
   let currencyName: string | null = null;
   let currencyId: number | undefined;
-  try {
-    const curRes = await portalRequest(`${origin}/bff/api/currency/getOwnCurrencies`, {
-      method: "GET",
-      headers,
-      timeoutMs: cfg.timeoutMs,
-    });
-    const cur = (await curRes.json()) as { data?: { id: number; name: string }[] } | null;
-    const list = cur?.data;
-    if (Array.isArray(list) && list.length > 0) {
-      currencyName = list[0].name || null;
-      currencyId = list[0].id;
+  for (let attempt = 0; attempt < 2 && currencyId === undefined; attempt++) {
+    if (attempt > 0) await new Promise((r) => setTimeout(r, 400));
+    try {
+      const curRes = await portalRequest(`${origin}/bff/api/currency/getOwnCurrencies`, {
+        method: "GET",
+        headers,
+        timeoutMs: cfg.timeoutMs,
+      });
+      const cur = (await curRes.json()) as { data?: { id: number; name: string }[] } | null;
+      const list = cur?.data;
+      if (Array.isArray(list) && list.length > 0) {
+        currencyName = list[0].name || null;
+        currencyId = list[0].id;
+      }
+    } catch {
+      // retried below; surface if unresolved
     }
-  } catch {
-    // catalogs unavailable: proceed without currency filter, no fabricated defaults
   }
-
-  // Paginated per-account win/lose report for the queried range.
+  if (currencyId === undefined) {
+    throw new SB24AuthError(
+      "Provider currency catalog unavailable (session not initialized) — sign out and sign in again, then re-run the report"
+    );
+  }
   const rows: { id?: string; values: Record<string, string | number | null> }[] = [];
   let totals: Record<string, number | null> = {};
   let start = 0;
