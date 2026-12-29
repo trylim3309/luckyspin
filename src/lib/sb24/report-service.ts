@@ -158,6 +158,8 @@ export async function getAccountDetailReport(
     data: { lastUsedAt: new Date() },
   });
 
+  report.team = session.team;
+
   if (cfg) {
     await logConnection({
       configId: cfg.id,

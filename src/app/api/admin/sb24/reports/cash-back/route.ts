@@ -44,7 +44,43 @@ export async function GET(req: NextRequest) {
       adminId: session.id,
       adminName: session.name,
     });
-    return NextResponse.json(result);
+
+    // Map to the flat shape the Cash Back page consumes — provider values
+    // carried by their documented names, numbers only coerced when they are
+    // actually numeric strings from the provider.
+    const rep = result.report;
+    const numOr = (v: unknown): number | null =>
+      (typeof v === "number" && Number.isFinite(v) ? v
+        : typeof v === "string" && v.trim() !== "" && Number.isFinite(Number(v)) ? Number(v)
+        : null);
+    const rows = (rep?.rows ?? []).map((r, i) => {
+      const v = r.values;
+      return {
+        downUserId: r.id != null ? Number(r.id) : (numOr(v.downUserId) ?? i),
+        username: typeof v.username === "string" ? v.username : (r.id != null ? `#${r.id}` : "unknown"),
+        role: typeof v.role === "string" ? v.role : "",
+        // Provider accountInfo is the operator-set display name (may be null).
+        name: typeof v.accountInfo === "string" && v.accountInfo.trim() !== "" ? v.accountInfo.trim() : (typeof v.name === "string" ? v.name : null),
+        currency: rep?.currency ?? null,
+        betAmount: numOr(v.betAmount),
+        validAmount: numOr(v.validAmount),
+        amountWin: numOr(v.amountWin),
+        commission: numOr(v.commission),
+      };
+    });
+
+    return NextResponse.json({
+      state: result.state,
+      discrepancy: result.discrepancy,
+      fetchedAt: result.fetchedAt,
+      team: rep?.team || "",
+      agentUsername: rep?.agentUsername || "",
+      rangeUsed: range,
+      currency: rep?.currency ?? null,
+      rows,
+      complete: rep?.complete ?? false,
+      providerTotals: rep?.totals ?? null,
+    });
   } catch (error: unknown) {
     if (error instanceof ExternalVerificationRequiredError) {
       return NextResponse.json(

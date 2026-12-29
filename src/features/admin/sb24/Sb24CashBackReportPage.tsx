@@ -191,17 +191,17 @@ export function Sb24CashBackReportPage() {
   // ---------------------------------------------------------------- derived
 
   const filtered = useMemo(() => {
-    if (!report) return [];
-    if (!search.trim()) return report.rows;
+    const rows = Array.isArray(report?.rows) ? report!.rows : [];
+    if (!search.trim()) return rows;
     const q = search.trim().toLowerCase();
-    return report.rows.filter(
+    return rows.filter(
       (r) => r.username.toLowerCase().includes(q) || (r.name || "").toLowerCase().includes(q)
     );
   }, [report, search]);
 
   const totals = useMemo(() => {
     const sum = (sel: (r: AccountDetailRow) => number | null) =>
-      filtered.reduce((acc, r) => acc + (typeof sel(r) === "number" ? (sel(r) as number) : 0), 0);
+      (Array.isArray(filtered) ? filtered : []).reduce((acc, r) => acc + (typeof sel(r) === "number" ? (sel(r) as number) : 0), 0);
     return {
       betAmount: sum((r) => r.betAmount),
       validAmount: sum((r) => r.validAmount),
