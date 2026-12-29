@@ -126,3 +126,20 @@ export function shiftDate(dateStr: string, days: number): string {
     .toISOString()
     .slice(0, 10);
 }
+
+/**
+ * LAST WEEK as provider business days (Asia/Phnom_Penh, UTC+7), Monday 00:00
+ * → Sunday 23:59 — the same Monday-anchored week convention used across the
+ * admin area (customers/dashboard week stats). Returns provider date strings
+ * (yyyy-mm-dd): start = previous Monday, end = the Sunday before this Monday.
+ */
+export function lastProviderWeek(): { start: string; end: string } {
+  const cd = new Date(Date.now() + 7 * 60 * 60 * 1000); // provider business day now
+  const daysSinceMonday = (cd.getUTCDay() + 6) % 7; // Mon..Sun → 0..6
+  const base = Date.UTC(cd.getUTCFullYear(), cd.getUTCMonth(), cd.getUTCDate());
+  const prevMonday = base - (daysSinceMonday + 7) * 86_400_000;
+  return {
+    start: new Date(prevMonday).toISOString().slice(0, 10),
+    end: new Date(prevMonday + 6 * 86_400_000).toISOString().slice(0, 10),
+  };
+}

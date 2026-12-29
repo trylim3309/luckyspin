@@ -16,7 +16,7 @@ import {
   Coins, RefreshCw, Search, KeyRound, CheckCircle2, XCircle, LogOut,
   AlertTriangle, CalendarClock, User, History, Eye, EyeOff, FileSpreadsheet,
 } from "lucide-react";
-import { AgentSessionInfo, formatDateTime, providerToday, shiftDate } from "./shared";
+import { AgentSessionInfo, formatDateTime, lastProviderWeek, providerToday, shiftDate } from "./shared";
 import { buildCashBackWorkbook } from "@/lib/sb24/sheet-builder";
 import { cashBackFor } from "@/lib/sb24/cashback";
 
@@ -102,8 +102,9 @@ export function Sb24CashBackReportPage() {
   const [formError, setFormError] = useState("");
 
   const TODAY = providerToday();
-  const [startDate, setStartDate] = useState(shiftDate(TODAY, -6));
-  const [endDate, setEndDate] = useState(TODAY);
+  const lastWeek0 = lastProviderWeek(); // default period = last week (Mon→Sun)
+  const [startDate, setStartDate] = useState(lastWeek0.start);
+  const [endDate, setEndDate] = useState(lastWeek0.end);
 
   // step-2 filters + sort
   const [search, setSearch] = useState("");
@@ -267,11 +268,17 @@ export function Sb24CashBackReportPage() {
     setStartDate(shiftDate(TODAY, daysAgo));
     setEndDate(shiftDate(TODAY, daysAgo));
   };
-  const lastWeek = () => { setStartDate(shiftDate(TODAY, -6)); setEndDate(TODAY); };
+  // "Last Week" quick range: previous Monday→Sunday in provider business
+  // days (shared lastProviderWeek()) — identical to the other SB24 views.
+  const lastWeek = () => {
+    const w = lastProviderWeek();
+    setStartDate(w.start);
+    setEndDate(w.end);
+  };
   const isQuickRange = (a: number, b: number): boolean =>
     startDate === shiftDate(TODAY, a) && endDate === shiftDate(TODAY, b);
   const isLastWeek = (): boolean =>
-    startDate === shiftDate(TODAY, -6) && endDate === TODAY;
+    (() => { const w = lastProviderWeek(); return startDate === w.start && endDate === w.end; })();
 
   const resetFilters = () => {
     setSearch("");
@@ -454,7 +461,7 @@ export function Sb24CashBackReportPage() {
                 Yesterday
               </button>
               <button onClick={() => lastWeek()} className={`px-2.5 py-1.5 rounded-md text-[11.5px] font-semibold ${isLastWeek() ? "bg-[#1D4ED8]/10 text-[#1D4ED8]" : "text-[#6B7280] hover:bg-[#F4F5F7]"}`}>
-                Last 7 Days
+                Last Week
               </button>
               <Button size="sm" onClick={() => void fetchReport(currentRange())} disabled={reportLoading} className="bg-gradient-to-r from-[#1D4ED8] to-[#8B5CF6] text-white hover:opacity-90 ml-1">
                 {reportLoading ? "Loading…" : "Get Report"}
