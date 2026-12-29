@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import { AgentSessionInfo, formatDateTime, providerToday, shiftDate } from "./shared";
 import { buildCashBackWorkbook } from "@/lib/sb24/sheet-builder";
+import { cashBackFor } from "@/lib/sb24/cashback";
 
 // ---------------------------------------------------------------- table chrome
 
@@ -108,7 +109,8 @@ export function Sb24CashBackReportPage() {
   const [search, setSearch] = useState("");
   const [sortCol, setSortCol] = useState<SortCol | null>(null);
   const [sortAsc, setSortAsc] = useState(true);
-  // Cash-back percentage (default 5%, editable; = win/lose amount × pct/100)
+  // Cash-back percentage (default 5%, editable). The Cash Back column shows
+  // the TIER value of the computed amount: raw = win/lose × pct/100.
   const [pct, setPct] = useState("5");
 
   // report
@@ -279,12 +281,14 @@ export function Sb24CashBackReportPage() {
 
   // ---------------------------------------------------------------- derived view
 
+  // raw = win/lose × pct/100, then the tier ladder (cashback.ts) on the
+  // computed amount decides the Cash Back shown.
   const pctNum = (() => {
     const p = Number(pct);
     return Number.isFinite(p) && p > 0 && p <= 100 ? p : 5;
   })();
   const cashBackOf = (r: AccountDetailRow): number | null =>
-    r.winLoseAmount == null ? null : (r.winLoseAmount * pctNum) / 100;
+    r.winLoseAmount == null ? null : cashBackFor((r.winLoseAmount * pctNum) / 100);
 
   const rowsAll = Array.isArray(report?.rows) ? report!.rows : [];
   const hasFilters = !!search.trim();
@@ -455,7 +459,8 @@ export function Sb24CashBackReportPage() {
                 <Search className="w-4 h-4 text-[#A0A0B2] absolute left-2.5 top-1/2 -translate-y-1/2" />
                 <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search account or name…" className="pl-8 text-[13px] bg-white" />
               </div>
-              {/* Cash-back percentage: default 5% — editable, recomputes live */}
+              {/* Cash-back percentage: default 5% — the tier ladder is applied
+                  to the computed amount (raw = win/lose × pct/100). */}
               <div className="flex items-center gap-1.5 flex-shrink-0">
                 <Label className="text-[11px] font-bold text-[#9CA3AF] uppercase tracking-wider whitespace-nowrap">Cash Back %</Label>
                 <div className="relative w-24">
@@ -696,7 +701,7 @@ function AccountDetailTable(props: {
           </thead>
           <tbody>
             {p.rows.map((r, i) => {
-              const cb = r.winLoseAmount == null ? null : (r.winLoseAmount * p.pct) / 100;
+              const cb = r.winLoseAmount == null ? null : cashBackFor((r.winLoseAmount * p.pct) / 100);
               return (
                 <tr key={`${r.downUserId}-${r.username}-${i}`} className="hover:bg-[#F2F7EC]">
                   <td className="text-center text-[#6B7280]" style={{ border: `1px solid ${GRID}`, padding: "3px 6px" }}>{i + 1}</td>

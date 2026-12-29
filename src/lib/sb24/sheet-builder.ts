@@ -304,7 +304,8 @@ export async function buildDailyWorkbook(input: SheetInput): Promise<Uint8Array>
 // Cash Back (account detail) workbook — same table chrome as the daily one:
 // title row, single-level colored header, zebra rows, colored total, then the
 // provider's own range summary (exactly as sent). Columns: NO., Account,
-// Name, Win/Lose Amount, Cash Back (= win/lose × the active percentage).
+// Name, Win/Lose Amount, Cash Back (fixed tier amount by win/lose range —
+// cashback.ts).
 // Values are numeric Excel cells with per-currency number formats.
 // ---------------------------------------------------------------------------
 
@@ -320,10 +321,11 @@ export interface CashBackSheetInput {
     name: string | null;
     /** Provider per-row win/lose (wl) — the cash-back base. */
     wl: number | null;
-    /** win/lose × pct/100 (precomputed; exported as the computed value). */
+    /** Tier value of the computed cash-back amount (cashback.ts). */
     cashBack: number | null;
   }[];
   rangeLabel: string;
+  /** Active percentage — shown in the header; tier values come precomputed. */
   pct: number;
   totals: { winLoseAmount: number | null; cashBack: number | null } | null;
   hasFilters?: boolean;
