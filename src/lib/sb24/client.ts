@@ -1044,6 +1044,28 @@ export async function fetchAccountDetailReport(
     `summary=${JSON.stringify(totals)}`
   );
 
+  // TEMP DIAGNOSTIC (2026-12-29): reconcile vs the SB24 portal — day slices
+  // and userId variants, all through this same (working) request context.
+  for (const d of ["21", "22", "23", "24", "25", "26", "27", "28"]) {
+    const q = new URLSearchParams({ draw: "1", start: "0", length: "500", start_date: `2026-12-${d}`, end_date: `2026-12-${d}`, currencyId: String(currencyId) });
+    try {
+      const r = await portalRequest(`${origin}/bff/api/report/accountWinLoseDetailHistory?${q}`, { method: "GET", headers, timeoutMs: cfg.timeoutMs });
+      const b = await r.json().catch(() => null) as any;
+      console.error(`[SB24 CB DIAG day] 12-${d}: http=${r.status} rows=${b?.recordsTotal} winLose=${b?.summary?.winLose}`);
+    } catch (e) {
+      console.error(`[SB24 CB DIAG day] 12-${d}: failed ${(e as Error).message.slice(0, 80)}`);
+    }
+  }
+  try {
+    const userId = (() => { try { return (JSON.parse(session.providerState!) as any)?.user?.id; } catch { return undefined; } })();
+    if (userId != null) {
+      const q = new URLSearchParams({ draw: "1", start: "0", length: "500", start_date: rangeStart, end_date: rangeEnd, currencyId: String(currencyId), userId: String(userId) });
+      const r = await portalRequest(`${origin}/bff/api/report/accountWinLoseDetailHistory?${q}`, { method: "GET", headers, timeoutMs: cfg.timeoutMs });
+      const b = await r.json().catch(() => null) as any;
+      console.error(`[SB24 CB DIAG userId] userId=${userId}: http=${r.status} rows=${b?.recordsTotal} winLose=${b?.summary?.winLose}`);
+    }
+  } catch { /* diag only */ }
+
   return {
     team: "",
     agentUsername: session.agentUsername,
