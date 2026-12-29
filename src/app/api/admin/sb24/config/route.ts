@@ -28,7 +28,12 @@ function lookupAdmin(id: string) {
 
 /** GET: every existing team + its configuration (passwords never returned). */
 export async function GET(req: NextRequest) {
-  const guard = await requireSb24Admin(req, { lookupAdmin });
+  // Read access for ALL SB24 menus — the Daily Reports and Cash Back pages
+  // load their team list from this endpoint too (only PUT is restricted).
+  const guard = await requireSb24Admin(req, {
+    lookupAdmin,
+    anyPermission: ["sb24_api_configurations", "sb24_daily_reports", "sb24_cash_back"],
+  });
   if (guard.error) return guard.error;
   const { session } = guard;
 
@@ -49,7 +54,7 @@ const URL_FIELDS = ["serverUrl", "apiBaseUrl", "authEndpoint", "reportEndpoint"]
 
 /** PUT: create/update a team's SB24 configuration. */
 export async function PUT(req: NextRequest) {
-  const guard = await requireSb24Admin(req, { lookupAdmin });
+  const guard = await requireSb24Admin(req, { lookupAdmin, permission: "sb24_api_configurations" });
   if (guard.error) return guard.error;
   const { session } = guard;
 
@@ -66,7 +71,7 @@ export async function PUT(req: NextRequest) {
     // Editing credentials requires more than read access: writers must be
     // SUPER_ADMIN or hold the sb24 permission explicitly (read-only viewers
     // without it never reach this route; keep the explicit check anyway).
-    if (session.role !== "SUPER_ADMIN" && !session.permissions.includes("sb24")) {
+    if (session.role !== "SUPER_ADMIN" && !session.permissions.includes("sb24") && !session.permissions.includes("sb24_api_configurations")) {
       return NextResponse.json({ error: "You do not have permission to edit SB24 configurations" }, { status: 403 });
     }
 

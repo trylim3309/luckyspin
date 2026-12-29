@@ -23,7 +23,7 @@ const numOrNull = (v: unknown): number | null => {
 };
 
 export async function GET(req: NextRequest) {
-  const guard = await requireSb24Admin(req, { lookupAdmin });
+  const guard = await requireSb24Admin(req, { lookupAdmin, anyPermission: ["sb24_api_configurations", "sb24_daily_reports", "sb24_cash_back"] });
   if (guard.error) return guard.error;
   const { session } = guard;
 
@@ -50,7 +50,7 @@ export async function GET(req: NextRequest) {
 }
 
 export async function PUT(req: NextRequest) {
-  const guard = await requireSb24Admin(req, { lookupAdmin });
+  const guard = await requireSb24Admin(req, { lookupAdmin, anyPermission: ["sb24_api_configurations", "sb24_daily_reports", "sb24_cash_back"] });
   if (guard.error) return guard.error;
   const { session } = guard;
 

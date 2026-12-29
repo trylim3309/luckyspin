@@ -13,8 +13,15 @@ export interface AdminSession {
   teams: string[];
 }
 
-/** Permission key that grants access to the SB24 pages/APIs. */
+/** Permission key that grants access to all SB24 pages/APIs. */
 export const SB24_PERMISSION = "sb24";
+
+/** Per-menu SB24 permission keys (assignable in the Roles page). */
+export const SB24_PERMISSION_KEYS = {
+  apiConfigurations: "sb24_api_configurations",
+  dailyReports: "sb24_daily_reports",
+  cashBack: "sb24_cash_back",
+} as const;
 
 export function getAdminSession(req: NextRequest): AdminSession | null {
   const cookie = req.cookies.get("admin_session");
@@ -38,15 +45,26 @@ export function getAdminSession(req: NextRequest): AdminSession | null {
 
 /**
  * Authorize an API request for SB24 use. SUPER_ADMIN, a cookie without
- * permissions (legacy full access), or a live "sb24" permission pass.
+ * permissions (legacy full access), a live "sb24" permission pass (all pages),
+ * or one of the per-menu keys (opts.permission / opts.anyPermission).
  * DB row values stay authoritative for permission/role edits made after the
  * cookie was minted (the /api/admin/me pattern), so we re-check lazily
  * through the passed lookup.
  */
 export async function requireSb24Admin(
   req: NextRequest,
-  opts: { lookupAdmin?: (id: string) => Promise<{ role: string; permissions: string[]; teams?: string[]; isActive?: boolean } | null> }
+  opts: {
+    lookupAdmin?: (id: string) => Promise<{ role: string; permissions: string[]; teams?: string[]; isActive?: boolean } | null>;
+    /** Specific per-menu key required (the parent "sb24" key also grants it). */
+    permission?: string;
+    /** Any one of these keys grants access. */
+    anyPermission?: string[];
+  } = {}
 ): Promise<{ session: AdminSession; error?: never } | { session?: never; error: NextResponse }> {
+  const requiredKeys = [opts.permission, ...(opts.anyPermission ?? [])].filter(Boolean) as string[];
+  let keys = requiredKeys;
+  if (!keys.includes(SB24_PERMISSION)) keys = [SB24_PERMISSION, ...keys];
+
   const session = getAdminSession(req);
   if (!session) {
     return { error: NextResponse.json({ error: "Unauthorized" }, { status: 401 }) };
@@ -76,7 +94,7 @@ export async function requireSb24Admin(
   const permitted =
     session.role === "SUPER_ADMIN" ||
     session.permissions.length === 0 ||
-    session.permissions.includes(SB24_PERMISSION);
+    keys.some((p) => session.permissions.includes(p));
   if (!permitted) {
     return { error: NextResponse.json({ error: "Forbidden" }, { status: 403 }) };
   }

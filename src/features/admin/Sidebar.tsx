@@ -65,6 +65,9 @@ const permissionMap: Record<string, string[]> = {
   games: ["/admin/games"],
   report_checker: ["/admin/report-checker"],
   sb24: ["/admin/sb24"],
+  sb24_api_configurations: ["/admin/sb24/api-configurations"],
+  sb24_daily_reports: ["/admin/sb24/daily-reports"],
+  sb24_cash_back: ["/admin/sb24/cash-back"],
 };
 
 export function AdminSidebar({ collapsed, hidden, onCollapsedChange, onHiddenChange, adminLogoUrl, permissions, role }: AdminSidebarProps) {

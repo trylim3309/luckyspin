@@ -19,7 +19,7 @@ function lookupAdmin(id: string) {
 }
 
 export async function GET(req: NextRequest) {
-  const guard = await requireSb24Admin(req, { lookupAdmin });
+  const guard = await requireSb24Admin(req, { lookupAdmin, permission: "sb24_daily_reports" });
   if (guard.error) return guard.error;
   const { session } = guard;
 

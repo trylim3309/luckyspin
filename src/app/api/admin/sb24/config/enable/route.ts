@@ -15,7 +15,7 @@ function lookupAdmin(id: string) {
 }
 
 export async function POST(req: NextRequest) {
-  const guard = await requireSb24Admin(req, { lookupAdmin });
+  const guard = await requireSb24Admin(req, { lookupAdmin, permission: "sb24_api_configurations" });
   if (guard.error) return guard.error;
   const { session } = guard;
 

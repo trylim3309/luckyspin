@@ -4,6 +4,8 @@ import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
+  CalendarClock,
+  Coins,
   Shield,
   ShieldCheck,
   Gift,
@@ -62,6 +64,9 @@ const PERMISSION_ICONS: Record<string, React.ComponentType<{ className?: string 
   settings: Atom,
   customers: Users,
   sb24: Network,
+  sb24_api_configurations: Network,
+  sb24_daily_reports: CalendarClock,
+  sb24_cash_back: Coins,
 };
 
 const PERMISSIONS = [
@@ -75,7 +80,10 @@ const PERMISSIONS = [
   { key: "team", label: "Team Management", description: "View team stats and leaderboard" },
   { key: "settings", label: "Settings", description: "Configure system settings" },
   { key: "customers", label: "Customers", description: "Manage customer CRM" },
-  { key: "sb24", label: "SB24", description: "Manage SB24 API connections and daily reports" },
+  { key: "sb24", label: "SB24 (all pages)", description: "Full SB24 access — API Configurations, Daily Reports and Cash Back" },
+  { key: "sb24_api_configurations", label: "SB24 — API Configurations", description: "Manage SB24 API connections per team" },
+  { key: "sb24_daily_reports", label: "SB24 — Daily Reports", description: "View the SB24 daily ledger and verification" },
+  { key: "sb24_cash_back", label: "SB24 — Cash Back Report", description: "View the cash back (account detail) report" },
 ];
 
 export default function RolesPage() {
