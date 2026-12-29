@@ -891,10 +891,11 @@ export async function fetchDownlineNames(
   return out;
 }
 
-export async function fetchDailyReport(
+export async function fetchAccountDetailReport(
   cfg: { serverUrl: string; reportEndpoint?: string | null; timeoutMs: number },
   session: { providerState: string | null; agentUsername: string },
-  reportDate: string
+  rangeStart: string,
+  rangeEnd: string
 ): Promise<NormalizedDailyReport> {
   if (!session.providerState) {
     throw new SB24SessionExpiredError();
@@ -931,7 +932,7 @@ export async function fetchDailyReport(
     // catalogs unavailable: proceed without currency filter, no fabricated defaults
   }
 
-  // Paginated report for the business day.
+  // Paginated per-account win/lose report for the queried range.
   const rows: { id?: string; values: Record<string, string | number | null> }[] = [];
   let totals: Record<string, number | null> = {};
   let start = 0;
@@ -944,8 +945,8 @@ export async function fetchDailyReport(
       draw: "1",
       start: String(start),
       length: String(REPORT_PAGE_SIZE),
-      start_date: reportDate,
-      end_date: reportDate,
+      start_date: rangeStart,
+      end_date: rangeEnd,
     });
     if (currencyId !== undefined) q.set("currencyId", String(currencyId));
 
@@ -1002,16 +1003,22 @@ export async function fetchDailyReport(
     }
   }
 
-  // Trim the summary to fields that are actually represented in rows when it
-  // is possible; unknown summary keys still pass through untouched.
   return {
     team: "",
     agentUsername: session.agentUsername,
-    reportDate,
+    reportDate: rangeStart,
     currency: currencyName || (rows[0]?.values?.currencyId != null ? `#${rows[0].values.currencyId}` : null),
     rows,
     totals,
     complete,
     retrievedAt: new Date(),
   };
+}
+
+export async function fetchDailyReport(
+  cfg: { serverUrl: string; reportEndpoint?: string | null; timeoutMs: number },
+  session: { providerState: string | null; agentUsername: string },
+  reportDate: string
+): Promise<NormalizedDailyReport> {
+  return fetchAccountDetailReport(cfg, session, reportDate, reportDate);
 }

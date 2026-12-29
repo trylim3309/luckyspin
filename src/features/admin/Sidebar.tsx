@@ -25,6 +25,7 @@ import {
   ClipboardCheck,
   Network,
   CalendarClock,
+  Coins,
 } from "lucide-react";
 import { useLanguage } from "@/i18n/LanguageProvider";
 
@@ -100,6 +101,7 @@ export function AdminSidebar({ collapsed, hidden, onCollapsedChange, onHiddenCha
     { href: "/admin/report-checker", label: t("common.reportChecker"), icon: ClipboardCheck },
     { href: "/admin/sb24/api-configurations", label: t("common.sb24ApiConfigurations"), icon: Network },
     { href: "/admin/sb24/daily-reports", label: t("common.sb24DailyReports"), icon: CalendarClock },
+    { href: "/admin/sb24/cash-back", label: t("common.sb24CashBackReport"), icon: Coins },
   ];
 
   const spinManagementItems = navItems.filter(item =>
@@ -121,8 +123,9 @@ export function AdminSidebar({ collapsed, hidden, onCollapsedChange, onHiddenCha
     .filter(item => CUSTOMER_ORDER.includes(item.href))
     .sort((a, b) => CUSTOMER_ORDER.indexOf(a.href) - CUSTOMER_ORDER.indexOf(b.href));
 
-  // SB24 section: partner API configurations + external daily reports.
-  const SB24_ORDER = ["/admin/sb24/api-configurations", "/admin/sb24/daily-reports"];
+  // SB24 section: partner API configurations, external daily reports, and the
+  // cash back (account detail) report.
+  const SB24_ORDER = ["/admin/sb24/api-configurations", "/admin/sb24/daily-reports", "/admin/sb24/cash-back"];
   const sb24Items = navItems
     .filter(item => SB24_ORDER.includes(item.href))
     .sort((a, b) => SB24_ORDER.indexOf(a.href) - SB24_ORDER.indexOf(b.href));

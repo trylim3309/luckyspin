@@ -58,6 +58,121 @@ export function validateReportDate(raw: string | null): string {
   return raw;
 }
 
+const RANGE_MAX_DAYS = 92;
+
+/**
+ * Validate a [start, end] business-day range for range reports (Cash Back /
+ * account detail). Defaults to the trailing 7 days ending on the provider's
+ * business day today; future days and ranges beyond 92 days are rejected.
+ */
+export function validateReportRange(
+  rawStart: string | null,
+  rawEnd: string | null
+): { start: string; end: string } {
+  const providerToday = new Date(Date.now() + 7 * 60 * 60 * 1000).toISOString().slice(0, 10);
+  let end = rawEnd == null || rawEnd.trim() === "" ? providerToday : validateReportDate(rawEnd);
+  let start = rawStart == null || rawStart.trim() === ""
+    ? new Date(new Date(providerToday + "T00:00:00Z").getTime() - 6 * 86_400_000).toISOString().slice(0, 10)
+    : validateReportDate(rawStart);
+  if (start > end) throw new AgentSessionError("Report start must not be after end", "INVALID_DATE");
+  if (new Date(end + "T00:00:00Z").getTime() - new Date(start + "T00:00:00Z").getTime() > (RANGE_MAX_DAYS - 1) * 86_400_000) {
+    throw new AgentSessionError(`Report range is limited to ${RANGE_MAX_DAYS} days`, "INVALID_DATE");
+  }
+  return { start, end };
+}
+
+/**
+ * Cash Back Report: per-downline ACCOUNT win/lose detail over a date RANGE
+ * (the provider's accountWinLoseDetail endpoint). Same isolated-session
+ * guarantees as getDailyReport; same honest classification of the result.
+ */
+export async function getAccountDetailReport(
+  adminUserId: string,
+  range: { start: string; end: string },
+  actorInfo?: { adminId: string; adminName: string }
+): Promise<DailyReportResult> {
+  const session = await getActiveSession(adminUserId);
+
+  const cfg = await prisma.sB24Config.findUnique({ where: { team: session.team as never } });
+  if (!cfg || !cfg.serverUrl) {
+    throw new AgentSessionError("This team has no SB24 API configuration", "MISSING_CONFIG");
+  }
+
+  const client = await import("@/lib/sb24/client");
+
+  const sessionRow = await prisma.sB24AgentSession.findUnique({
+    where: { id: session.id },
+    select: { providerState: true },
+  });
+  const providerState = sessionRow?.providerState
+    ? decryptSecret(sessionRow.providerState)
+    : null;
+
+  let report: NormalizedDailyReport;
+  try {
+    report = await client.fetchAccountDetailReport(
+      { serverUrl: cfg.serverUrl, reportEndpoint: cfg.reportEndpoint, timeoutMs: cfg.timeoutMs },
+      { providerState, agentUsername: session.agentUsername },
+      range.start,
+      range.end
+    );
+  } catch (e: unknown) {
+    if (e instanceof Error && e.name === "SB24SessionExpiredError") {
+      await prisma.sB24AgentSession.update({
+        where: { id: session.id },
+        data: { status: "EXPIRED", revokedAt: new Date(), revokedReason: "EXPIRED", providerState: null },
+      });
+      if (cfg) {
+        await logConnection({
+          configId: cfg.id,
+          team: session.team,
+          adminId: actorInfo?.adminId,
+          adminName: actorInfo?.adminName,
+          action: "REPORT",
+          status: "SESSION_EXPIRED",
+          message: "Provider BFF session ended — agent must re-authenticate (cash back report)",
+        });
+      }
+      throw new AgentSessionError(
+        "External SB24 session expired — please sign in again",
+        "EXPIRED"
+      );
+    }
+    const message = e instanceof Error ? e.message : "Account detail report failed";
+    if (cfg) {
+      await logConnection({
+        configId: cfg.id,
+        team: session.team,
+        adminId: actorInfo?.adminId,
+        adminName: actorInfo?.adminName,
+        action: "REPORT",
+        status: "FAIL",
+        message: message.slice(0, 300),
+      });
+    }
+    throw new AgentSessionError(message, "AUTH_FAILED");
+  }
+
+  await prisma.sB24AgentSession.update({
+    where: { id: session.id },
+    data: { lastUsedAt: new Date() },
+  });
+
+  if (cfg) {
+    await logConnection({
+      configId: cfg.id,
+      team: session.team,
+      adminId: actorInfo?.adminId,
+      adminName: actorInfo?.adminName,
+      action: "REPORT",
+      status: "OK",
+      message: `Account detail (cash back) ${range.start} → ${range.end}${report.complete ? "" : " (INCOMPLETE per provider)"} for ${session.agentUsername}`,
+    });
+  }
+
+  return classify(report);
+}
+
 /**
  * Retrieve the daily report through the active isolated agent session.
  * Only the session's own agent + team + pinned configVersion are used —
