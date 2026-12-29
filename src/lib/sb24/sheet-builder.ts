@@ -152,13 +152,13 @@ export async function buildDailyWorkbook(input: SheetInput): Promise<Uint8Array>
     set(R, 3, mk(r.account, { bold: true, fill: rowFill, align: "left", ...(isWater ? {} : {}) }));
     set(R, 4, mk(r.bankIn, { fill: rowFill, align: "center" }));
     set(R, 5, mk(r.channels.join(", "), { fill: rowFill, align: "center" }));
-    set(R, 6, pick(r.deposit.USD) == null ? blank(rowFill) : mk(r.deposit.USD as number, { fill: rowFill, numFmt: "#,##0.00" }));
-    set(R, 7, pick(r.deposit.KHR) == null ? blank(rowFill) : mk(r.deposit.KHR as number, { fill: rowFill, numFmt: "#,##0\"៛\"" }));
-    set(R, 8, pick(r.withdraw.USD) == null ? blank(rowFill) : mk(r.withdraw.USD as number, { fill: rowFill, numFmt: "#,##0.00" }));
-    set(R, 9, pick(r.withdraw.KHR) == null ? blank(rowFill) : mk(r.withdraw.KHR as number, { fill: rowFill, numFmt: "#,##0\"៛\"" }));
-    set(R, 10, pick(r.net.USD) == null ? blank(rowFill) : mk(r.net.USD as number, { fill: rowFill, numFmt: "#,##0.00" }));
-    set(R, 11, pick(r.net.KHR) == null ? blank(rowFill) : mk(r.net.KHR as number, { fill: rowFill, numFmt: "#,##0\"៛\"" }));
-    set(R, 12, r.promotion == null ? blank(rowFill) : mk(r.promotion, { fill: rowFill, numFmt: "#,##0\"៛\"" }));
+    set(R, 6, mk(r.deposit.USD ?? 0, { fill: rowFill, numFmt: "#,##0.00" }));
+    set(R, 7, mk(r.deposit.KHR ?? 0, { fill: rowFill, numFmt: "#,##0\"៛\"" }));
+    set(R, 8, mk(r.withdraw.USD ?? 0, { fill: rowFill, numFmt: "#,##0.00" }));
+    set(R, 9, mk(r.withdraw.KHR ?? 0, { fill: rowFill, numFmt: "#,##0\"៛\"" }));
+    set(R, 10, mk(r.net.USD ?? 0, { fill: rowFill, numFmt: "#,##0.00" }));
+    set(R, 11, mk(r.net.KHR ?? 0, { fill: rowFill, numFmt: "#,##0\"៛\"" }));
+    set(R, 12, mk(r.promotion ?? 0, { fill: rowFill, numFmt: "#,##0\"៛\"" }));
     R++;
   }
 
