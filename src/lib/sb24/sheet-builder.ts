@@ -103,7 +103,7 @@ export async function buildDailyWorkbook(input: SheetInput): Promise<Uint8Array>
     };
     if (o?.fill) style.fill = { patternType: "solid", fgColor: { rgb: o.fill } };
     if (o?.numFmt) style.numFmt = o.numFmt;
-    return { v, s: style } as XlCell;
+    return (typeof v === "number" ? { v, t: "n", s: style } : { v, s: style }) as XlCell;
   };
   const blank = (fill: string, borderColor?: string): XlCell => mk("", { fill, borderColor, align: "left" });
 
@@ -195,10 +195,22 @@ export async function buildDailyWorkbook(input: SheetInput): Promise<Uint8Array>
     span(R, 0, R, 11);
     R += 1;
 
+    // Amount values may arrive as display strings ("1,000", "155,211៛",
+    // "$155.21", "−115,211៛"). Parse them so every amount lands in Excel as a
+    // REAL number with the right format (SUM-usable); non-numeric stays text.
+    const parseAmountText = (raw: string): number | null => {
+      const t = raw.replace(/[\u2212\u2013]/g, "-").replace(/[()]/g, "").replace(/[៛$\s,]/g, "");
+      if (t === "" || !/^-?\d+(\.\d+)?$/.test(t)) return null;
+      const n = Number(t);
+      return raw.includes("(") && t !== "" ? -Math.abs(n) : n;
+    };
+    const amountFmtOf = (panelIdx: 0 | 1 | 2): string =>
+      panelIdx === 0 ? "#,##0.00" : '#,##0"៛"';
+
     const panels = [
-      { label: "USD ($)", head: C.vUsdHead, panel: C.vUsdPanel, lbl: C.vUsdLabel, border: C.vUsdBorder, c0: 0, c1: 3, rows: ver.usd },
-      { label: "KHR (៛)", head: C.vKhrHead, panel: C.vKhrPanel, lbl: C.vKhrLabel, border: C.vKhrBorder, c0: 4, c1: 7, rows: ver.khr },
-      { label: "Bank Balance", head: C.vBankHead, panel: C.vBankPanel, lbl: C.vBankLabel, border: C.vBankBorder, c0: 8, c1: 12, rows: [...(ver.bank ?? []), ...(ver.settle ?? [])] },
+      { label: "USD ($)", fmt: amountFmtOf(0), head: C.vUsdHead, panel: C.vUsdPanel, lbl: C.vUsdLabel, border: C.vUsdBorder, c0: 0, c1: 3, rows: ver.usd },
+      { label: "KHR (៛)", fmt: amountFmtOf(1), head: C.vKhrHead, panel: C.vKhrPanel, lbl: C.vKhrLabel, border: C.vKhrBorder, c0: 4, c1: 7, rows: ver.khr },
+      { label: "Bank Balance", fmt: amountFmtOf(1), head: C.vBankHead, panel: C.vBankPanel, lbl: C.vBankLabel, border: C.vBankBorder, c0: 8, c1: 12, rows: [...(ver.bank ?? []), ...(ver.settle ?? [])] },
     ];
     for (const pn of panels) {
       set(R, pn.c0, mk(pn.label, { bold: true, fill: pn.head, color: "FFFFFF", align: "center" }));
@@ -226,7 +238,12 @@ export async function buildDailyWorkbook(input: SheetInput): Promise<Uint8Array>
         }));
         const valueColor = isResult ? statusColor(row?.statusLabel ?? "") : C.text;
         const valueFill = isFinal ? "A9D18E" : isReport ? "EAEDEF" : pn.c0 === 8 ? "FFFFFF" : pn.panel;
-        set(R, pn.c1, mk(row?.value || "", { bold: !!isFinal, fill: valueFill, color: valueColor, align: "right", borderColor: pn.border }));
+        const parsed = row ? parseAmountText(row.value) : null;
+        if (parsed != null) {
+          set(R, pn.c1, mk(parsed, { bold: !!isFinal, fill: valueFill, color: valueColor, align: "right", borderColor: pn.border, numFmt: pn.fmt }));
+        } else {
+          set(R, pn.c1, mk(row?.value || "", { bold: !!isFinal, fill: valueFill, color: valueColor, align: "right", borderColor: pn.border }));
+        }
         span(R, pn.c0, R, pn.c1 - 1);
       }
       R++;
@@ -241,11 +258,15 @@ export async function buildDailyWorkbook(input: SheetInput): Promise<Uint8Array>
       for (const frow of finalRows) {
         const isFinal = frow.kind === "final";
         // negative values arrive signed ("−35,488៛") → red cell, white text
-        const vTrim = (frow.value || "").trim();
-        const neg = isFinal && (vTrim.startsWith("−") || vTrim.startsWith("("));
-        for (let c = 0; c <= 12; c++) set(R, c, blank(C.finalPanel, C.finalBorder));
+        const parsedFinal = parseAmountText((frow.value || "").trim());
+        const neg = parsedFinal != null && parsedFinal < 0;
+        if (parsedFinal != null) {
+          set(R, 12, mk(parsedFinal, { bold: !!isFinal, fill: neg ? "C00000" : isFinal ? "A9D08E" : C.finalPanel, color: neg ? "FFFFFF" : C.text, align: "right", borderColor: C.finalBorder, numFmt: '#,##0"៛"' }));
+        } else {
+          set(R, 12, mk(frow.value || "", { bold: !!isFinal, fill: neg ? "C00000" : isFinal ? "A9D08E" : C.finalPanel, color: neg ? "FFFFFF" : C.text, align: "right", borderColor: C.finalBorder }));
+        }
+        for (let c = 0; c <= 11; c++) set(R, c, blank(C.finalPanel, C.finalBorder));
         set(R, 0, mk(frow.label, { bold: true, fill: C.finalLabel, align: "left", borderColor: C.finalBorder }));
-        set(R, 12, mk(frow.value || "", { bold: !!isFinal, fill: neg ? "C00000" : isFinal ? "A9D08E" : C.finalPanel, color: neg ? "FFFFFF" : C.text, align: "right", borderColor: C.finalBorder }));
         span(R, 0, R, 11);
         span(R, 12, R, 12);
         R += 1;
@@ -356,7 +377,7 @@ export async function buildCashBackWorkbook(input: CashBackSheetInput): Promise<
     };
     if (o?.fill) style.fill = { patternType: "solid", fgColor: { rgb: o.fill } };
     if (o?.numFmt) style.numFmt = o.numFmt;
-    return { v, s: style } as XlCell;
+    return (typeof v === "number" ? { v, t: "n", s: style } : { v, s: style }) as XlCell;
   };
   const blank = (fill: string, borderColor?: string): XlCell => mk("", { fill, borderColor, align: "left" });
 
