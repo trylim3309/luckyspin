@@ -924,20 +924,25 @@ export async function fetchAccountDetailReport(
   let currencyId: number | undefined;
   for (let attempt = 0; attempt < 2 && currencyId === undefined; attempt++) {
     if (attempt > 0) await new Promise((r) => setTimeout(r, 400));
+    let res: Response;
     try {
-      const curRes = await portalRequest(`${origin}/bff/api/currency/getOwnCurrencies`, {
+      res = await portalRequest(`${origin}/bff/api/currency/getOwnCurrencies`, {
         method: "GET",
         headers,
         timeoutMs: cfg.timeoutMs,
       });
-      const cur = (await curRes.json()) as { data?: { id: number; name: string }[] } | null;
-      const list = cur?.data;
-      if (Array.isArray(list) && list.length > 0) {
-        currencyName = list[0].name || null;
-        currencyId = list[0].id;
-      }
     } catch {
-      // retried below; surface if unresolved
+      continue; // retried below; surface if unresolved
+    }
+    if (res.status === 401) {
+      // A dead BFF session 401s on the catalog too — say THE reason.
+      throw new SB24SessionExpiredError();
+    }
+    const cur = (await res.json().catch(() => null)) as { data?: { id: number; name: string }[] } | null;
+    const list = cur?.data;
+    if (Array.isArray(list) && list.length > 0) {
+      currencyName = list[0].name || null;
+      currencyId = list[0].id;
     }
   }
   if (currencyId === undefined) {
