@@ -229,6 +229,7 @@ export function Sb24CashBackReportPage() {
       const data = await res.json();
       if (!res.ok) { setFormError(data?.error || "Agent authentication failed"); return; }
       setAgentPassword("");
+      setReportError("");
       await restoreSession();
       setSearch("");
       setSortCol(null);
@@ -406,6 +407,12 @@ export function Sb24CashBackReportPage() {
           )}
         </div>
       </div>
+
+      {reportError && (
+        <div className="flex items-center gap-2 p-3 rounded-lg bg-[#FEF2F2] border border-[#FECACA] text-[13px] text-[#B91C1C]">
+          <XCircle className="w-4 h-4" /> {reportError}
+        </div>
+      )}
 
       {sessionLoading ? (
         <div className="bg-white rounded-xl border border-[#E2E8F0] p-10 text-center text-[#A0A0B2] text-[13px]">Loading…</div>
