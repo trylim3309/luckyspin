@@ -374,7 +374,6 @@ export function Sb24CashBackReportPage() {
       pct: pctNum,
       totals: { winLoseAmount: totals.winLoseAmount, cashBack: totals.cashBack },
       hasFilters,
-      providerTotals: report.providerTotals,
     });
     const blob = new Blob([buf as BlobPart], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
     const url = URL.createObjectURL(blob);

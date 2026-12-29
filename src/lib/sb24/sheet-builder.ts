@@ -329,7 +329,6 @@ export interface CashBackSheetInput {
   pct: number;
   totals: { winLoseAmount: number | null; cashBack: number | null } | null;
   hasFilters?: boolean;
-  providerTotals: Record<string, number | null> | null;
 }
 
 const CB = {
@@ -412,27 +411,6 @@ export async function buildCashBackWorkbook(input: CashBackSheetInput): Promise<
   set(R, 4, tcb == null ? blank(CB.cbHead) : mk(tcb, { bold: true, fill: CB.cbHead, numFmt: amountFmt, ...(tcb < 0 ? { color: C.red } : {}) }));
   R += 1;
 
-  // ---- provider summary (whole range, exactly as sent) ----
-  const pt = input.providerTotals && Object.keys(input.providerTotals).length > 0 ? input.providerTotals : null;
-  if (pt) {
-    set(R, 0, blank(C.data)); R += 1;
-    set(R, 0, mk("Provider summary (whole range, as sent)", { bold: true, size: 11, align: "left", fill: CB.finalHead, color: "FFFFFF", borderColor: CB.finalBorder }));
-    for (let c = 1; c < COLS; c++) set(R, c, blank(CB.finalHead, CB.finalBorder));
-    span(R, 0, R, COLS - 1);
-    R += 1;
-    for (const [k, v] of Object.entries(pt)) {
-      set(R, 0, mk(k, { bold: true, fill: CB.finalLabel, align: "left", borderColor: CB.finalBorder }));
-      for (let c = 1; c < COLS - 1; c++) set(R, c, blank(CB.finalPanel, CB.finalBorder));
-      set(R, COLS - 1, mk(typeof v === "number" ? v : String(v ?? ""), {
-        bold: true, fill: CB.finalPanel, numFmt: typeof v === "number" ? amountFmt : undefined,
-        borderColor: CB.finalBorder,
-      }));
-      span(R, 0, R, COLS - 2);
-      span(R, COLS - 1, R, COLS - 1);
-      R += 1;
-    }
-  }
-
   // ---- column widths (content-based) ----
   const baseWidths = [6, 16, 26, 17, 17];
   const khmerW = (str: string): number => { let w = 0; for (const ch of str) { const cp = ch.codePointAt(0) ?? 0; w += cp >= 0x1780 && cp <= 0x17ff ? 1.35 : 1; } return w; };
@@ -462,7 +440,6 @@ export async function buildCashBackWorkbook(input: CashBackSheetInput): Promise<
     const first = ws[XLSX.utils.encode_cell({ r, c: 0 })] as { v?: string | number } | undefined;
     const v = first?.v != null ? String(first.v) : "";
     if (v.startsWith("Total")) heights[r] = 29;
-    else if (v.startsWith("Provider summary")) heights[r] = 30;
   }
   ws["!rows"] = heights.map((hpt) => ({ hpt, customHeight: 1 }));
 
