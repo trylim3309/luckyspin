@@ -108,7 +108,8 @@ export function Sb24CashBackReportPage() {
 
   // step-2 filters + sort
   const [search, setSearch] = useState("");
-  const [sortCol, setSortCol] = useState<SortCol | null>(null);
+  // Default order: Win/Lose amount descending (biggest accounts first)
+  const [sortCol, setSortCol] = useState<SortCol | null>("winLoseAmount");
   const [sortAsc, setSortAsc] = useState(true);
   // Cash-back percentage (default 5%, editable). The Cash Back column shows
   // the TIER value of the computed amount: raw = win/lose × pct/100.
@@ -233,8 +234,8 @@ export function Sb24CashBackReportPage() {
       setReportError("");
       await restoreSession();
       setSearch("");
-      setSortCol(null);
-      setSortAsc(true);
+      setSortCol("winLoseAmount");
+      setSortAsc(false);
       await fetchReport({ start: startDate, end: endDate });
     } catch (e) {
       setFormError(e instanceof Error ? e.message : "Agent authentication failed");
@@ -282,8 +283,8 @@ export function Sb24CashBackReportPage() {
 
   const resetFilters = () => {
     setSearch("");
-    setSortCol(null);
-    setSortAsc(true);
+    setSortCol("winLoseAmount");
+    setSortAsc(false);
     void fetchReport(currentRange());
   };
 
