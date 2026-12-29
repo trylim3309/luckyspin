@@ -48,16 +48,48 @@ export function encryptSecret(plaintext: string): string {
 export function decryptSecret(blob: string): string {
   const parts = blob.split(":");
   if (parts.length !== 4 || parts[0] !== "v1") {
-    throw new Error("Malformed SB24 credential blob");
+    throw new SB24KeyMismatchError(
+      "Stored credentials are malformed (not an SB24 encrypted blob)."
+    );
   }
-  const decipher = createDecipheriv(
-    "aes-256-gcm",
-    loadKey(),
-    Buffer.from(parts[1], "base64")
-  );
-  decipher.setAuthTag(Buffer.from(parts[2], "base64"));
-  return Buffer.concat([
-    decipher.update(Buffer.from(parts[3], "base64")),
-    decipher.final(),
-  ]).toString("utf8");
+  try {
+    const decipher = createDecipheriv(
+      "aes-256-gcm",
+      loadKey(),
+      Buffer.from(parts[1], "base64")
+    );
+    decipher.setAuthTag(Buffer.from(parts[2], "base64"));
+    return Buffer.concat([
+      decipher.update(Buffer.from(parts[3], "base64")),
+      decipher.final(),
+    ]).toString("utf8");
+  } catch (e: unknown) {
+    // AES-GCM tag mismatch: the blob was encrypted with a DIFFERENT key than
+    // this environment provides (e.g. a database synced from production while
+    // the local SB24_CREDENTIAL_KEY differs). Node's raw message here is the
+    // cryptic "Unsupported state or unable to authenticate data" — say what
+    // that actually means instead.
+    if (e instanceof MissingEncryptionKeyError) throw e;
+    throw new SB24KeyMismatchError(
+      "Stored credentials cannot be decrypted by this environment's key (they were encrypted in a different environment). Re-save the password, or make SB24_CREDENTIAL_KEY match the environment that stored it."
+    );
+  }
+}
+
+/** Raised when an encrypted blob cannot be decrypted by this environment's key. */
+export class SB24KeyMismatchError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "SB24KeyMismatchError";
+  }
+}
+
+/** Tolerant read: null instead of throwing when the blob is undecryptable here. */
+export function tryDecryptSecret(blob: string | null | undefined): string | null {
+  if (!blob) return null;
+  try {
+    return decryptSecret(blob);
+  } catch {
+    return null;
+  }
 }

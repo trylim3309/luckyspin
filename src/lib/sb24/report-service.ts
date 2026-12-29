@@ -13,7 +13,7 @@ import {
   AgentSessionError,
   getActiveSession,
 } from "@/lib/sb24/agent-session-service";
-import { decryptSecret } from "@/lib/sb24/crypto";
+import { tryDecryptSecret } from "@/lib/sb24/crypto";
 import { logConnection } from "@/lib/sb24/config-service";
 
 export type ReportState =
@@ -104,9 +104,9 @@ export async function getAccountDetailReport(
     where: { id: session.id },
     select: { providerState: true },
   });
-  const providerState = sessionRow?.providerState
-    ? decryptSecret(sessionRow.providerState)
-    : null;
+  // Undecryptable blob (e.g. a session synced from another environment)
+  // must behave exactly like an expired session — re-login fixes it.
+  const providerState = tryDecryptSecret(sessionRow?.providerState ?? null);
 
   let report: NormalizedDailyReport;
   try {
@@ -200,9 +200,9 @@ export async function getDailyReport(
     where: { id: session.id },
     select: { providerState: true },
   });
-  const providerState = sessionRow?.providerState
-    ? decryptSecret(sessionRow.providerState)
-    : null;
+  // Undecryptable blob (e.g. a session synced from another environment)
+  // must behave exactly like an expired session — re-login fixes it.
+  const providerState = tryDecryptSecret(sessionRow?.providerState ?? null);
 
   let report: NormalizedDailyReport;
   try {
@@ -356,7 +356,9 @@ export async function getCashLedger(
     where: { id: session.id },
     select: { providerState: true },
   });
-  const providerState = sessionRow?.providerState ? decryptSecret(sessionRow.providerState) : null;
+  // Undecryptable blob (e.g. a session synced from another environment)
+  // must behave exactly like an expired session — re-login fixes it.
+  const providerState = tryDecryptSecret(sessionRow?.providerState ?? null);
 
   let source;
   try {
@@ -614,9 +616,9 @@ export async function getCashHistory(
     where: { id: session.id },
     select: { providerState: true },
   });
-  const providerState = sessionRow?.providerState
-    ? decryptSecret(sessionRow.providerState)
-    : null;
+  // Undecryptable blob (e.g. a session synced from another environment)
+  // must behave exactly like an expired session — re-login fixes it.
+  const providerState = tryDecryptSecret(sessionRow?.providerState ?? null);
 
   let report: NormalizedCashHistory;
   try {

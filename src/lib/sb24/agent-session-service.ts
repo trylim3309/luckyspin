@@ -11,7 +11,7 @@
 
 import { prisma } from "@/lib/prisma";
 import { ExternalVerificationRequiredError } from "@/lib/sb24/client";
-import { encryptSecret } from "@/lib/sb24/crypto";
+import { encryptSecret, SB24KeyMismatchError } from "@/lib/sb24/crypto";
 import { logConnection } from "@/lib/sb24/config-service";
 
 const AGENT_SESSION_TTL_MS = 8 * 60 * 60 * 1000; // 8h bound on external reporting sessions
@@ -103,7 +103,14 @@ export async function openAgentSession(input: {
     // first; without credentials this resolves to null. Until the provider
     // verifies endpoints, authenticateMaster/authenticateAgent raise
     // ExternalVerificationRequiredError and nothing below runs.
-    const masterState = await loadMasterState({ ...cfg, serverUrl: cfg.serverUrl as string });
+    const masterState = await loadMasterState({
+      ...cfg,
+      configId: cfg.id,
+      team,
+      serverUrl: cfg.serverUrl as string,
+      adminId: adminUserId,
+      adminName,
+    });
 
     const agentState = await client.authenticateAgent(
       { serverUrl: cfg.serverUrl, authEndpoint: cfg.authEndpoint, timeoutMs: cfg.timeoutMs },
@@ -163,12 +170,16 @@ export async function openAgentSession(input: {
  * ExternalVerificationRequiredError and the flow fails closed.
  */
 async function loadMasterState(cfg: {
+  configId: string | undefined;
+  team: string;
   serverUrl: string;
   authEndpoint: string | null;
   authMethod: string;
   timeoutMs: number;
   masterUsername: string | null;
   masterPasswordEnc: string | null;
+  adminId?: string | null;
+  adminName?: string | null;
 }): Promise<string | null> {
   if (!cfg.masterUsername || !cfg.masterPasswordEnc) return null;
   const client = await import("@/lib/sb24/client");
@@ -176,6 +187,23 @@ async function loadMasterState(cfg: {
     const result = await client.authenticateMaster(cfg);
     return result.providerState;
   } catch (e: unknown) {
+    if (e instanceof SB24KeyMismatchError || (e instanceof Error && e.name === "SB24KeyMismatchError")) {
+      // The stored master password was encrypted in a different environment
+      // (key mismatch — typically a database synced from production while
+      // this environment's SB24_CREDENTIAL_KEY differs). The master linkage
+      // is optional: agent login and reports still work (the provider scopes
+      // every report server-side). Proceed without it, but say so in the log.
+      await logConnection({
+        configId: cfg.configId ?? "unknown",
+        team: cfg.team,
+        adminId: cfg.adminId ?? null,
+        adminName: cfg.adminName ?? null,
+        action: "AGENT_LOGIN",
+        status: "OK",
+        message: "Stored master credentials unreadable in this environment (key mismatch) — continuing without master linkage",
+      });
+      return null;
+    }
     if (e instanceof Error && e.name === "SB24AuthError") {
       throw new (await import("@/lib/sb24/client")).SB24AuthError(
         "Invalid external master credentials"
