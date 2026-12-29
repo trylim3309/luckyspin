@@ -14,9 +14,10 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
   Coins, RefreshCw, Search, KeyRound, CheckCircle2, XCircle, LogOut,
-  AlertTriangle, Download, CalendarClock, User, History, Eye, EyeOff,
+  AlertTriangle, CalendarClock, User, History, Eye, EyeOff, FileSpreadsheet,
 } from "lucide-react";
 import { AgentSessionInfo, formatDateTime, providerToday, shiftDate } from "./shared";
+import { buildCashBackWorkbook } from "@/lib/sb24/sheet-builder";
 
 // ---------------------------------------------------------------- table chrome
 
@@ -313,25 +314,42 @@ export function Sb24CashBackReportPage() {
 
   const rangeLabel = `${startDate} → ${endDate}`;
 
-  const downloadCsv = () => {
+  // Styled Excel export through the SAME builder layer as the Daily Reports
+  // export (buildCashBackWorkbook) — title, colored headers, real numeric
+  // cells, client total, then the provider summary exactly as sent. The sheet
+  // reflects the current view (rows after search/sort).
+  const exportExcel = async () => {
     if (!report || rowsFiltered.length === 0) return;
-    const esc = (v: unknown) => {
-      const s = v == null ? "" : String(v);
-      return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
-    };
-    const lines = [
-      ["NO.", "Account", "Name", "Role", "Currency", "Bet Amount", "Valid Amount", "Win Amount", "Commission"].join(","),
-      ...rowsFiltered.map((r, i) =>
-        [i + 1, r.username, r.name ?? "", r.role, r.currency ?? "", r.betAmount ?? "", r.validAmount ?? "", r.amountWin ?? "", r.commission ?? ""].map(esc).join(",")
-      ),
-      ["", "Total", "", "", "", totals.betAmount, totals.validAmount, totals.amountWin, totals.commission].map(esc).join(","),
-    ];
-    const blob = new Blob(["\uFEFF" + lines.join("\n")], { type: "text/csv;charset=utf-8" });
+    const buf = await buildCashBackWorkbook({
+      report: {
+        title: "Cash Back Report",
+        team: report.team || session?.team || "",
+        agentUsername: report.agentUsername || session?.agentUsername || "",
+        currency: report.currency,
+      },
+      rows: rowsFiltered.map((r) => ({
+        account: r.username,
+        name: r.name,
+        role: r.role,
+        currency: r.currency,
+        betAmount: r.betAmount,
+        validAmount: r.validAmount,
+        amountWin: r.amountWin,
+        commission: r.commission,
+      })),
+      rangeLabel,
+      totals,
+      hasFilters,
+      providerTotals: report.providerTotals,
+    });
+    const blob = new Blob([buf as BlobPart], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
+    const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
-    a.href = URL.createObjectURL(blob);
-    a.download = `sb24-cash-back-${startDate}_to_${endDate}${hasFilters ? "-filtered" : ""}.csv`;
+    a.href = url;
+    const hhmm = new Date().toTimeString().slice(0, 5).replace(":", "");
+    a.download = `sb24-${report.team || "cashback"}-cash-back-${startDate}_${endDate}-${hhmm}.xlsx`;
     a.click();
-    URL.revokeObjectURL(a.href);
+    URL.revokeObjectURL(url);
   };
 
   const needsLogin = !sessionLoading && !session;
@@ -439,8 +457,8 @@ export function Sb24CashBackReportPage() {
                 <span className="text-[11.5px] text-[#9CA3AF] hidden sm:inline">
                   {meta ? `Last retrieval ${formatDateTime(meta.fetchedAt)}` : "No report loaded yet"}
                 </span>
-                <Button variant="outline" size="sm" className="bg-white flex-shrink-0" onClick={downloadCsv} disabled={!report || rowsFiltered.length === 0}>
-                  <Download className="w-4 h-4 mr-1.5" /> CSV
+                <Button variant="outline" size="sm" className="bg-white flex-shrink-0" onClick={exportExcel} disabled={!report || rowsFiltered.length === 0} title="Excel export (same layout as the Daily Reports export)">
+                  <FileSpreadsheet className="w-4 h-4 mr-1.5" /> Excel
                 </Button>
               </div>
             </div>
