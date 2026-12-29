@@ -1057,14 +1057,30 @@ export async function fetchAccountDetailReport(
     }
   }
   try {
-    const userId = (() => { try { return (JSON.parse(session.providerState!) as any)?.user?.id; } catch { return undefined; } })();
-    if (userId != null) {
-      const q = new URLSearchParams({ draw: "1", start: "0", length: "500", start_date: rangeStart, end_date: rangeEnd, currencyId: String(currencyId), userId: String(userId) });
+    const sessObj = (() => { try { return JSON.parse(session.providerState!) as any; } catch { return undefined; } })();
+    const userId = sessObj?.user?.id;
+    const variants: [string, Record<string, string>][] = [
+      ["no currencyId", {}],
+      ["currencyId=1", { currencyId: "1" }],
+      ["currencyId=2", { currencyId: "2" }],
+      ["currencyId=4", { currencyId: "4" }],
+      ["currencyId=1 + userId", { currencyId: "1", userId: String(userId) }],
+      ["no currencyId + userId", { userId: String(userId) }],
+      ["range 22→28 KHR", { start_date: "2026-12-22", end_date: "2026-12-28", currencyId: String(currencyId) }],
+      ["range 21→28 KHR", { start_date: "2026-12-21", end_date: "2026-12-28", currencyId: String(currencyId) }],
+    ];
+    const q = new URLSearchParams({ draw: "1", start: "0", length: "500", start_date: rangeStart, end_date: rangeEnd });
+    for (const [label, extra] of variants) {
+      if (extra.start_date) { q.set("start_date", extra.start_date); q.set("end_date", extra.end_date); }
+      else { q.set("start_date", rangeStart); q.set("end_date", rangeEnd); }
+      for (const [k, v] of Object.entries(extra)) if (k !== "start_date" && k !== "end_date" && v !== "undefined") q.set(k, v);
       const r = await portalRequest(`${origin}/bff/api/report/accountWinLoseDetailHistory?${q}`, { method: "GET", headers, timeoutMs: cfg.timeoutMs });
       const b = await r.json().catch(() => null) as any;
-      console.error(`[SB24 CB DIAG userId] userId=${userId}: http=${r.status} rows=${b?.recordsTotal} winLose=${b?.summary?.winLose}`);
+      console.error(`[SB24 CB DIAG variant] ${label}: http=${r.status} rows=${b?.recordsTotal} winLose=${b?.summary?.winLose} valid=${b?.summary?.validAmount}`);
     }
-  } catch { /* diag only */ }
+  } catch (e) {
+    console.error(`[SB24 CB DIAG variant] failed: ${(e as Error).message.slice(0, 100)}`);
+  }
 
   return {
     team: "",
