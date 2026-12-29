@@ -74,6 +74,20 @@ function fmtNum(v: number | null | undefined): string {
   if (v == null) return "";
   return v.toLocaleString("en-US", { minimumFractionDigits: 0, maximumFractionDigits: 2 });
 }
+
+/**
+ * Currency-aware amount formatting, same convention as the Daily Reports:
+ * KHR → whole numbers + ៛ (provider carries rounding dust like .804);
+ * USD (or unknown) → 2dp plain. Negatives keep the minus (red via CSS).
+ */
+function fmtAmount(v: number | null | undefined, currency: string | null | undefined): string {
+  if (v == null) return "";
+  if ((currency || "").toUpperCase() === "KHR") {
+    const rounded = v < 0 ? -Math.round(-v) : Math.round(v);
+    return `${rounded.toLocaleString("en-US")}៛`;
+  }
+  return v.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
 function cellCls(v: number | null): string {
   return v == null ? "text-[#A0A0B2]" : v < 0 ? "text-[#C00000]" : "";
 }
@@ -724,8 +738,8 @@ function AccountDetailTable(props: {
                   <td style={{ border: `1px solid ${GRID}`, padding: "3px 8px", maxWidth: 240 }} className="text-[#495057]">
                     <span className="block truncate" title={r.name || undefined}>{r.name || ""}</span>
                   </td>
-                  <td className={`text-right tabular-nums font-semibold ${cellCls(r.winLoseAmount)}`} style={{ border: `1px solid ${GRID}`, padding: "3px 8px" }}>{fmtNum(r.winLoseAmount)}</td>
-                  <td className={`text-right tabular-nums ${cashBackCls(cb)}`} style={{ border: `1px solid ${GRID}`, padding: "3px 8px", background: cb != null && cb < 0 ? "#FFE7E7" : undefined }}>{fmtNum(cb)}</td>
+                  <td className={`text-right tabular-nums font-semibold ${cellCls(r.winLoseAmount)}`} style={{ border: `1px solid ${GRID}`, padding: "3px 8px" }}>{fmtAmount(r.winLoseAmount, p.meta?.currency)}</td>
+                  <td className={`text-right tabular-nums ${cashBackCls(cb)}`} style={{ border: `1px solid ${GRID}`, padding: "3px 8px", background: cb != null && cb < 0 ? "#FFE7E7" : undefined }}>{fmtAmount(cb, p.meta?.currency)}</td>
                 </tr>
               );
             })}
@@ -735,8 +749,8 @@ function AccountDetailTable(props: {
               <td colSpan={3} className="text-right font-bold" style={{ border: `1px solid ${BORDER}`, padding: "3px 8px", background: BASE_BG }}>
                 Total{p.hasFilters ? " (filtered)" : ""} — {p.rows.length} accounts
               </td>
-              <td className={`text-right tabular-nums font-semibold ${cellCls(p.totals.winLoseAmount)}`} style={{ border: `1px solid ${BORDER}`, padding: "3px 8px", background: WIN_BG }}>{fmtNum(p.totals.winLoseAmount)}</td>
-              <td className={`text-right tabular-nums font-semibold ${cashBackCls(p.totals.cashBack)}`} style={{ border: `1px solid ${BORDER}`, padding: "3px 8px", background: BET_BG }}>{fmtNum(p.totals.cashBack)}</td>
+              <td className={`text-right tabular-nums font-semibold ${cellCls(p.totals.winLoseAmount)}`} style={{ border: `1px solid ${BORDER}`, padding: "3px 8px", background: WIN_BG }}>{fmtAmount(p.totals.winLoseAmount, p.meta?.currency)}</td>
+              <td className={`text-right tabular-nums font-semibold ${cashBackCls(p.totals.cashBack)}`} style={{ border: `1px solid ${BORDER}`, padding: "3px 8px", background: BET_BG }}>{fmtAmount(p.totals.cashBack, p.meta?.currency)}</td>
             </tr>
           </tfoot>
         </table>
