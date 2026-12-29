@@ -13,6 +13,7 @@ import { prisma } from "@/lib/prisma";
 import { ExternalVerificationRequiredError } from "@/lib/sb24/client";
 import { encryptSecret, SB24KeyMismatchError } from "@/lib/sb24/crypto";
 import { logConnection } from "@/lib/sb24/config-service";
+import { startWsKeeper, stopWsKeeper } from "@/lib/sb24/ws-keeper";
 
 const AGENT_SESSION_TTL_MS = 8 * 60 * 60 * 1000; // 8h bound on external reporting sessions
 
@@ -90,6 +91,12 @@ export async function openAgentSession(input: {
 
   // 3. close any previous active session for this (admin, team) — exactly one
   //    reporting context per user/team pair, so every switch isolates
+  // Close any previous keeper socket (single live provider session per admin+team)
+  const previous = await prisma.sB24AgentSession.findMany({
+    where: { adminUserId, team: team as never, status: "ACTIVE" },
+    select: { id: true },
+  });
+  for (const prev of previous) stopWsKeeper(prev.id);
   await prisma.sB24AgentSession.updateMany({
     where: { adminUserId, team: team as never, status: "ACTIVE" },
     data: { status: "REVOKED", revokedAt: new Date(), revokedReason: "SWITCH_AGENT" },
@@ -130,6 +137,37 @@ export async function openAgentSession(input: {
         ),
       },
       select: { id: true, team: true, agentUsername: true, createdAt: true, expiresAt: true },
+    });
+
+    // Hold the provider's socket.io connection for the whole session — the
+    // BFF session is tied to it; without the live socket the provider expires
+    // the session within seconds (observed 2026-12-29).
+    const cookieHeader = (() => {
+      try {
+        return (JSON.parse(agentState.providerState) as { cookieHeader?: string }).cookieHeader ?? "";
+      } catch {
+        return "";
+      }
+    })();
+    startWsKeeper({
+      sessionId: created.id,
+      serverUrl: cfg.serverUrl as string,
+      cookieHeader,
+      onForceLogout: async (reason) => {
+        await prisma.sB24AgentSession.updateMany({
+          where: { id: created.id, status: "ACTIVE" },
+          data: { status: "EXPIRED", revokedAt: new Date(), revokedReason: "PROVIDER_LOGOUT", providerState: null },
+        }).catch(() => undefined);
+        await logConnection({
+          configId: cfg.id,
+          team,
+          adminId: adminUserId,
+          adminName,
+          action: "AGENT_LOGIN",
+          status: "SESSION_EXPIRED",
+          message: `Provider ended the session (${reason}) — please sign in again`,
+        }).catch(() => undefined);
+      },
     });
 
     await logConnection({
@@ -253,6 +291,11 @@ export async function revokeSession(
   reason: "SWITCH_AGENT" | "SWITCH_TEAM" | "DISCONNECT" | "ADMIN_LOGOUT" | "CONFIG_CHANGE" | "EXPIRED",
   wipeState = false
 ) {
+  const active = await prisma.sB24AgentSession.findMany({
+    where: { adminUserId, status: "ACTIVE" },
+    select: { id: true },
+  });
+  for (const a of active) stopWsKeeper(a.id);
   await prisma.sB24AgentSession.updateMany({
     where: { adminUserId, status: "ACTIVE" },
     data: {
