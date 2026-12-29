@@ -1094,6 +1094,20 @@ export async function fetchAccountDetailReport(
   } catch (e) {
     console.error(`[SB24 CB DIAG variant] failed: ${(e as Error).message.slice(0, 100)}`);
   }
+  // TEMP DIAGNOSTIC: cash-history (transaction) totals for the same range —
+  // the portal's other weekly numbers live there, not in the account rows.
+  for (const [label, mode] of [["cash day-mode", "day"], ["cash by-time 00:00-23:59", "time"]] as [string, string][]) {
+    try {
+      const q = new URLSearchParams({ draw: "1", start: "0", length: "500", start_date: rangeStart, end_date: rangeEnd, currencyId: String(currencyId) });
+      const path = mode === "time" ? "/bff/api/transaction/getChildTransactionsByTime" : "/bff/api/transaction/getChildTransactions";
+      const r = await portalRequest(`${origin}${path}?${q}`, { method: "GET", headers, timeoutMs: cfg.timeoutMs });
+      const b = await r.json().catch(() => null) as any;
+      const dep = b?.summary?.deposit, wd = b?.summary?.withdraw;
+      console.error(`[SB24 CB DIAG cash] ${label}: http=${r.status} tx=${b?.recordsTotal} deposit=${dep} withdraw=${wd} net=${typeof dep === "number" && typeof wd === "number" ? dep - wd : "-"}`);
+    } catch (e) {
+      console.error(`[SB24 CB DIAG cash] ${label} failed: ${(e as Error).message.slice(0, 80)}`);
+    }
+  }
 
   return {
     team: "",
