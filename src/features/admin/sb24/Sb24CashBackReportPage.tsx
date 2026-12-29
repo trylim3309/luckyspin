@@ -622,7 +622,6 @@ function AccountDetailTable(props: {
   rangeLabel: string;
 }) {
   const p = props;
-  const badge = p.meta ? STATE_BADGE[p.meta.state] : null;
 
   const numTH = (bg: string, label: string, sortKey: SortCol) => (
     <th
@@ -634,37 +633,16 @@ function AccountDetailTable(props: {
     </th>
   );
 
-  const sumChip = (label: string, v: unknown) => (
-    <div className="flex flex-col">
-      <span className="text-[10.5px] text-[#9CA3AF] uppercase tracking-wide">{label}</span>
-      <span className="text-[12.5px] font-bold text-[#212529] tabular-nums">
-        {typeof v === "number" ? fmtNum(v) : (v == null ? "—" : String(v))}
-      </span>
-    </div>
-  );
-
   return (
     <>
-      {/* Report header info strip — state + provider summary (as sent) */}
-      {p.meta && (
-        <div className="bg-[#F8FAFC] rounded-xl border border-[#EEF0F5] px-4 py-2.5 flex flex-wrap items-center gap-x-7 gap-y-1.5">
-          <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[11.5px] font-semibold border ${badge?.className ?? ""}`}>
-            {badge?.label}
-          </span>
-          {p.meta.discrepancy && <span className="text-[12px] text-[#A16207] max-w-[420px] truncate" title={p.meta.discrepancy}>{p.meta.discrepancy}</span>}
-          {p.meta.complete === false && (
-            <span className="text-[12px] text-[#C2410C] flex items-center gap-1">
-              <AlertTriangle className="w-3.5 h-3.5" /> Pagination ended early — rows may be missing
-            </span>
-          )}
-          {p.meta.providerTotals && (
-            <>
-              {sumChip("Turn Over", p.meta.providerTotals.turnOver)}
-              {sumChip("Valid Amount", p.meta.providerTotals.validAmount)}
-              {sumChip("Win Lose", p.meta.providerTotals.winLose)}
-              {sumChip("Commission", p.meta.providerTotals.commission)}
-            </>
-          )}
+      {/* INCOMPLETE warning (only the abnormal states get a panel) */}
+      {p.meta && p.meta.complete === false && (
+        <div className="flex items-start gap-2.5 p-4 rounded-lg bg-[#FFF7ED] border border-[#FED7AA]">
+          <AlertTriangle className="w-4 h-4 text-[#C2410C] flex-shrink-0 mt-0.5" />
+          <p className="text-[12.5px] text-[#9A3412] leading-relaxed">
+            The provider reported incomplete data (missing pages). All loaded values are shown
+            exactly as received; nothing is padded. Try Refresh or Get Report.
+          </p>
         </div>
       )}
 
