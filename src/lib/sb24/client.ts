@@ -13,7 +13,10 @@
 //   GET  /bff/auth/session, POST /bff/auth/logout
 //   GET  /bff/api/currency/getOwnCurrencies          -> { code, data: [{id,name}] }
 //   GET  /bff/api/channel/getOwnChannels             -> { code, data: [...] }
-//   GET  /bff/api/report/accountWinLoseDetail        (per-day downline report)
+//   GET  /bff/api/report/accountWinLoseDetail        (TODAY-only downline report)
+//   GET  /bff/api/report/accountWinLoseDetailHistory (LATE report — past days,
+//        same request shape; the portal picks HISTORY for any range that
+//        includes days other than today)
 //        ?draw=1&start=<offset>&length=<n>&start_date=YYYY-MM-DD&end_date=YYYY-MM-DD
 //        &currencyId=<id>&channelId=<optional>&userId=<optional>
 //        -> { draw, recordsTotal, recordsFiltered, data: [row], summary: {...} }
@@ -952,6 +955,18 @@ export async function fetchAccountDetailReport(
   }
   // TEMP DIAGNOSTIC (2026-12-29): which currency the provider gave us.
   console.error(`[SB24 CB DEBUG] catalog: currencyId=${currencyId} name=${currencyName}`);
+
+  // Endpoint by report mode (provider portal protocol, read from the
+  // portal's own frontend): the regular accountWinLoseDetail covers ONLY the
+  // provider's business day today; past ranges use the Late report
+  // accountWinLoseDetailHistory (same request shape, separate endpoint).
+  const providerToday = new Date(Date.now() + 7 * 60 * 60 * 1000).toISOString().slice(0, 10);
+  const useHistory = !(rangeStart === providerToday && rangeEnd === providerToday);
+  const endpoint = useHistory
+    ? "/bff/api/report/accountWinLoseDetailHistory"
+    : "/bff/api/report/accountWinLoseDetail";
+  console.error(`[SB24 CB DEBUG] endpoint=${endpoint} range=${rangeStart}→${rangeEnd}`);
+
   const rows: { id?: string; values: Record<string, string | number | null> }[] = [];
   let totals: Record<string, number | null> = {};
   let start = 0;
@@ -970,21 +985,9 @@ export async function fetchAccountDetailReport(
     if (currencyId !== undefined) q.set("currencyId", String(currencyId));
 
     const res = await portalRequest(
-      `${origin}/bff/api/report/accountWinLoseDetail?${q.toString()}`,
+      `${origin}${endpoint}?${q.toString()}`,
       { method: "GET", headers, timeoutMs: cfg.timeoutMs }
     );
-
-    if (res.status === 401) {
-      throw new SB24SessionExpiredError();
-    }
-    if (!res.ok) {
-      let upstream = "";
-      try {
-        const err = await res.text();
-        upstream = (JSON.parse(err) as { error?: string })?.error || "";
-      } catch { /* keep empty */ }
-      throw new SB24AuthError(upstream || `Provider returned HTTP ${res.status}`);
-    }
 
     if (res.status === 401) {
       throw new SB24SessionExpiredError();
