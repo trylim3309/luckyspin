@@ -127,10 +127,12 @@ export function AdminSidebar({ collapsed, hidden, onCollapsedChange, onHiddenCha
     .sort((a, b) => CUSTOMER_ORDER.indexOf(a.href) - CUSTOMER_ORDER.indexOf(b.href));
 
   // SB24 section: partner API configurations, external daily reports, and the
-  // cash back (account detail) report.
+  // cash back (account detail) report. API Configurations is for ADMIN and
+  // SUPER_ADMIN only (user request 2026-12-29).
   const SB24_ORDER = ["/admin/sb24/api-configurations", "/admin/sb24/daily-reports", "/admin/sb24/cash-back"];
   const sb24Items = navItems
     .filter(item => SB24_ORDER.includes(item.href))
+    .filter(item => item.href !== "/admin/sb24/api-configurations" || role === "ADMIN" || role === "SUPER_ADMIN")
     .sort((a, b) => SB24_ORDER.indexOf(a.href) - SB24_ORDER.indexOf(b.href));
 
   // Filter nav items based on permissions

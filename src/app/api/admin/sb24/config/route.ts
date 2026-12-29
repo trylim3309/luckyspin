@@ -54,7 +54,7 @@ const URL_FIELDS = ["serverUrl", "apiBaseUrl", "authEndpoint", "reportEndpoint"]
 
 /** PUT: create/update a team's SB24 configuration. */
 export async function PUT(req: NextRequest) {
-  const guard = await requireSb24Admin(req, { lookupAdmin, permission: "sb24_api_configurations" });
+  const guard = await requireSb24Admin(req, { lookupAdmin, permission: "sb24_api_configurations", roleIn: ["ADMIN", "SUPER_ADMIN"] });
   if (guard.error) return guard.error;
   const { session } = guard;
 

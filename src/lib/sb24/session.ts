@@ -59,6 +59,8 @@ export async function requireSb24Admin(
     permission?: string;
     /** Any one of these keys grants access. */
     anyPermission?: string[];
+    /** Role restriction: when set, the admin's role must be one of these. */
+    roleIn?: string[];
   } = {}
 ): Promise<{ session: AdminSession; error?: never } | { session?: never; error: NextResponse }> {
   const requiredKeys = [opts.permission, ...(opts.anyPermission ?? [])].filter(Boolean) as string[];
@@ -97,6 +99,15 @@ export async function requireSb24Admin(
     keys.some((p) => session.permissions.includes(p));
   if (!permitted) {
     return { error: NextResponse.json({ error: "Forbidden" }, { status: 403 }) };
+  }
+
+  if (opts.roleIn && !opts.roleIn.includes(session.role) && session.role !== "SUPER_ADMIN") {
+    return {
+      error: NextResponse.json(
+        { error: "API Configurations is restricted to Admin accounts" },
+        { status: 403 }
+      ),
+    };
   }
 
   return { session };
