@@ -371,7 +371,7 @@ export function Sb24CashBackReportPage() {
               </Button>
               <Button variant="outline" size="sm" className="bg-white text-[#B91C1C] border-[#FECACA] hover:bg-[#FEF2F2]" onClick={disconnect}>
                 <LogOut className="w-4 h-4 mr-1.5" />
-                <span className="hidden 2xl:inline">Disconnect</span>
+                Disconnect
               </Button>
             </>
           )}
