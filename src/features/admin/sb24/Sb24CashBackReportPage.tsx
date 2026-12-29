@@ -39,6 +39,8 @@ interface AccountDetailRow {
   betAmount: number | null;
   validAmount: number | null;
   amountWin: number | null;
+  /** Provider per-row win/lose (`wl`) — the base for cash back. */
+  winLoseAmount: number | null;
   commission: number | null;
 }
 
@@ -82,7 +84,7 @@ const STATE_BADGE: Record<AccountDetailResponse["state"], { label: string; class
   DISCREPANCY: { label: "Mismatch", className: "bg-[#FEFCE8] text-[#A16207] border-[#FDE68A]" },
 };
 
-type SortCol = "username" | "name" | "betAmount" | "validAmount" | "amountWin" | "commission";
+type SortCol = "username" | "name" | "winLoseAmount" | "cashBack";
 
 export function Sb24CashBackReportPage() {
   // teams (authorized only) via the config API
@@ -106,6 +108,8 @@ export function Sb24CashBackReportPage() {
   const [search, setSearch] = useState("");
   const [sortCol, setSortCol] = useState<SortCol | null>(null);
   const [sortAsc, setSortAsc] = useState(true);
+  // Cash-back percentage (default 5%, editable; = win/lose amount × pct/100)
+  const [pct, setPct] = useState("5");
 
   // report
   const [report, setReport] = useState<AccountDetailResponse | null>(null);
@@ -275,6 +279,13 @@ export function Sb24CashBackReportPage() {
 
   // ---------------------------------------------------------------- derived view
 
+  const pctNum = (() => {
+    const p = Number(pct);
+    return Number.isFinite(p) && p > 0 && p <= 100 ? p : 5;
+  })();
+  const cashBackOf = (r: AccountDetailRow): number | null =>
+    r.winLoseAmount == null ? null : (r.winLoseAmount * pctNum) / 100;
+
   const rowsAll = Array.isArray(report?.rows) ? report!.rows : [];
   const hasFilters = !!search.trim();
 
@@ -289,7 +300,8 @@ export function Sb24CashBackReportPage() {
     }
     if (sortCol) {
       list = [...list].sort((a, b) => {
-        const va = a[sortCol], vb = b[sortCol];
+        const val = (r: AccountDetailRow) => (sortCol === "cashBack" ? cashBackOf(r) : r.winLoseAmount === undefined ? null : (r[sortCol as keyof AccountDetailRow] as number | string | null));
+        const va = val(a), vb = val(b);
         const cmp =
           typeof va === "number" && typeof vb === "number"
             ? va - vb
@@ -299,25 +311,23 @@ export function Sb24CashBackReportPage() {
     }
     return list;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [rowsAll, search, sortCol, sortAsc]);
+  }, [rowsAll, search, sortCol, sortAsc, pctNum]);
 
   const totals = useMemo(() => {
     const sum = (sel: (r: AccountDetailRow) => number | null) =>
       (Array.isArray(rowsFiltered) ? rowsFiltered : []).reduce((acc, r) => acc + (typeof sel(r) === "number" ? (sel(r) as number) : 0), 0);
     return {
-      betAmount: sum((r) => r.betAmount),
-      validAmount: sum((r) => r.validAmount),
-      amountWin: sum((r) => r.amountWin),
-      commission: sum((r) => r.commission),
+      winLoseAmount: sum((r) => r.winLoseAmount),
+      cashBack: sum((r) => cashBackOf(r)),
     };
-  }, [rowsFiltered]);
+  }, [rowsFiltered, pctNum]);
 
   const rangeLabel = `${startDate} → ${endDate}`;
 
   // Styled Excel export through the SAME builder layer as the Daily Reports
   // export (buildCashBackWorkbook) — title, colored headers, real numeric
   // cells, client total, then the provider summary exactly as sent. The sheet
-  // reflects the current view (rows after search/sort).
+  // reflects the current view (rows after search/sort) and the active %.
   const exportExcel = async () => {
     if (!report || rowsFiltered.length === 0) return;
     const buf = await buildCashBackWorkbook({
@@ -330,15 +340,12 @@ export function Sb24CashBackReportPage() {
       rows: rowsFiltered.map((r) => ({
         account: r.username,
         name: r.name,
-        role: r.role,
-        currency: r.currency,
-        betAmount: r.betAmount,
-        validAmount: r.validAmount,
-        amountWin: r.amountWin,
-        commission: r.commission,
+        wl: r.winLoseAmount,
+        cashBack: cashBackOf(r),
       })),
       rangeLabel,
-      totals,
+      pct: pctNum,
+      totals: { winLoseAmount: totals.winLoseAmount, cashBack: totals.cashBack },
       hasFilters,
       providerTotals: report.providerTotals,
     });
@@ -442,11 +449,24 @@ export function Sb24CashBackReportPage() {
                 {reportLoading ? "Loading…" : "Get Report"}
               </Button>
             </div>
-            {/* Row 2 — search + actions */}
+            {/* Row 2 — search + cash-back % + actions */}
             <div className="flex flex-wrap items-center gap-2 mt-2.5 pt-2.5 border-t border-[#F1F3F7]">
               <div className="relative flex-1 min-w-[160px] sm:min-w-[220px]">
                 <Search className="w-4 h-4 text-[#A0A0B2] absolute left-2.5 top-1/2 -translate-y-1/2" />
                 <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search account or name…" className="pl-8 text-[13px] bg-white" />
+              </div>
+              {/* Cash-back percentage: default 5% — editable, recomputes live */}
+              <div className="flex items-center gap-1.5 flex-shrink-0">
+                <Label className="text-[11px] font-bold text-[#9CA3AF] uppercase tracking-wider whitespace-nowrap">Cash Back %</Label>
+                <div className="relative w-24">
+                  <Input
+                    type="number" min={0} max={100} step={0.1}
+                    value={pct}
+                    onChange={(e) => setPct(e.target.value)}
+                    className="text-[13px] bg-white pr-6 tabular-nums"
+                  />
+                  <span className="absolute right-2 top-1/2 -translate-y-1/2 text-[12px] text-[#6B7280] pointer-events-none">%</span>
+                </div>
               </div>
               {hasFilters && (
                 <Button variant="outline" size="sm" className="bg-white text-[#1D4ED8] border-[#BFDBFE] hover:bg-[#EFF6FF] flex-shrink-0" onClick={resetFilters}>
@@ -480,6 +500,7 @@ export function Sb24CashBackReportPage() {
               meta={meta}
               rows={rowsFiltered}
               totals={totals}
+              pct={pctNum}
               onSort={(col) => { if (sortCol === col) setSortAsc(!sortAsc); else { setSortCol(col); setSortAsc(true); } }}
               sortCol={sortCol}
               sortAsc={sortAsc}
@@ -601,7 +622,8 @@ function LoginCard(props: {
 function AccountDetailTable(props: {
   meta: ReportMeta | null;
   rows: AccountDetailRow[];
-  totals: { betAmount: number; validAmount: number; amountWin: number; commission: number };
+  totals: { winLoseAmount: number; cashBack: number };
+  pct: number;
   sortCol: SortCol | null;
   sortAsc: boolean;
   onSort: (col: SortCol) => void;
@@ -614,11 +636,13 @@ function AccountDetailTable(props: {
     <th
       onClick={() => p.onSort(sortKey)}
       className={`cursor-pointer select-none ${p.sortCol === sortKey ? "underline" : ""}`}
-      style={{ background: bg, border: `1px solid ${BORDER}`, padding: "4px 8px", fontWeight: 700, color: "#1A1D27", minWidth: 110 }}
+      style={{ background: bg, border: `1px solid ${BORDER}`, padding: "4px 8px", fontWeight: 700, color: "#1A1D27", minWidth: 120 }}
     >
       {label}
     </th>
   );
+
+  const cashBackCls = (v: number | null) => (v != null && v > 0 ? "text-[#17212B] font-semibold" : cellCls(v));
 
   return (
     <>
@@ -641,16 +665,16 @@ function AccountDetailTable(props: {
       )}
 
       <div className="bg-white border overflow-x-auto" style={{ borderColor: BORDER, borderRadius: 6 }}>
-        <table className="w-full text-[12px]" style={{ borderCollapse: "collapse", minWidth: 900 }}>
+        <table className="w-full text-[12px]" style={{ borderCollapse: "collapse", minWidth: 760 }}>
           <thead>
             {/* Title row */}
             <tr>
-              <th colSpan={4} className="text-left" style={{ padding: "6px 10px", fontSize: 15, fontWeight: 700, borderBottom: `1px solid ${BORDER}`, color: "#1A1D27" }}>
+              <th colSpan={3} className="text-left" style={{ padding: "6px 10px", fontSize: 15, fontWeight: 700, borderBottom: `1px solid ${BORDER}`, color: "#1A1D27" }}>
                 Cash Back Report{p.meta?.team ? ` — ${p.meta.team}` : ""}{p.meta?.agentUsername ? ` / ${p.meta.agentUsername}` : ""}
                 {p.meta?.currency ? <span className="ml-2 text-[11.5px] font-semibold text-[#6B7280]">({p.meta.currency})</span> : null}
               </th>
-              <th colSpan={5} className="text-right" style={{ padding: "6px 10px", fontSize: 13, fontWeight: 700, borderBottom: `1px solid ${BORDER}`, color: "#1A1D27" }}>
-                {p.rangeLabel}
+              <th colSpan={2} className="text-right" style={{ padding: "6px 10px", fontSize: 13, fontWeight: 700, borderBottom: `1px solid ${BORDER}`, color: "#1A1D27" }}>
+                {p.rangeLabel} · Cash Back {p.pct}%
               </th>
             </tr>
             {/* Group header row */}
@@ -666,38 +690,33 @@ function AccountDetailTable(props: {
                 className={`cursor-pointer select-none ${p.sortCol === "name" ? "underline" : ""}`}
                 style={{ background: BASE_BG, border: `1px solid ${BORDER}`, padding: "4px 8px", fontWeight: 700, color: "#1A1D27", minWidth: 160 }}
               >Name</th>
-              <th className="text-center" style={{ background: BASE_BG, border: `1px solid ${BORDER}`, padding: "4px 8px", fontWeight: 700, color: "#1A1D27", minWidth: 90 }}>Role</th>
-              {numTH(BET_BG, "Bet Amount", "betAmount")}
-              {numTH(VALID_BG, "Valid Amount", "validAmount")}
-              {numTH(WIN_BG, "Win Amount", "amountWin")}
-              {numTH(VALID_BG, "Commission", "commission")}
+              {numTH(WIN_BG, "Win/Lose Amount", "winLoseAmount")}
+              {numTH(BET_BG, `Cash Back (${p.pct}%)`, "cashBack")}
             </tr>
           </thead>
           <tbody>
-            {p.rows.map((r, i) => (
-              <tr key={`${r.downUserId}-${r.username}-${i}`} className="hover:bg-[#F2F7EC]">
-                <td className="text-center text-[#6B7280]" style={{ border: `1px solid ${GRID}`, padding: "3px 6px" }}>{i + 1}</td>
-                <td className="font-semibold text-[#17212B]" style={{ border: `1px solid ${GRID}`, padding: "3px 8px" }}>{r.username}</td>
-                <td style={{ border: `1px solid ${GRID}`, padding: "3px 8px", maxWidth: 240 }} className="text-[#495057]">
-                  <span className="block truncate" title={r.name || undefined}>{r.name || ""}</span>
-                </td>
-                <td className="text-center text-[#495057]" style={{ border: `1px solid ${GRID}`, padding: "3px 8px" }}>{r.role}</td>
-                <td className={`text-right tabular-nums ${cellCls(r.betAmount)}`} style={{ border: `1px solid ${GRID}`, padding: "3px 8px" }}>{fmtNum(r.betAmount)}</td>
-                <td className={`text-right tabular-nums ${cellCls(r.validAmount)}`} style={{ border: `1px solid ${GRID}`, padding: "3px 8px" }}>{fmtNum(r.validAmount)}</td>
-                <td className={`text-right tabular-nums font-semibold ${cellCls(r.amountWin)}`} style={{ border: `1px solid ${GRID}`, padding: "3px 8px" }}>{fmtNum(r.amountWin)}</td>
-                <td className={`text-right tabular-nums ${cellCls(r.commission)}`} style={{ border: `1px solid ${GRID}`, padding: "3px 8px" }}>{fmtNum(r.commission)}</td>
-              </tr>
-            ))}
+            {p.rows.map((r, i) => {
+              const cb = r.winLoseAmount == null ? null : (r.winLoseAmount * p.pct) / 100;
+              return (
+                <tr key={`${r.downUserId}-${r.username}-${i}`} className="hover:bg-[#F2F7EC]">
+                  <td className="text-center text-[#6B7280]" style={{ border: `1px solid ${GRID}`, padding: "3px 6px" }}>{i + 1}</td>
+                  <td className="font-semibold text-[#17212B]" style={{ border: `1px solid ${GRID}`, padding: "3px 8px" }}>{r.username}</td>
+                  <td style={{ border: `1px solid ${GRID}`, padding: "3px 8px", maxWidth: 240 }} className="text-[#495057]">
+                    <span className="block truncate" title={r.name || undefined}>{r.name || ""}</span>
+                  </td>
+                  <td className={`text-right tabular-nums font-semibold ${cellCls(r.winLoseAmount)}`} style={{ border: `1px solid ${GRID}`, padding: "3px 8px" }}>{fmtNum(r.winLoseAmount)}</td>
+                  <td className={`text-right tabular-nums ${cashBackCls(cb)}`} style={{ border: `1px solid ${GRID}`, padding: "3px 8px", background: cb != null && cb < 0 ? "#FFE7E7" : undefined }}>{fmtNum(cb)}</td>
+                </tr>
+              );
+            })}
           </tbody>
           <tfoot>
             <tr style={{ background: "#F1F3F7" }}>
-              <td colSpan={4} className="text-right font-bold" style={{ border: `1px solid ${BORDER}`, padding: "3px 8px", background: BASE_BG }}>
+              <td colSpan={3} className="text-right font-bold" style={{ border: `1px solid ${BORDER}`, padding: "3px 8px", background: BASE_BG }}>
                 Total{p.hasFilters ? " (filtered)" : ""} — {p.rows.length} accounts
               </td>
-              <td className={`text-right tabular-nums font-semibold ${cellCls(p.totals.betAmount)}`} style={{ border: `1px solid ${BORDER}`, padding: "3px 8px", background: BET_BG }}>{fmtNum(p.totals.betAmount)}</td>
-              <td className={`text-right tabular-nums font-semibold ${cellCls(p.totals.validAmount)}`} style={{ border: `1px solid ${BORDER}`, padding: "3px 8px", background: VALID_BG }}>{fmtNum(p.totals.validAmount)}</td>
-              <td className={`text-right tabular-nums font-semibold ${cellCls(p.totals.amountWin)}`} style={{ border: `1px solid ${BORDER}`, padding: "3px 8px", background: WIN_BG }}>{fmtNum(p.totals.amountWin)}</td>
-              <td className={`text-right tabular-nums font-semibold ${cellCls(p.totals.commission)}`} style={{ border: `1px solid ${BORDER}`, padding: "3px 8px", background: VALID_BG }}>{fmtNum(p.totals.commission)}</td>
+              <td className={`text-right tabular-nums font-semibold ${cellCls(p.totals.winLoseAmount)}`} style={{ border: `1px solid ${BORDER}`, padding: "3px 8px", background: WIN_BG }}>{fmtNum(p.totals.winLoseAmount)}</td>
+              <td className={`text-right tabular-nums font-semibold ${cashBackCls(p.totals.cashBack)}`} style={{ border: `1px solid ${BORDER}`, padding: "3px 8px", background: BET_BG }}>{fmtNum(p.totals.cashBack)}</td>
             </tr>
           </tfoot>
         </table>

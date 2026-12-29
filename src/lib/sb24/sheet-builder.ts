@@ -303,8 +303,9 @@ export async function buildDailyWorkbook(input: SheetInput): Promise<Uint8Array>
 // ---------------------------------------------------------------------------
 // Cash Back (account detail) workbook — same table chrome as the daily one:
 // title row, single-level colored header, zebra rows, colored total, then the
-// provider's own range summary (exactly as sent). Values are numeric Excel
-// cells with per-currency number formats (no hand-formatted strings).
+// provider's own range summary (exactly as sent). Columns: NO., Account,
+// Name, Win/Lose Amount, Cash Back (= win/lose × the active percentage).
+// Values are numeric Excel cells with per-currency number formats.
 // ---------------------------------------------------------------------------
 
 export interface CashBackSheetInput {
@@ -317,24 +318,29 @@ export interface CashBackSheetInput {
   rows: {
     account: string;
     name: string | null;
-    role: string;
-    currency: string | null;
-    betAmount: number | null;
-    validAmount: number | null;
-    amountWin: number | null;
-    commission: number | null;
+    /** Provider per-row win/lose (wl) — the cash-back base. */
+    wl: number | null;
+    /** win/lose × pct/100 (precomputed; exported as the computed value). */
+    cashBack: number | null;
   }[];
   rangeLabel: string;
-  totals: { betAmount: number | null; validAmount: number | null; amountWin: number | null; commission: number | null } | null;
+  pct: number;
+  totals: { winLoseAmount: number | null; cashBack: number | null } | null;
   hasFilters?: boolean;
   providerTotals: Record<string, number | null> | null;
 }
+
+const CB = {
+  headBase: "C5DDB5", wlHead: "F4B4B4", cbHead: "A9D18E",
+  finalHead: "375623", finalPanel: "F1F5EC", finalLabel: "E3EED8", finalBorder: "B7CCA8",
+  red: "C00000",
+};
 
 export async function buildCashBackWorkbook(input: CashBackSheetInput): Promise<Uint8Array> {
   const XLSXmod = await import("xlsx-js-style");
   const XLSX = (XLSXmod as unknown as { default: typeof XLSXmod }).default ?? XLSXmod;
 
-  const COLS = 9;
+  const COLS = 5;
   type XlCell = { v?: string | number; s?: Record<string, unknown> };
   const borderAll = (color: string) => { const b = { style: "thin", color: { rgb: color } }; return { top: b, bottom: b, left: b, right: b }; };
   const mk = (
@@ -356,9 +362,6 @@ export async function buildCashBackWorkbook(input: CashBackSheetInput): Promise<
   // per-currency number format (KHR counts ៛, USD keeps 2 decimals)
   const cur = (input.report.currency || "").toUpperCase();
   const amountFmt = cur === "KHR" ? '#,##0"៛"' : "#,##0.00";
-  // KHR amounts on screen are whole-number formatted; keep Excel consistent
-  const fmt = (v: number | null | undefined, fill?: string, o?: { bold?: boolean }): XlCell =>
-    v == null ? blank(fill ?? C.data) : mk(v, { fill: fill ?? C.data, numFmt: amountFmt, ...o });
 
   const ws = {
     "!cols": [], "!merges": [], "!rows": [],
@@ -368,20 +371,17 @@ export async function buildCashBackWorkbook(input: CashBackSheetInput): Promise<
   const span = (r0: number, c0: number, r1: number, c1: number) => { ws["!merges"].push({ s: { r: r0, c: c0 }, e: { r: r1, c: c1 } }); };
 
   // ---- title row ----
-  const titleLeft = `${input.report.title} — ${input.report.team} / ${input.report.agentUsername}`;
-  const titleRight = input.report.currency ? `${input.rangeLabel} (${input.report.currency})` : input.rangeLabel;
-  const rowsSuffix = ` (${input.rows.length} accounts)`;
-  set(0, 0, mk(`${titleLeft}${rowsSuffix}`, { bold: true, size: 14, align: "left" }));
-  set(0, 5, mk(titleRight, { bold: true, size: 13, align: "center" }));
-  span(0, 0, 0, 4);
-  span(0, 5, 0, 8);
+  set(0, 0, mk(`${input.report.title} — ${input.report.team} / ${input.report.agentUsername} (${input.rows.length} accounts)`, { bold: true, size: 14, align: "left" }));
+  set(0, 3, mk(`${input.rangeLabel} · Cash Back ${input.pct}%${input.report.currency ? ` (${input.report.currency})` : ""}`, { bold: true, size: 12, align: "center" }));
+  span(0, 0, 0, 2);
+  span(0, 3, 0, 4);
 
   // ---- header row ----
-  const headCols: [string, string][] = [
-    ["NO.", C.headBase], ["Account", C.headBase], ["Name", C.headBase], ["Role", C.headBase],
-    ["Bet Amount", C.depSub], ["Valid Amount", C.plSub], ["Win Amount", C.wdSub], ["Commission", C.plSub],
+  const headCols: [string, string, "left" | "center" | "right"][] = [
+    ["NO.", CB.headBase, "center"], ["Account", CB.headBase, "left"], ["Name", CB.headBase, "left"],
+    ["Win/Lose Amount", CB.wlHead, "center"], [`Cash Back (${input.pct}%)`, CB.cbHead, "center"],
   ];
-  headCols.forEach(([label, fill], c) => set(1, c, mk(label, { bold: true, fill, align: c < 4 ? (c === 1 || c === 2 ? "left" : "center") : "center" })));
+  headCols.forEach(([label, fill, align], c) => set(1, c, mk(label, { bold: true, fill, align })));
 
   // ---- data rows ----
   let R = 2;
@@ -391,40 +391,39 @@ export async function buildCashBackWorkbook(input: CashBackSheetInput): Promise<
     set(R, 0, mk(i + 1, { fill: rowFill, align: "center" }));
     set(R, 1, mk(r.account, { bold: true, fill: rowFill, align: "left" }));
     set(R, 2, mk(r.name || "", { fill: rowFill, align: "left" }));
-    set(R, 3, mk(r.role, { fill: rowFill, align: "center" }));
-    set(R, 4, fmt(r.betAmount, rowFill));
-    set(R, 5, fmt(r.validAmount, rowFill));
-    set(R, 6, r.amountWin == null ? blank(rowFill) : mk(r.amountWin, { fill: rowFill, numFmt: amountFmt, ...(r.amountWin < 0 ? { color: C.red, bold: true } : {}) }));
-    set(R, 7, fmt(r.commission, rowFill));
+    set(R, 3, r.wl == null ? blank(rowFill) : mk(r.wl, { fill: rowFill, numFmt: amountFmt, ...(r.wl < 0 ? { color: C.red, bold: true } : {}) }));
+    set(R, 4, r.cashBack == null ? blank(rowFill) : mk(r.cashBack, {
+      fill: rowFill, numFmt: amountFmt,
+      ...(r.cashBack < 0 ? { color: C.red, fill: "FFE7E7" } : {}),
+    }));
     R++;
   }
 
-  // ---- total row (client sums — the rows actually exported) ----
+  // ---- total row (the rows actually exported) ----
   const totalLabel = `${input.hasFilters ? "Total (filtered)" : "Total"} — ${input.rows.length} accounts`;
-  set(R, 0, mk(totalLabel, { bold: true, fill: C.headBase, align: "right" }));
-  for (let c = 1; c < 4; c++) set(R, c, blank(C.headBase));
-  span(R, 0, R, 3);
-  set(R, 4, fmt(input.totals?.betAmount ?? null, "A9D18E", { bold: true }));
-  set(R, 5, fmt(input.totals?.validAmount ?? null, "BDD7EE", { bold: true }));
-  set(R, 6, input.totals?.amountWin == null ? blank("F4B4B4") : mk(input.totals.amountWin, { bold: true, fill: "F4B4B4", numFmt: amountFmt, ...(input.totals.amountWin < 0 ? { color: "FFFFFF" } : {}) }));
-  set(R, 7, fmt(input.totals?.commission ?? null, "BDD7EE", { bold: true }));
+  set(R, 0, mk(totalLabel, { bold: true, fill: CB.headBase, align: "right" }));
+  for (let c = 1; c < 3; c++) set(R, c, blank(CB.headBase));
+  span(R, 0, R, 2);
+  const twl = input.totals?.winLoseAmount ?? null;
+  set(R, 3, twl == null ? blank(CB.wlHead) : mk(twl, { bold: true, fill: CB.wlHead, numFmt: amountFmt, ...(twl < 0 ? { color: "FFFFFF" } : {}) }));
+  const tcb = input.totals?.cashBack ?? null;
+  set(R, 4, tcb == null ? blank(CB.cbHead) : mk(tcb, { bold: true, fill: CB.cbHead, numFmt: amountFmt, ...(tcb < 0 ? { color: C.red } : {}) }));
   R += 1;
 
   // ---- provider summary (whole range, exactly as sent) ----
   const pt = input.providerTotals && Object.keys(input.providerTotals).length > 0 ? input.providerTotals : null;
   if (pt) {
     set(R, 0, blank(C.data)); R += 1;
-    set(R, 0, mk("Provider summary (whole range, as sent)", { bold: true, size: 11, align: "left", fill: C.finalHead, color: "FFFFFF", borderColor: C.finalBorder }));
-    for (let c = 1; c < COLS; c++) set(R, c, blank(C.finalHead, C.finalBorder));
+    set(R, 0, mk("Provider summary (whole range, as sent)", { bold: true, size: 11, align: "left", fill: CB.finalHead, color: "FFFFFF", borderColor: CB.finalBorder }));
+    for (let c = 1; c < COLS; c++) set(R, c, blank(CB.finalHead, CB.finalBorder));
     span(R, 0, R, COLS - 1);
     R += 1;
     for (const [k, v] of Object.entries(pt)) {
-      const text = String(v ?? "");
-      set(R, 0, mk(k, { bold: true, fill: C.finalLabel, align: "left", borderColor: C.finalBorder }));
-      for (let c = 1; c < COLS - 1; c++) set(R, c, blank(C.finalPanel, C.finalBorder));
-      set(R, COLS - 1, mk(typeof v === "number" ? v : text, {
-        bold: true, fill: pt[k] != null && typeof v === "number" && v < 0 ? "C00000" : C.finalPanel,
-        color: typeof v === "number" && v < 0 ? "FFFFFF" : C.text, numFmt: typeof v === "number" ? amountFmt : undefined, borderColor: C.finalBorder,
+      set(R, 0, mk(k, { bold: true, fill: CB.finalLabel, align: "left", borderColor: CB.finalBorder }));
+      for (let c = 1; c < COLS - 1; c++) set(R, c, blank(CB.finalPanel, CB.finalBorder));
+      set(R, COLS - 1, mk(typeof v === "number" ? v : String(v ?? ""), {
+        bold: true, fill: CB.finalPanel, numFmt: typeof v === "number" ? amountFmt : undefined,
+        borderColor: CB.finalBorder,
       }));
       span(R, 0, R, COLS - 2);
       span(R, COLS - 1, R, COLS - 1);
@@ -432,14 +431,14 @@ export async function buildCashBackWorkbook(input: CashBackSheetInput): Promise<
     }
   }
 
-  // ---- column widths (content-based like the daily builder) ----
-  const baseWidths = [6, 15, 24, 10, 14, 16, 14, 16, 16];
-  const khmerW2 = (str: string): number => { let w = 0; for (const ch of str) { const cp = ch.codePointAt(0) ?? 0; w += cp >= 0x1780 && cp <= 0x17ff ? 1.35 : 1; } return w; };
+  // ---- column widths (content-based) ----
+  const baseWidths = [6, 16, 26, 17, 17];
+  const khmerW = (str: string): number => { let w = 0; for (const ch of str) { const cp = ch.codePointAt(0) ?? 0; w += cp >= 0x1780 && cp <= 0x17ff ? 1.35 : 1; } return w; };
   const contentMax: number[] = new Array(COLS).fill(0);
   const scan = (r: number, c: number): void => {
     const cell = ws[XLSX.utils.encode_cell({ r, c })] as { v?: string | number } | undefined;
     if (!cell || cell.v == null) return;
-    let len = khmerW2(String(cell.v)) + 1.2;
+    let len = khmerW(String(cell.v)) + 1.2;
     if (typeof cell.v === "number") {
       const intDigits = String(Math.round(Math.abs(cell.v))).length;
       const decimals = cur === "KHR" ? 0 : 3;

@@ -65,6 +65,7 @@ export async function GET(req: NextRequest) {
         betAmount: numOr(v.betAmount),
         validAmount: numOr(v.validAmount),
         amountWin: numOr(v.amountWin),
+        winLoseAmount: numOr(v.wl ?? v.winLose),
         commission: numOr(v.commission),
       };
     });
