@@ -58,12 +58,12 @@ export function validateReportDate(raw: string | null): string {
   return raw;
 }
 
-const RANGE_MAX_DAYS = 92;
-
 /**
  * Validate a [start, end] business-day range for range reports (Cash Back /
  * account detail). Defaults to the trailing 7 days ending on the provider's
- * business day today; future days and ranges beyond 92 days are rejected.
+ * business day today; future days are rejected. There is NO maximum range on
+ * our side (removed 2026-12-29 per user request): the provider answers with
+ * its full history; pagination is bounded by MAX_REPORT_PAGES.
  */
 export function validateReportRange(
   rawStart: string | null,
@@ -75,9 +75,6 @@ export function validateReportRange(
     ? new Date(new Date(providerToday + "T00:00:00Z").getTime() - 6 * 86_400_000).toISOString().slice(0, 10)
     : validateReportDate(rawStart);
   if (start > end) throw new AgentSessionError("Report start must not be after end", "INVALID_DATE");
-  if (new Date(end + "T00:00:00Z").getTime() - new Date(start + "T00:00:00Z").getTime() > (RANGE_MAX_DAYS - 1) * 86_400_000) {
-    throw new AgentSessionError(`Report range is limited to ${RANGE_MAX_DAYS} days`, "INVALID_DATE");
-  }
   return { start, end };
 }
 
