@@ -109,7 +109,7 @@ export async function buildDailyWorkbook(input: SheetInput): Promise<Uint8Array>
 
   const ws = {
     "!cols": [], "!merges": [], "!rows": [],
-    "!margins": [{ left: 0.4, right: 0.3, top: 0.5, bottom: 0.5, header: 0.2, footer: 0.2 }],
+    "!margins": { left: 0.4, right: 0.3, top: 0.5, bottom: 0.5, header: 0.2, footer: 0.2 },
   } as unknown as Record<string, unknown> & { "!cols": unknown[]; "!merges": unknown[]; "!rows": unknown[] };
   const set = (r: number, c: number, cell: XlCell) => { ws[XLSX.utils.encode_cell({ r, c })] = cell; };
   const span = (r0: number, c0: number, r1: number, c1: number) => { ws["!merges"].push({ s: { r: r0, c: c0 }, e: { r: r1, c: c1 } }); };
@@ -366,7 +366,7 @@ export async function buildCashBackWorkbook(input: CashBackSheetInput): Promise<
 
   const ws = {
     "!cols": [], "!merges": [], "!rows": [],
-    "!margins": [{ left: 0.4, right: 0.3, top: 0.5, bottom: 0.5, header: 0.2, footer: 0.2 }],
+    "!margins": { left: 0.4, right: 0.3, top: 0.5, bottom: 0.5, header: 0.2, footer: 0.2 },
   } as unknown as Record<string, unknown> & { "!cols": unknown[]; "!merges": unknown[]; "!rows": unknown[] };
   const set = (r: number, c: number, cell: XlCell) => { ws[XLSX.utils.encode_cell({ r, c })] = cell; };
   const span = (r0: number, c0: number, r1: number, c1: number) => { ws["!merges"].push({ s: { r: r0, c: c0 }, e: { r: r1, c: c1 } }); };
