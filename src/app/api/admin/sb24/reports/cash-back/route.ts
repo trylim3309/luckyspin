@@ -65,7 +65,9 @@ export async function GET(req: NextRequest) {
         betAmount: numOr(v.betAmount),
         validAmount: numOr(v.validAmount),
         amountWin: numOr(v.amountWin),
-        winLoseAmount: numOr(v.wl ?? v.winLose),
+        // Upline win/lose (the portal's "Upline — Win /Lose" column: c_wl) —
+        // the base the Cash Back tiers are computed on, per user 2026-12-29.
+        winLoseAmount: numOr(v.c_wl ?? v.cWinLose),
         commission: numOr(v.commission),
       };
     });

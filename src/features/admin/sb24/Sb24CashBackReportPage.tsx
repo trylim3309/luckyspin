@@ -724,7 +724,7 @@ function AccountDetailTable(props: {
                 className={`cursor-pointer select-none ${p.sortCol === "name" ? "underline" : ""}`}
                 style={{ background: BASE_BG, border: `1px solid ${BORDER}`, padding: "4px 8px", fontWeight: 700, color: "#1A1D27", minWidth: 160 }}
               >Name</th>
-              {numTH(WIN_BG, "Win/Lose Amount", "winLoseAmount")}
+              {numTH(WIN_BG, "Win/Lose (Upline)", "winLoseAmount")}
               {numTH(BET_BG, `Cash Back (${p.pct}%)`, "cashBack")}
             </tr>
           </thead>
