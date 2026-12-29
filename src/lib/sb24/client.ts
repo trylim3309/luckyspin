@@ -953,9 +953,6 @@ export async function fetchAccountDetailReport(
       "Provider currency catalog unavailable (session not initialized) — sign out and sign in again, then re-run the report"
     );
   }
-  // TEMP DIAGNOSTIC (2026-12-29): which currency the provider gave us.
-  console.error(`[SB24 CB DEBUG] catalog: currencyId=${currencyId} name=${currencyName}`);
-
   // Endpoint by report mode (provider portal protocol, read from the
   // portal's own frontend): the regular accountWinLoseDetail covers ONLY the
   // provider's business day today; past ranges use the Late report
@@ -965,8 +962,6 @@ export async function fetchAccountDetailReport(
   const endpoint = useHistory
     ? "/bff/api/report/accountWinLoseDetailHistory"
     : "/bff/api/report/accountWinLoseDetail";
-  console.error(`[SB24 CB DEBUG] endpoint=${endpoint} range=${rangeStart}→${rangeEnd}`);
-
   const rows: { id?: string; values: Record<string, string | number | null> }[] = [];
   let totals: Record<string, number | null> = {};
   let start = 0;
@@ -1010,17 +1005,6 @@ export async function fetchAccountDetailReport(
     if (!body || !Array.isArray(body.data)) {
       throw new SB24AuthError("Unexpected provider report response structure");
     }
-
-    // TEMP DIAGNOSTIC (2026-12-29): trace the raw provider answer for the
-    // account-detail report so an empty page can be diagnosed from the server
-    // log instead of inferred. Remove once the Last-Week emptiness is solved.
-    console.error(
-      `[SB24 CB DEBUG] page=${page} dates=${rangeStart}→${rangeEnd} currencyId=${currencyId ?? "none"} ` +
-      `agent=${session.agentUsername} http=${res.status} rows=${body.data.length} ` +
-      `recordsTotal=${body.recordsTotal} recordsFiltered=${body.recordsFiltered} ` +
-      `first=${body.data.length ? JSON.stringify(body.data[0]).slice(0, 200) : "-"} ` +
-      `summaryKeys=${body.summary ? Object.keys(body.summary).join(",") : "-"}`
-    );
 
     for (const raw of body.data) {
       if (raw && typeof raw === "object") {
