@@ -341,51 +341,56 @@ export function Sb24CashBackReportPage() {
 
   return (
     <div className="space-y-4">
-      {/* Header — title + account chip + actions on one row */}
+      {/* Header — title, account chip + actions, and the step badges on ONE
+          row: everything right of the title lives in a single ml-auto group
+          (flex-nowrap) so the badges stay on the title row, right side. */}
       <div className="flex flex-wrap items-center gap-3">
         <div className="w-11 h-11 rounded-xl bg-gradient-to-br from-[#1D4ED8] to-[#8B5CF6] flex items-center justify-center shadow-[0_6px_16px_rgba(29,78,216,0.28)]">
           <Coins className="w-5 h-5 text-white" />
         </div>
         <h1 className="text-[22px] font-bold text-[#212529]">Cash Back Report</h1>
 
-        {step === 2 && !sessionLoading && (
-          <div className="flex flex-wrap items-center gap-2.5 ml-1">
-            <span className="hidden sm:block h-8 w-px bg-[#EAEBF1]" aria-hidden />
-            <div className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-[#F8FAFC] border border-[#EAEBF1]">
-              <span className="text-[12.5px] font-bold text-[#1D4ED8]">{session?.team ?? ""}</span>
-              <span className="h-3.5 w-px bg-[#D9DEE9]" aria-hidden />
-              <User className="w-3.5 h-3.5 text-[#6B7280]" />
-              <span className="text-[12.5px] font-semibold text-[#212529]">{session?.agentUsername ?? ""}</span>
-              <CheckCircle2 className="w-3.5 h-3.5 text-[#10B981]" />
-            </div>
-            <Button variant="outline" size="sm" className="bg-white" onClick={() => fetchReport(currentRange())} disabled={reportLoading}>
-              <RefreshCw className={`w-4 h-4 mr-1.5 ${reportLoading ? "animate-spin" : ""}`} />
-              Refresh
-            </Button>
-            <Button variant="outline" size="sm" className="bg-white" onClick={switchAgent}>
-              Login Another Agent
-            </Button>
-            <Button variant="outline" size="sm" className="bg-white text-[#B91C1C] border-[#FECACA] hover:bg-[#FEF2F2]" onClick={disconnect}>
-              <LogOut className="w-4 h-4 mr-1.5" />
-              Disconnect
-            </Button>
-          </div>
-        )}
+        <div className="ml-auto flex flex-nowrap items-center gap-2.5 shrink-0">
+          {session && !sessionLoading && (
+            <>
+              <span className="hidden lg:block h-8 w-px bg-[#EAEBF1]" aria-hidden />
+              <div className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-[#F8FAFC] border border-[#EAEBF1]">
+                <span className="text-[12.5px] font-bold text-[#1D4ED8]">{session.team ?? ""}</span>
+                <span className="h-3.5 w-px bg-[#D9DEE9]" aria-hidden />
+                <User className="w-3.5 h-3.5 text-[#6B7280]" />
+                <span className="text-[12.5px] font-semibold text-[#212529] hidden sm:inline">{session.agentUsername ?? ""}</span>
+                <CheckCircle2 className="w-3.5 h-3.5 text-[#10B981]" />
+              </div>
+              <Button variant="outline" size="sm" className="bg-white hidden md:inline-flex" onClick={() => fetchReport(currentRange())} disabled={reportLoading}>
+                <RefreshCw className={`w-4 h-4 mr-1.5 ${reportLoading ? "animate-spin" : ""}`} />
+                Refresh
+              </Button>
+              <Button variant="outline" size="sm" className="bg-white hidden xl:inline-flex" onClick={switchAgent}>
+                <span className="hidden 2xl:inline">Login Another Agent</span>
+                <span className="2xl:hidden">Change Agent</span>
+              </Button>
+              <Button variant="outline" size="sm" className="bg-white text-[#B91C1C] border-[#FECACA] hover:bg-[#FEF2F2]" onClick={disconnect}>
+                <LogOut className="w-4 h-4 mr-1.5" />
+                <span className="hidden 2xl:inline">Disconnect</span>
+              </Button>
+            </>
+          )}
 
-        {step === 1 && (
-          <div className="ml-auto flex items-center gap-2">
-            <StepBadge n={1} label="Login" active done={false} />
-            <ArrowRight className="w-4 h-4 text-[#C4CBD8]" />
-            <StepBadge n={2} label="Cash Back Report" active={false} done={false} />
-          </div>
-        )}
-        {step === 2 && (
-          <div className="ml-auto flex items-center gap-2">
-            <StepBadge n={1} label="Login" active={false} done />
-            <ArrowRight className="w-4 h-4 text-[#C4CBD8]" />
-            <StepBadge n={2} label="Cash Back Report" active done={false} />
-          </div>
-        )}
+          {/* Step badges — always on the title row, right side */}
+          {step === 1 ? (
+            <>
+              <StepBadge n={1} label="Login" active done={false} />
+              <ArrowRight className="w-4 h-4 text-[#C4CBD8]" />
+              <StepBadge n={2} label="Cash Back Report" active={false} done={false} />
+            </>
+          ) : (
+            <>
+              <StepBadge n={1} label="Login" active={false} done />
+              <ArrowRight className="w-4 h-4 text-[#C4CBD8]" />
+              <StepBadge n={2} label="Cash Back Report" active done={false} />
+            </>
+          )}
+        </div>
       </div>
 
       {sessionLoading ? (
