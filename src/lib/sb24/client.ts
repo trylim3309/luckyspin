@@ -1032,6 +1032,18 @@ export async function fetchAccountDetailReport(
     }
   }
 
+  // TEMP DIAGNOSTIC (2026-12-29): field sums vs the provider's own summary,
+  // to reconcile 185-vs-172 rows and the total win/lose mismatch.
+  const sumOf = (f: string) => rows.reduce((a, r) => a + (typeof r.values[f] === "number" ? (r.values[f] as number) : 0), 0);
+  console.error(
+    `[SB24 CB DIAG] range=${rangeStart}→${rangeEnd} endpoint=${useHistory ? "History" : "Today"} ` +
+    `currency=${currencyId}:${currencyName} complete=${complete} rows=${rows.length} ` +
+    `sum(amountWin)=${sumOf("amountWin").toFixed(2)} sum(winLose)=${sumOf("winLose").toFixed(2)} ` +
+    `sum(wl)=${sumOf("wl").toFixed(2)} sum(o_wl)=${sumOf("o_wl").toFixed(2)} sum(c_wl)=${sumOf("c_wl").toFixed(2)} ` +
+    `sum(wl+comm)=${rows.reduce((a, r) => a + (typeof r.values.wl === "number" ? r.values.wl as number : 0) + (typeof r.values.comm === "number" ? r.values.comm as number : 0), 0).toFixed(2)} ` +
+    `summary=${JSON.stringify(totals)}`
+  );
+
   return {
     team: "",
     agentUsername: session.agentUsername,
