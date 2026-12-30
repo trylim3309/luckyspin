@@ -68,7 +68,12 @@ export function fmtKhmerTime(iso: string | null | undefined): string {
   if (!iso) return "";
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return "";
-  return new Date(d.getTime() + 7 * 3600_000).toISOString().slice(11, 19);
+  // 12-hour with AM/PM (Cambodia time = UTC+7), e.g. "01:05:23 PM"
+  const p = new Date(d.getTime() + 7 * 3600_000);
+  let h = p.getUTCHours();
+  const ampm = h >= 12 ? "PM" : "AM";
+  h = h % 12 || 12;
+  return `${String(h).padStart(2, "0")}:${String(p.getUTCMinutes()).padStart(2, "0")}:${String(p.getUTCSeconds()).padStart(2, "0")} ${ampm}`;
 }
 
 export async function buildDailyWorkbook(input: SheetInput): Promise<Uint8Array> {

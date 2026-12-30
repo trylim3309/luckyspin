@@ -80,7 +80,10 @@ function fmtKhmerTime(iso: string | null | undefined): string {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return "";
   const p = new Date(d.getTime() + 7 * 3600_000);
-  return p.toISOString().slice(11, 19);
+  let h = p.getUTCHours();
+  const ampm = h >= 12 ? "PM" : "AM";
+  h = h % 12 || 12;
+  return `${String(h).padStart(2, "0")}:${String(p.getUTCMinutes()).padStart(2, "0")}:${String(p.getUTCSeconds()).padStart(2, "0")} ${ampm}`;
 }
 
 export function Sb24DailyReportsPage() {
