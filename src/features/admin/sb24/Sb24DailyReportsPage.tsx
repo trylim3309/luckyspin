@@ -20,7 +20,7 @@ import { Label } from "@/components/ui/label";
 import {
   CalendarClock, RefreshCw, Eye, EyeOff, LogOut,
   ArrowLeftRight, ArrowRight, Search, KeyRound, User, CheckCircle2, XCircle,
-  AlertTriangle, History, Printer, FileSpreadsheet,
+  AlertTriangle, History, FileSpreadsheet,
 } from "lucide-react";
 import { AgentSessionInfo, formatDateTime, providerToday, shiftDate } from "./shared";
 import { Sb24VerificationSection, VerificationExport } from "./Sb24Verification";
@@ -96,29 +96,28 @@ function DateTime12(props: { value: string; onChange: (v: string) => void; class
   const mm = (time ?? "00").slice(3, 5);
   const isPm = hh24 >= 12;
   const h12 = hh24 % 12 || 12;
-  const selectCls = "text-[12.5px] border border-[#E2E8F0] rounded-lg px-1.5 py-2 bg-white text-[#495057]";
+  const selectCls = "text-[11.5px] border border-[#E2E8F0] rounded-lg px-1 py-1.5 bg-white text-[#495057]";
   const onPart = (h: number, pm: boolean, minute: string) => {
     const new24 = (h === 12 ? 0 : h) + (pm ? 12 : 0);
     props.onChange(`${date || TODAY}T${String(new24).padStart(2, "0")}:${minute}`);
   };
   return (
-    <div className={className ?? "flex items-center gap-1"}>
+    <div className="flex items-center gap-1">
       <div className="relative">
-        <CalendarClock className="w-3.5 h-3.5 text-[#A0A0B2] absolute left-2 top-1/2 -translate-y-1/2 pointer-events-none" />
-        <Input type="date" value={date ?? ""} onChange={(e) => e.target.value && onPart(h12, isPm, mm)} className="text-[12.5px] pl-7 bg-white w-[132px]" />
+        <CalendarClock className="w-3.5 h-3.5 text-[#A0A0B2] absolute left-1.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+        <Input type="date" value={date ?? ""} onChange={(e) => e.target.value && onPart(h12, isPm, mm)} className={className ?? "text-[11.5px] pl-6 bg-white w-[112px]"} />
       </div>
-      <select value={h12} onChange={(e) => onPart(Number(e.target.value), isPm, mm)} className={selectCls + " w-[64px]"} aria-label="hour (12h)">
+      <select value={h12} onChange={(e) => onPart(Number(e.target.value), isPm, mm)} className={selectCls + " w-[54px] tabular-nums"} aria-label="hour (12h)">
         {Array.from({ length: 12 }, (_, i) => (i === 0 ? 12 : i)).map((h) => (
           <option key={h} value={h}>{String(h).padStart(2, "0")}</option>
         ))}
       </select>
-      <span className="text-[#C4CBD8]">:</span>
-      <select value={mm} onChange={(e) => onPart(h12, isPm, e.target.value)} className={selectCls + " w-[66px]"} aria-label="minute">
+      <select value={mm} onChange={(e) => onPart(h12, isPm, e.target.value)} className={selectCls + " w-[56px] tabular-nums"} aria-label="minute">
         {Array.from({ length: 60 }, (_, i) => String(i).padStart(2, "0")).map((m) => (
           <option key={m} value={m}>{m}</option>
         ))}
       </select>
-      <select value={isPm ? "PM" : "AM"} onChange={(e) => onPart(h12, e.target.value === "PM", mm)} className={selectCls + " w-[72px] font-semibold"} aria-label="AM/PM">
+      <select value={isPm ? "PM" : "AM"} onChange={(e) => onPart(h12, e.target.value === "PM", mm)} className={selectCls + " w-[62px] font-semibold"} aria-label="AM/PM">
         <option value="AM">AM</option>
         <option value="PM">PM</option>
       </select>
@@ -415,16 +414,6 @@ export function Sb24DailyReportsPage() {
     exportXls(report, rowsFiltered, rangeDescription(report), verificationSnapRef.current, viewTotals, hasFilters);
   };
 
-  const printReport = () => {
-    if (!report) return;
-    const w = window.open("", "_blank", "width=1200,height=800");
-    if (!w) return;
-    w.document.write(printHtml(report, rowsFiltered, rangeDescription(report), verificationSnapRef.current, viewTotals, hasFilters));
-    w.document.close();
-    w.focus();
-    setTimeout(() => w.print(), 400);
-  };
-
   // ---------------------------------------------------------------- render
 
   const step = !session ? 1 : 2;
@@ -538,9 +527,6 @@ export function Sb24DailyReportsPage() {
                 <span className="text-[11.5px] text-[#9CA3AF] hidden sm:inline">
                   {report ? `Last retrieval ${formatDateTime(report.fetchedAt)}` : "No report loaded yet"}
                 </span>
-                <Button variant="outline" size="sm" className="bg-white flex-shrink-0" onClick={printReport} disabled={!report || report.rows.length === 0} title="Print (landscape)">
-                  <Printer className="w-4 h-4 mr-1.5" /> Print
-                </Button>
                 <Button variant="outline" size="sm" className="bg-white flex-shrink-0" onClick={exportExcel} disabled={!report || report.rows.length === 0}>
                   <FileSpreadsheet className="w-4 h-4 mr-1.5" /> Excel
                 </Button>
@@ -911,54 +897,6 @@ async function exportXls(
   a.click();
   URL.revokeObjectURL(url);
 }
-
-function printHtml(
-  report: LedgerResponse,
-  rows: LedgerRowData[],
-  rangeL: string,
-  verification?: VerificationExport | null,
-  screenTotals?: { deposit: { USD: number; KHR: number }; withdraw: { USD: number; KHR: number }; net: { USD: number; KHR: number }; promotion: number },
-  hasFilters?: boolean
-): string {
-  const money = (v: number | null, khr: boolean) => (v == null ? "" : khr ? `${Math.round(v).toLocaleString("en-US")}៛` : fmtUsd(v));
-  const body = rows.map((r, i) => {
-  const isWater = r.account === "លុយទឹក";
-  const fill = isWater ? ' style="background:#FFF2CC"' : "";
-  return `
-<tr${fill}>
-  <td class="c"${fill}>${i + 1}</td><td class="c"${fill}>${fmtKhmerTime(r.firstTime)}</td>
-  <td${isWater ? ' style="background:#FFF2CC;font-weight:bold"' : ""}>${escapeHtml(r.name || "")}</td><td${fill}><b>${escapeHtml(r.account)}</b></td><td class="c"${fill}>${escapeHtml(r.bankIn)}</td><td${fill}>${escapeHtml(r.channels.join(", "))}</td>
-  <td class="r${(r.deposit.USD ?? 0) < 0 ? " neg" : ""}"${fill}>${money(r.deposit.USD, false)}</td>
-  <td class="r${(r.deposit.KHR ?? 0) < 0 ? " neg" : ""}"${fill}>${money(r.deposit.KHR, true)}</td>
-  <td class="r${(r.withdraw.USD ?? 0) < 0 ? " neg" : ""}"${fill}>${money(r.withdraw.USD, false)}</td>
-  <td class="r${(r.withdraw.KHR ?? 0) < 0 ? " neg" : ""}"${fill}>${money(r.withdraw.KHR, true)}</td>
-  <td class="r${(r.net.USD ?? 0) < 0 ? " neg" : ""}"${fill}>${money(r.net.USD, false)}</td>
-  <td class="r${(r.net.KHR ?? 0) < 0 ? " neg" : ""}"${fill}>${money(r.net.KHR, true)}</td>
-  <td class="r"${fill}>${money(r.promotion, true)}</td>
-</tr>`;}).join("");
-  const t = screenTotals ?? report.totals;
-  const totalLabel = hasFilters ? "Total (filtered)" : "Total";
-  return `<html><head><meta charset="utf-8"/><title>${escapeHtml(report.title)}</title><style>
-@page { size: A4 landscape; margin: 10mm; }
-body { font-family: 'Khmer Battambang','Niroth',Arial; font-size: 11px; }
-table { border-collapse: collapse; width: 100%; }
-th, td { border: 1px solid #9DA6B5; padding: 2px 6px; }
-thead { display: table-header-group; }
-.r { text-align: right; font-variant-numeric: tabular-nums; } .c { text-align: center; }
-.neg { color: #C00000; }
-tr:hover { background: #F2F7EC; }
-</style></head><body>
-<table>
-<tr><th colspan="7" style="text-align:left;font-size:14px">${KH_TITLE(report, rows.length)}</th><th colspan="6" style="text-align:right">${escapeHtml(rangeL)}</th></tr>
-<tr><th rowspan="2" style="background:#C6E0B4">NO.</th><th rowspan="2" style="background:#C6E0B4">TIME</th><th rowspan="2" style="background:#C6E0B4">Name</th><th rowspan="2" style="background:#C6E0B4">Account ID</th><th rowspan="2" style="background:#C6E0B4">Bank IN</th><th rowspan="2" style="background:#C6E0B4">Game Type</th><th colspan="2" style="background:#548235;color:#fff">ដាក់លុយ</th><th colspan="2" style="background:#C00000;color:#fff">ដកលុយ</th><th colspan="2" style="background:#2876B5;color:#fff">ចំណេញ ខាត</th><th rowspan="2" style="background:#C6E0B4">Promotion / លុយថែម</th></tr>
-<tr><th style="background:#A9D08E">USD</th><th style="background:#A9D08E">KHR</th><th style="background:#F4B6B6">USD</th><th style="background:#F4B6B6">KHR</th><th style="background:#BDD7EE">USD</th><th style="background:#BDD7EE">KHR</th></tr>
-${body}
-<tr style="font-weight:bold;background:#F1F3F7"><td colspan="6" style="text-align:right">${totalLabel}</td><td class="r">${money(t.deposit.USD, false)}</td><td class="r">${money(t.deposit.KHR, true)}</td><td class="r">${money(t.withdraw.USD, false)}</td><td class="r">${money(t.withdraw.KHR, true)}</td><td class="r">${money(t.net.USD, false)}</td><td class="r">${money(t.net.KHR, true)}</td><td class="r">${money(t.promotion, true)}</td></tr>
-${verificationPrintHtml(verification)}
-</table></body></html>`;
-}
-
-// ---------------------------------------------------------------------------
 
 export default Sb24DailyReportsPage;
 
